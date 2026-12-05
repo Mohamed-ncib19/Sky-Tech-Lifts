@@ -1,4 +1,4 @@
-import type { PermissionKey } from "@/domain/permissions";
+import { ROLES, type PermissionKey, type RoleKey } from "@/domain/permissions";
 import { prisma, type Tx } from "@/server/db";
 import { can, type AccessContext } from "@/server/policy/can";
 
@@ -24,4 +24,35 @@ export async function getEmployeeFigures(ctx: AccessContext) {
   const rows = await prisma.user.groupBy({ by: ["status"], where: { userType: "internal" }, _count: true });
   const count = (status: string) => rows.find((row) => row.status === status)?._count ?? 0;
   return { active: count("active"), invited: count("invited"), deactivated: count("deactivated") };
+}
+
+const profile = { select: { fullName: true, jobTitle: true } } as const;
+
+// An active employee who can be given work, or null (deactivated, invited or client accounts).
+export async function findAssignableUser(tx: Tx, userId: string) {
+  const user = await tx.user.findFirst({
+    where: { id: userId, status: "active", userType: "internal" },
+    select: { id: true, employeeProfile: profile },
+  });
+  return user ? { id: user.id, fullName: user.employeeProfile?.fullName ?? "Unknown" } : null;
+}
+
+// Every active employee, for a "who" picker. The calling module decides who may open the picker.
+export async function listAssignableUsers() {
+  const users = await prisma.user.findMany({
+    where: { status: "active", userType: "internal" },
+    select: {
+      id: true,
+      employeeProfile: profile,
+      roleAssignments: { where: { revokedAt: null }, select: { role: { select: { key: true } } } },
+    },
+  });
+  return users
+    .map((user) => ({
+      id: user.id,
+      fullName: user.employeeProfile?.fullName ?? "Unknown",
+      jobTitle: user.employeeProfile?.jobTitle ?? null,
+      roles: user.roleAssignments.map((assignment) => ROLES[assignment.role.key as RoleKey] ?? assignment.role.key),
+    }))
+    .sort((a, b) => a.fullName.localeCompare(b.fullName));
 }

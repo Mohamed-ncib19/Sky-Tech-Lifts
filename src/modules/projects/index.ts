@@ -1,5 +1,12 @@
 // Public interface of the projects module.
 export {
+  ASSIGNMENT_ROLES,
+  assignToProject,
+  endProjectAssignment,
+  replaceProjectAssignment,
+  type AssignmentRole,
+} from "./assignments";
+export {
   addElevator,
   createProject,
   getProject,
@@ -8,3 +15,4 @@ export {
   type ElevatorInput,
   type ProjectInput,
 } from "./projects";
+export { findProjectElevator, findVisibleProject, listProjectManagerIds, managesProject, projectScope } from "./scope";

@@ -47,9 +47,15 @@ export const MODULES = {
     entries: [],
   },
   projects: {
-    purpose: "Projects, their lifecycle stages and their elevators",
-    tables: ["project", "projectStage", "elevator"],
-    dependsOn: ["customers"],
+    purpose: "Projects, their lifecycle stages, their elevators and their team",
+    tables: ["project", "projectStage", "elevator", "projectAssignment"],
+    dependsOn: ["customers", "identity", "notifications"],
+    entries: [],
+  },
+  tasks: {
+    purpose: "Project tasks: assignment, execution, review and their history",
+    tables: ["task", "taskComment", "taskAttachment", "taskStatusHistory"],
+    dependsOn: ["projects", "identity", "notifications", "files"],
     entries: [],
   },
   dashboard: {

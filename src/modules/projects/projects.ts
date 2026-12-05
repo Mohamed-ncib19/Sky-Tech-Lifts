@@ -13,6 +13,8 @@ import {
 } from "@/modules/customers";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
+import { listTeam, mayAssign } from "./assignments";
+import { projectScope } from "./scope";
 
 const optionalText = (max: number) =>
   z
@@ -67,12 +69,6 @@ const elevatorSchema = z.object({
 export type ProjectInput = z.input<typeof projectSchema>;
 export type ElevatorInput = z.input<typeof elevatorSchema>;
 
-// Which projects the caller may see. Project assignments (chiefs, technicians)
-// extend this scope when they are introduced.
-function projectScope(ctx: AccessContext): Prisma.ProjectWhereInput {
-  const visible: Prisma.ProjectWhereInput = { archivedAt: null };
-  return can(ctx, "project.view_all") ? visible : { ...visible, managerId: ctx.userId };
-}
 
 function seesContractValue(ctx: AccessContext) {
   return can(ctx, "project.create") || can(ctx, "finance.view");
@@ -162,12 +158,18 @@ export async function getProject(ctx: AccessContext, projectId: string) {
     },
   });
   if (!p) throw new NotFoundError();
-  const stages = await prisma.projectStage.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: "asc" },
-    select: { key: true, label: true },
-  });
+  const [stages, team, canAssign] = await Promise.all([
+    prisma.projectStage.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { key: true, label: true },
+    }),
+    listTeam(p.id),
+    mayAssign(prisma, ctx, p.id),
+  ]);
   return {
+    ...team,
+    canAssign,
     id: p.id,
     stages,
     reference: p.reference,

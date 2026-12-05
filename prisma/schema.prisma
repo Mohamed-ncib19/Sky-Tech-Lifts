@@ -48,6 +48,17 @@ model User {
   uploadedFiles   File[]
   settingsUpdated SystemSetting[]
 
+  projectAssignments      ProjectAssignment[] @relation("ProjectAssignmentUser")
+  projectAssignmentsMade  ProjectAssignment[] @relation("ProjectAssignmentAssignedBy")
+  projectAssignmentsEnded ProjectAssignment[] @relation("ProjectAssignmentEndedBy")
+  assignedTasks           Task[]              @relation("TaskAssignee")
+  createdTasks            Task[]              @relation("TaskCreatedBy")
+  taskComments            TaskComment[]
+  taskAttachments         TaskAttachment[]
+  taskActions             TaskStatusHistory[] @relation("TaskHistoryActor")
+  taskHistoryFrom         TaskStatusHistory[] @relation("TaskHistoryFromAssignee")
+  taskHistoryTo           TaskStatusHistory[] @relation("TaskHistoryToAssignee")
+
   @@map("users")
 }
 
@@ -168,7 +179,8 @@ model File {
   uploadedById String    @map("uploaded_by") @db.Uuid
   uploadedAt   DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz
 
-  uploadedBy User @relation(fields: [uploadedById], references: [id])
+  uploadedBy      User             @relation(fields: [uploadedById], references: [id])
+  taskAttachments TaskAttachment[]
 
   @@map("files")
 }
@@ -295,7 +307,6 @@ model Project {
   description     String?
   customerId      String    @map("customer_id") @db.Uuid
   buildingId      String    @map("building_id") @db.Uuid
-  managerId       String?   @map("manager_id") @db.Uuid
   stageId         String    @map("stage_id") @db.Uuid
   status          String    @default("active")
   startDate       DateTime? @map("start_date") @db.Date
@@ -310,8 +321,10 @@ model Project {
 
   customer  Customer     @relation(fields: [customerId], references: [id])
   building  Building     @relation(fields: [buildingId, customerId], references: [id, customerId])
-  stage     ProjectStage @relation(fields: [stageId], references: [id])
-  elevators Elevator[]
+  stage       ProjectStage @relation(fields: [stageId], references: [id])
+  elevators   Elevator[]
+  assignments ProjectAssignment[]
+  tasks       Task[]
 
   @@index([customerId])
   @@index([status])
@@ -341,8 +354,125 @@ model Elevator {
 
   building Building @relation(fields: [buildingId], references: [id])
   project  Project? @relation(fields: [projectId], references: [id])
+  tasks    Task[]
 
   @@index([projectId])
   @@index([buildingId])
   @@map("elevators")
+}
+
+// ───────────── Project execution (docs/DATABASE_DESIGN.md §7) ─────────────
+
+// Who works on a project, and as what. A row is never edited to change the
+// person: reassignment ends the row and creates a new one.
+model ProjectAssignment {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  assignmentRole String    @map("assignment_role")
+  assignedById   String    @map("assigned_by") @db.Uuid
+  assignedAt     DateTime  @default(now()) @map("assigned_at") @db.Timestamptz
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz
+  endedById      String?   @map("ended_by") @db.Uuid
+  endReason      String?   @map("end_reason")
+
+  project    Project @relation(fields: [projectId], references: [id])
+  user       User    @relation("ProjectAssignmentUser", fields: [userId], references: [id])
+  assignedBy User    @relation("ProjectAssignmentAssignedBy", fields: [assignedById], references: [id])
+  endedBy    User?   @relation("ProjectAssignmentEndedBy", fields: [endedById], references: [id])
+
+  @@unique([projectId, userId, assignmentRole], where: raw("ended_at IS NULL"))
+  @@index([userId], where: raw("ended_at IS NULL"))
+  @@index([projectId])
+  @@map("project_assignments")
+}
+
+model Task {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference             String    @unique
+  projectId             String    @map("project_id") @db.Uuid
+  elevatorId            String?   @map("elevator_id") @db.Uuid
+  title                 String
+  description           String?
+  assigneeId            String?   @map("assignee_id") @db.Uuid
+  createdById           String    @map("created_by") @db.Uuid
+  priority              String    @default("normal")
+  startDate             DateTime? @map("start_date") @db.Date
+  dueDate               DateTime? @map("due_date") @db.Date
+  status                String    @default("todo")
+  completionPct         Int       @default(0) @map("completion_pct") @db.SmallInt
+  requiresApproval      Boolean   @default(true) @map("requires_approval")
+  requiredForCompletion Boolean   @default(false) @map("required_for_completion")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  project     Project             @relation(fields: [projectId], references: [id])
+  elevator    Elevator?           @relation(fields: [elevatorId], references: [id])
+  assignee    User?               @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdBy   User                @relation("TaskCreatedBy", fields: [createdById], references: [id])
+  comments    TaskComment[]
+  attachments TaskAttachment[]
+  history     TaskStatusHistory[]
+
+  @@index([projectId, status])
+  @@index([assigneeId, status])
+  @@index([dueDate])
+  @@map("tasks")
+}
+
+// Append-only: comments, progress notes and problem reports are never edited.
+model TaskComment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  kind      String   @default("comment")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  task        Task             @relation(fields: [taskId], references: [id])
+  author      User             @relation(fields: [authorId], references: [id])
+  attachments TaskAttachment[]
+
+  @@index([taskId, createdAt])
+  @@map("task_comments")
+}
+
+model TaskAttachment {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId       String   @map("task_id") @db.Uuid
+  fileId       String   @map("file_id") @db.Uuid
+  commentId    String?  @map("comment_id") @db.Uuid
+  uploadedById String   @map("uploaded_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  task       Task         @relation(fields: [taskId], references: [id])
+  file       File         @relation(fields: [fileId], references: [id])
+  comment    TaskComment? @relation(fields: [commentId], references: [id])
+  uploadedBy User         @relation(fields: [uploadedById], references: [id])
+
+  @@index([taskId])
+  @@index([fileId])
+  @@map("task_attachments")
+}
+
+// Append-only: one row per action on a task, with who did it and when (TSK-14).
+model TaskStatusHistory {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId         String   @map("task_id") @db.Uuid
+  action         String
+  fromStatus     String?  @map("from_status")
+  toStatus       String   @map("to_status")
+  fromAssigneeId String?  @map("from_assignee_id") @db.Uuid
+  toAssigneeId   String?  @map("to_assignee_id") @db.Uuid
+  actorId        String   @map("actor_id") @db.Uuid
+  note           String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  task         Task  @relation(fields: [taskId], references: [id])
+  actor        User  @relation("TaskHistoryActor", fields: [actorId], references: [id])
+  fromAssignee User? @relation("TaskHistoryFromAssignee", fields: [fromAssigneeId], references: [id])
+  toAssignee   User? @relation("TaskHistoryToAssignee", fields: [toAssigneeId], references: [id])
+
+  @@index([taskId, createdAt])
+  @@map("task_status_history")
 }

@@ -1,0 +1,20 @@
+// Public interface of the tasks module.
+export {
+  TASK_PRIORITIES,
+  approveTask,
+  assignTask,
+  blockTask,
+  completeTask,
+  createTask,
+  getTask,
+  listMyTasks,
+  listProjectTasks,
+  listTasks,
+  mayManageTasks,
+  rejectTask,
+  reportTaskProgress,
+  resumeTask,
+  startTask,
+  unblockTask,
+  type TaskInput,
+} from "./tasks";

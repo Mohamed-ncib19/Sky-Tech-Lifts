@@ -23,6 +23,11 @@ export {
 export { syncAccessControl } from "./access-control";
 export { ensureFirstSuperAdmin } from "./bootstrap";
 export { loadAccessContext } from "./context";
-export { getEmployeeFigures, listActiveUserIdsWithPermission } from "./directory";
+export {
+  findAssignableUser,
+  getEmployeeFigures,
+  listActiveUserIdsWithPermission,
+  listAssignableUsers,
+} from "./directory";
 export { hashPassword, verifyPassword } from "./password";
 export { generateToken, hashToken } from "./tokens";
