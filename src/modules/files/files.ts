@@ -8,7 +8,7 @@ export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 // The type is decided from the first bytes of the content. The file name and the
 // type announced by the browser are never trusted.
-function detectMimeType(bytes: Buffer): string | null {
+export function detectMimeType(bytes: Buffer): string | null {
   const startsWith = (signature: number[], offset = 0) => signature.every((byte, i) => bytes[offset + i] === byte);
   if (startsWith([0xff, 0xd8, 0xff])) return "image/jpeg";
   if (startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";

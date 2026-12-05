@@ -8,6 +8,7 @@ export {
   createTask,
   getTask,
   listMyTasks,
+  listOpenRequiredTasks,
   listProjectTasks,
   listTasks,
   mayManageTasks,

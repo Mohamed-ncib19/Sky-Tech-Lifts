@@ -7,6 +7,13 @@ export {
   type AssignmentRole,
 } from "./assignments";
 export {
+  completeProjectIn,
+  enterFinalApprovalIn,
+  findProjectForCompletion,
+  listProjectChiefIds,
+  returnFromFinalApprovalIn,
+} from "./completion";
+export {
   addElevator,
   createProject,
   getProject,

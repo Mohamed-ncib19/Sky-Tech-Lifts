@@ -58,6 +58,18 @@ export const MODULES = {
     dependsOn: ["projects", "identity", "notifications", "files"],
     entries: [],
   },
+  completions: {
+    purpose: "Final project completion: evidence categories, submissions with photos, review",
+    tables: [
+      "completionEvidenceCategory",
+      "projectCompletionSubmission",
+      "projectCompletionPhoto",
+      "projectCompletionDocument",
+      "projectCompletionReview",
+    ],
+    dependsOn: ["projects", "tasks", "identity", "notifications", "files"],
+    entries: [],
+  },
   dashboard: {
     purpose: "Figures of the administration dashboard, composed from other modules",
     tables: [],

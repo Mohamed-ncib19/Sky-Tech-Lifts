@@ -72,6 +72,25 @@ describe("creating and assigning tasks", () => {
     expect(detail.history[0].at).toBeInstanceOf(Date);
   });
 
+  it("can be marked as required before the project is finished", async () => {
+    const { admin, project } = await setup();
+    const plain = await createTask(admin.ctx, { projectId: project.id, title: "Tidy the site" });
+    const required = await createTask(admin.ctx, {
+      projectId: project.id,
+      title: "Final safety inspection",
+      requiredForCompletion: true,
+    });
+
+    expect((await getTask(admin.ctx, plain.id)).requiredForCompletion).toBe(false);
+    expect((await getTask(admin.ctx, required.id)).requiredForCompletion).toBe(true);
+    expect((await listProjectTasks(admin.ctx, project.id)).map((task) => [task.title, task.requiredForCompletion])).toEqual(
+      expect.arrayContaining([
+        ["Tidy the site", false],
+        ["Final safety inspection", true],
+      ]),
+    );
+  });
+
   it("assigns it: status Assigned, the chief gets an unread notification linking to the task", async () => {
     const { admin, chief, project } = await setup();
     const task = await createTask(admin.ctx, { projectId: project.id, title: "Install guide rails" });

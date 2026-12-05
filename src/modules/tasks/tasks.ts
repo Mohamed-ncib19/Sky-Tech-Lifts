@@ -51,6 +51,8 @@ const createSchema = z
     startDate: z.date().optional(),
     dueDate: z.date().optional(),
     requiresApproval: z.boolean().default(true),
+    // The project cannot be submitted for final completion while this task is open (CMP-06).
+    requiredForCompletion: z.boolean().default(false),
   })
   .refine((task) => !task.startDate || !task.dueDate || task.dueDate >= task.startDate, {
     message: "The due date cannot be before the start date.",
@@ -113,6 +115,7 @@ export async function createTask(ctx: AccessContext, input: TaskInput) {
         startDate: data.startDate,
         dueDate: data.dueDate,
         requiresApproval: data.requiresApproval,
+        requiredForCompletion: data.requiredForCompletion,
         createdById: ctx.userId,
         assigneeId: data.assigneeId,
         status: data.assigneeId ? "assigned" : "todo",
@@ -354,6 +357,7 @@ export async function getTask(ctx: AccessContext, taskIdValue: string) {
     priority: task.priority,
     completionPct: task.completionPct,
     requiresApproval: task.requiresApproval,
+    requiredForCompletion: task.requiredForCompletion,
     startDate: task.startDate,
     dueDate: task.dueDate,
     overdue: isOverdue(task),
@@ -398,6 +402,7 @@ function toRow(task: Prisma.TaskGetPayload<{ include: typeof listRow }>) {
     status: task.status as TaskStatus,
     priority: task.priority,
     completionPct: task.completionPct,
+    requiredForCompletion: task.requiredForCompletion,
     dueDate: task.dueDate,
     overdue: isOverdue(task),
     projectId: task.project.id,
@@ -448,3 +453,14 @@ registerFileAccessRule(async (ctx, fileId) => {
   });
   return attachment !== null;
 });
+
+// ── Answer for the completion workflow ──
+
+// The tasks marked "required for completion" that are not completed yet.
+export function listOpenRequiredTasks(db: Tx | typeof prisma, projectId: string) {
+  return db.task.findMany({
+    where: { projectId, requiredForCompletion: true, status: { not: "completed" } },
+    orderBy: { reference: "asc" },
+    select: { id: true, title: true, reference: true },
+  });
+}

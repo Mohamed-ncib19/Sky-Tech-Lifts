@@ -53,6 +53,8 @@ model User {
   projectAssignmentsEnded ProjectAssignment[] @relation("ProjectAssignmentEndedBy")
   assignedTasks           Task[]              @relation("TaskAssignee")
   createdTasks            Task[]              @relation("TaskCreatedBy")
+  completionSubmissions   ProjectCompletionSubmission[] @relation("CompletionSubmittedBy")
+  completionReviews       ProjectCompletionReview[]     @relation("CompletionReviewedBy")
   taskComments            TaskComment[]
   taskAttachments         TaskAttachment[]
   taskActions             TaskStatusHistory[] @relation("TaskHistoryActor")
@@ -179,8 +181,10 @@ model File {
   uploadedById String    @map("uploaded_by") @db.Uuid
   uploadedAt   DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz
 
-  uploadedBy      User             @relation(fields: [uploadedById], references: [id])
-  taskAttachments TaskAttachment[]
+  uploadedBy          User                        @relation(fields: [uploadedById], references: [id])
+  taskAttachments     TaskAttachment[]
+  completionPhotos    ProjectCompletionPhoto[]
+  completionDocuments ProjectCompletionDocument[]
 
   @@map("files")
 }
@@ -325,6 +329,7 @@ model Project {
   elevators   Elevator[]
   assignments ProjectAssignment[]
   tasks       Task[]
+  completionSubmissions ProjectCompletionSubmission[]
 
   @@index([customerId])
   @@index([status])
@@ -355,6 +360,7 @@ model Elevator {
   building Building @relation(fields: [buildingId], references: [id])
   project  Project? @relation(fields: [projectId], references: [id])
   tasks    Task[]
+  completionPhotos ProjectCompletionPhoto[]
 
   @@index([projectId])
   @@index([buildingId])
@@ -475,4 +481,102 @@ model TaskStatusHistory {
 
   @@index([taskId, createdAt])
   @@map("task_status_history")
+}
+
+// ───────────── Final project completion (docs/ARCHITECTURE.md §5.4) ─────────────
+
+// What the photos of a final completion must show. Configured by administrators.
+model CompletionEvidenceCategory {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key         String   @unique
+  label       String
+  description String?
+  isRequired  Boolean  @default(false) @map("is_required")
+  perElevator Boolean  @default(false) @map("per_elevator")
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  photos ProjectCompletionPhoto[]
+
+  @@map("completion_evidence_categories")
+}
+
+// One submission of the final completion report. Frozen once created: only its
+// status changes, once, when it is reviewed (trigger). A correction is a new row.
+model ProjectCompletionSubmission {
+  id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId                  String   @map("project_id") @db.Uuid
+  submissionNo               Int      @map("submission_no")
+  submittedById              String   @map("submitted_by") @db.Uuid
+  submittedAt                DateTime @default(now()) @map("submitted_at") @db.Timestamptz
+  completionDate             DateTime @map("completion_date") @db.Date
+  description                String
+  technicalObservations      String   @map("technical_observations")
+  workConfirmed              Boolean  @map("work_confirmed")
+  requiredCategoriesSnapshot Json     @map("required_categories_snapshot")
+  status                     String   @default("pending_review")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  project     Project                     @relation(fields: [projectId], references: [id])
+  submittedBy User                        @relation("CompletionSubmittedBy", fields: [submittedById], references: [id])
+  photos      ProjectCompletionPhoto[]
+  documents   ProjectCompletionDocument[]
+  review      ProjectCompletionReview?
+
+  @@unique([projectId, submissionNo])
+  @@unique([projectId], where: raw("status = 'pending_review'"), map: "project_completion_one_pending")
+  @@unique([projectId], where: raw("status = 'approved'"), map: "project_completion_one_approved")
+  @@map("project_completion_submissions")
+}
+
+model ProjectCompletionPhoto {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  fileId       String   @map("file_id") @db.Uuid
+  categoryId   String   @map("category_id") @db.Uuid
+  elevatorId   String?  @map("elevator_id") @db.Uuid
+  caption      String?
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  submission ProjectCompletionSubmission @relation(fields: [submissionId], references: [id])
+  file       File                        @relation(fields: [fileId], references: [id])
+  category   CompletionEvidenceCategory  @relation(fields: [categoryId], references: [id])
+  elevator   Elevator?                   @relation(fields: [elevatorId], references: [id])
+
+  @@index([submissionId])
+  @@index([fileId])
+  @@map("project_completion_photos")
+}
+
+model ProjectCompletionDocument {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  fileId       String   @map("file_id") @db.Uuid
+  title        String
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  submission ProjectCompletionSubmission @relation(fields: [submissionId], references: [id])
+  file       File                        @relation(fields: [fileId], references: [id])
+
+  @@index([submissionId])
+  @@index([fileId])
+  @@map("project_completion_documents")
+}
+
+// The decision on a submission: exactly one, never changed (append-only).
+model ProjectCompletionReview {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId String   @unique @map("submission_id") @db.Uuid
+  reviewerId   String   @map("reviewer_id") @db.Uuid
+  decision     String
+  reason       String?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  submission ProjectCompletionSubmission @relation(fields: [submissionId], references: [id])
+  reviewer   User                        @relation("CompletionReviewedBy", fields: [reviewerId], references: [id])
+
+  @@map("project_completion_reviews")
 }
