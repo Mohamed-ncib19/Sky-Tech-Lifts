@@ -96,7 +96,7 @@ describe("submitting a request", () => {
     ]);
   });
 
-  it("tells the people who review requests, not the client (NTF-02)", async () => {
+  it("tells the people who review requests (NTF-02), and nobody else inside the company", async () => {
     const { admin, leila, mainElevator, ask } = await world();
     const chief = await actor("project_chief");
 
@@ -107,7 +107,7 @@ describe("submitting a request", () => {
       [admin.user.id, `New maintenance request: ${created.reference}`, `/admin/maintenance/${created.id}`],
     ]);
     expect(notifications[0].body).toContain("Royal Palace Hotel");
-    expect(await prisma.notification.count({ where: { recipientId: { in: [chief.user.id, leila.id] } } })).toBe(0);
+    expect(await prisma.notification.count({ where: { recipientId: chief.user.id } })).toBe(0);
   });
 
   it("keeps the photos; they open for the client and the administration, not for another customer", async () => {

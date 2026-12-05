@@ -12,7 +12,13 @@ const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeSty
 // What each step of a request is called on screen.
 const EVENT_LABEL: Record<string, string> = {
   request_submitted: "Request submitted",
+  request_approved: "Request approved",
+  request_rejected: "Request rejected",
+  info_requested: "More information asked",
+  client_replied: "Client answered",
 };
+
+export type RequestMessage = { id: string; body: string; at: Date; authorName: string | null; fromClient: boolean };
 
 export type RequestDetail = {
   reference: string;
@@ -29,7 +35,27 @@ export type RequestDetail = {
   submittedByName: string | null;
   attachments: { fileId: string; name: string; mimeType: string }[];
   events: { id: string; type: string; at: Date; actorName: string | null }[];
+  messages: RequestMessage[];
 };
+
+// Questions and answers between the company and the client, oldest first.
+// An employee's name is absent on the client's side: "Our team" stands for it.
+export function MessageRows({ label, messages }: { label: string; messages: RequestMessage[] }) {
+  return (
+    <RecordRows
+      label={label}
+      rows={messages.map((message) => ({
+        id: message.id,
+        title: <Text>{message.body}</Text>,
+        detail: (
+          <Text type="supporting" color="secondary">
+            {message.authorName ?? (message.fromClient ? "Client" : "Our team")}, {dateTime.format(message.at)}
+          </Text>
+        ),
+      }))}
+    />
+  );
+}
 
 // One maintenance request: its state, what was asked, the files, what happened.
 // The same view serves the client and the administration; the status wording
@@ -38,12 +64,15 @@ export function RequestView({
   request,
   status,
   showCustomer,
+  aside,
   children,
 }: {
   request: RequestDetail;
   // Key of the status in the status badge ("client.…" or "request.…").
   status: string;
   showCustomer?: boolean;
+  // Extra blocks under "What happened" (internal notes, for the administration).
+  aside?: ReactNode;
   // Messages above the details (confirmation, what happens next).
   children?: ReactNode;
 }) {
@@ -78,6 +107,11 @@ export function RequestView({
               ))}
             </MetadataList>
           </Panel>
+          {request.messages.length > 0 ? (
+            <Panel title="Questions and answers" isRegion>
+              <MessageRows label="Questions and answers" messages={request.messages} />
+            </Panel>
+          ) : null}
           {request.attachments.length > 0 ? (
             <Panel title="Photos and documents" isRegion>
               <HStack gap={4} wrap="wrap" vAlign="start">
@@ -94,6 +128,7 @@ export function RequestView({
             </Panel>
           ) : null}
         </VStack>
+        <VStack gap={4}>
         <Panel title="What happened" isRegion>
           <RecordRows
             label="Steps of this request"
@@ -109,6 +144,8 @@ export function RequestView({
             }))}
           />
         </Panel>
+        {aside}
+        </VStack>
       </Grid>
     </VStack>
   );

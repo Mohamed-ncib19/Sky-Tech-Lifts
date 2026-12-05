@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { REQUEST_CATEGORIES, REQUEST_URGENCIES, checkPreferredDate, clientStatus, parsePreferredTime } from "@/domain/maintenance-request";
+import {
+  REQUEST_CATEGORIES,
+  REQUEST_URGENCIES,
+  checkPreferredDate,
+  clientReply,
+  clientStatus,
+  decideRequest,
+  parsePreferredTime,
+} from "@/domain/maintenance-request";
 
 // Rules of a client's maintenance request (CLP-08..13, docs/ARCHITECTURE.md §5.5).
 
@@ -68,5 +76,44 @@ describe("the status a client is shown", () => {
 
   it("never shows an appointment for a request that is only pending", () => {
     expect(clientStatus({ request: "pending_admin_review" }).key).not.toBe("appointment_confirmed");
+  });
+});
+
+describe("deciding on a request (MRQ-04..06)", () => {
+  it("approves a request that waits for review, or for the client's answer", () => {
+    expect(decideRequest("pending_admin_review", "approve")).toEqual({ ok: true, status: "approved" });
+    expect(decideRequest("info_requested", "approve")).toEqual({ ok: true, status: "approved" });
+  });
+
+  it("rejects only with a reason", () => {
+    expect(decideRequest("pending_admin_review", "reject", "Outside the contract.")).toEqual({ ok: true, status: "rejected" });
+    expect(decideRequest("pending_admin_review", "reject", "  ")).toMatchObject({ ok: false, code: "reason_required" });
+    expect(decideRequest("pending_admin_review", "reject")).toMatchObject({ ok: false, code: "reason_required" });
+  });
+
+  it("asks the client for information only with a question, and only once at a time", () => {
+    expect(decideRequest("pending_admin_review", "request_info", "Which floor?")).toEqual({ ok: true, status: "info_requested" });
+    expect(decideRequest("pending_admin_review", "request_info", "")).toMatchObject({ ok: false, code: "reason_required" });
+    expect(decideRequest("info_requested", "request_info", "And since when?")).toMatchObject({ ok: false, code: "already_asked" });
+  });
+
+  it("refuses any decision on a request that is already decided", () => {
+    for (const status of ["approved", "rejected", "cancelled", "closed"]) {
+      for (const decision of ["approve", "reject", "request_info"] as const) {
+        expect(decideRequest(status, decision, "A reason.")).toMatchObject({ ok: false, code: "request_already_decided" });
+      }
+    }
+  });
+});
+
+describe("the client's answer (CLP-13)", () => {
+  it("returns the request to review when information was asked", () => {
+    expect(clientReply("info_requested", "On the third floor.")).toEqual({ ok: true, status: "pending_admin_review" });
+  });
+
+  it("needs a text, and a question to answer", () => {
+    expect(clientReply("info_requested", " ")).toMatchObject({ ok: false, code: "reply_required" });
+    expect(clientReply("pending_admin_review", "Hello")).toMatchObject({ ok: false, code: "nothing_to_answer" });
+    expect(clientReply("approved", "Hello")).toMatchObject({ ok: false, code: "nothing_to_answer" });
   });
 });

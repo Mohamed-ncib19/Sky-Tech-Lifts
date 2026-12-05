@@ -5,17 +5,20 @@ import {
   REQUEST_CATEGORY_KEYS,
   REQUEST_URGENCIES,
   REQUEST_URGENCY_KEYS,
+  REQUEST_DECISIONS,
   checkPreferredDate,
+  clientReply,
   clientStatus,
+  decideRequest,
   parsePreferredTime,
   type RequestCategory,
   type RequestUrgency,
 } from "@/domain/maintenance-request";
 import { clientBuildingScope, findPortalElevator, listPortalBuildings } from "@/modules/customers";
 import { registerFileAccessRule, storeFile } from "@/modules/files";
-import { notifyHolders } from "@/modules/notifications";
+import { notify, notifyHolders } from "@/modules/notifications";
 import { writeAudit } from "@/server/audit";
-import { prisma } from "@/server/db";
+import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
@@ -128,7 +131,161 @@ export async function submitMaintenanceRequest(ctx: AccessContext, rawInput: Sub
       body: `${request.customer.name}, ${place.name}. ${REQUEST_CATEGORIES[input.category]}, urgency ${REQUEST_URGENCIES[input.urgency].toLowerCase()}.`,
       linkPath: `/admin/maintenance/${request.id}`,
     });
+    // NTF-04: the client is told the request was received.
+    await notify(tx, {
+      recipientIds: [ctx.userId],
+      type: "maintenance_request.received",
+      title: `Request received: ${reference}`,
+      body: "We review it and confirm the appointment. Your preferred date is not an appointment yet.",
+      linkPath: `/portal/requests/${request.id}`,
+    });
     return { id: request.id, reference: request.reference, preferredDate: request.preferredDate, status: request.status };
+  });
+}
+
+// ── Deciding (administration) and answering (client) ──
+
+const textSchema = (message: string) => z.string().trim().min(1, message).max(5000);
+
+const decisionSchema = z.object({
+  requestId: z.string().refine(isUuid, "Unknown request."),
+  decision: z.enum(REQUEST_DECISIONS, { error: "Choose a decision." }),
+  text: z.string().trim().max(5000).optional(),
+});
+
+function assertReviewsRequests(ctx: AccessContext) {
+  if (ctx.userType !== "internal" || !can(ctx, "maintenance.request.review")) {
+    throw new ForbiddenError("You may not decide on maintenance requests.");
+  }
+}
+
+// Moves a request from the status it was read in to the next one. When
+// somebody else decided in between, nothing is changed.
+async function moveRequest(tx: Tx, requestId: string, from: string, data: Prisma.MaintenanceRequestUpdateManyMutationInput) {
+  const moved = await tx.maintenanceRequest.updateMany({ where: { id: requestId, status: from }, data });
+  if (moved.count === 0) throw new ValidationError("request_already_decided", "This request has just been changed by somebody else. Open it again.");
+}
+
+// What the client is told about each decision (NTF-04). The body holds only
+// what the client may read: the reason of a rejection, the question asked.
+const DECISION_EFFECT = {
+  approve: { event: "request_approved", notice: "approved", title: "Request approved", audit: "maintenance_request.approved" },
+  reject: { event: "request_rejected", notice: "rejected", title: "Request rejected", audit: "maintenance_request.rejected" },
+  request_info: { event: "info_requested", notice: "info_requested", title: "More information needed", audit: "maintenance_request.info_requested" },
+} as const;
+
+// Approve, reject (with the reason) or ask the client a question (MRQ-04..06).
+export async function decideMaintenanceRequest(ctx: AccessContext, rawInput: z.input<typeof decisionSchema>) {
+  assertReviewsRequests(ctx);
+  const input = parseInput(decisionSchema, rawInput);
+  const effect = DECISION_EFFECT[input.decision];
+
+  return prisma.$transaction(async (tx) => {
+    const request = await tx.maintenanceRequest.findUnique({
+      where: { id: input.requestId },
+      select: { id: true, reference: true, status: true, submittedById: true },
+    });
+    if (!request) throw new NotFoundError();
+    const outcome = decideRequest(request.status, input.decision, input.text);
+    if (!outcome.ok) throw new ValidationError(outcome.code, outcome.message);
+    const text = input.text?.trim() || null;
+
+    await moveRequest(tx, request.id, request.status, {
+      status: outcome.status,
+      ...(input.decision === "reject" ? { rejectionReason: text } : {}),
+    });
+    if (input.decision === "request_info") {
+      await tx.maintenanceRequestMessage.create({
+        data: { requestId: request.id, authorId: ctx.userId, visibility: "client", body: text! },
+      });
+    }
+    await tx.maintenanceEvent.create({
+      data: { requestId: request.id, eventType: effect.event, actorId: ctx.userId, clientVisible: true },
+    });
+    await writeAudit(tx, {
+      actorId: ctx.userId,
+      action: effect.audit,
+      entityType: "maintenance_request",
+      entityId: request.id,
+      changes: { from: request.status, to: outcome.status, ...(text ? { text } : {}) },
+    });
+    await notify(tx, {
+      recipientIds: [request.submittedById],
+      type: `maintenance_request.${effect.notice}`,
+      title: `${effect.title}: ${request.reference}`,
+      body: input.decision === "approve" ? "We will confirm the appointment date." : text!,
+      linkPath: `/portal/requests/${request.id}`,
+    });
+    return { status: outcome.status };
+  });
+}
+
+const replySchema = z.object({
+  requestId: z.string().refine(isUuid, "Unknown request."),
+  body: z.string().max(5000),
+});
+
+// The client answers the question asked on one of their requests (CLP-13).
+export async function replyToMaintenanceRequest(ctx: AccessContext, rawInput: z.input<typeof replySchema>) {
+  if (ctx.userType !== "client") throw new ForbiddenError("Only the client answers a question on a request.");
+  const scope = { building: clientBuildingScope(ctx) };
+  const input = parseInput(replySchema, rawInput);
+
+  return prisma.$transaction(async (tx) => {
+    const request = await tx.maintenanceRequest.findFirst({
+      where: { id: input.requestId, ...scope },
+      select: { id: true, reference: true, status: true },
+    });
+    if (!request) throw new NotFoundError();
+    const outcome = clientReply(request.status, input.body);
+    if (!outcome.ok) throw new ValidationError(outcome.code, outcome.message);
+    const body = input.body.trim();
+
+    await moveRequest(tx, request.id, request.status, { status: outcome.status });
+    await tx.maintenanceRequestMessage.create({ data: { requestId: request.id, authorId: ctx.userId, visibility: "client", body } });
+    await tx.maintenanceEvent.create({
+      data: { requestId: request.id, eventType: "client_replied", actorId: ctx.userId, clientVisible: true },
+    });
+    await writeAudit(tx, {
+      actorId: ctx.userId,
+      action: "maintenance_request.client_replied",
+      entityType: "maintenance_request",
+      entityId: request.id,
+      changes: { from: request.status, to: outcome.status },
+    });
+    await notifyHolders(tx, "maintenance.request.review", {
+      type: "maintenance_request.client_replied",
+      title: `Client answered: ${request.reference}`,
+      body,
+      linkPath: `/admin/maintenance/${request.id}`,
+    });
+    return { status: outcome.status };
+  });
+}
+
+const noteSchema = z.object({
+  requestId: z.string().refine(isUuid, "Unknown request."),
+  body: textSchema("Write the note."),
+});
+
+// A note for colleagues (MRQ-10). It is stored apart from what the client
+// reads and no query of the portal ever selects it.
+export async function addInternalNote(ctx: AccessContext, rawInput: z.input<typeof noteSchema>) {
+  assertReviewsRequests(ctx);
+  const input = parseInput(noteSchema, rawInput);
+  await prisma.$transaction(async (tx) => {
+    const request = await tx.maintenanceRequest.findUnique({ where: { id: input.requestId }, select: { id: true } });
+    if (!request) throw new NotFoundError();
+    const note = await tx.maintenanceRequestMessage.create({
+      data: { requestId: request.id, authorId: ctx.userId, visibility: "internal", body: input.body },
+    });
+    await writeAudit(tx, {
+      actorId: ctx.userId,
+      action: "maintenance_request.internal_note_added",
+      entityType: "maintenance_request",
+      entityId: request.id,
+      changes: { messageId: note.id },
+    });
   });
 }
 
@@ -199,14 +356,40 @@ type DetailRow = Prisma.MaintenanceRequestGetPayload<{ select: typeof detailSele
 const attachmentsOf = (row: DetailRow) =>
   row.attachments.map((entry) => ({ fileId: entry.file.id, name: entry.file.originalName, mimeType: entry.file.mimeType }));
 
-function eventsOf(requestId: string, clientOnly: boolean) {
+const personWithType = { select: { userType: true, ...person.select } } as const;
+
+// A client is shown the names of people of their own company, never the
+// names of employees (CLP-05).
+const nameFor = (user: (Person & { userType: string }) | null, forClient: boolean) =>
+  forClient && user?.userType !== "client" ? null : nameOf(user);
+
+function eventsOf(requestId: string, forClient: boolean) {
   return prisma.maintenanceEvent
     .findMany({
-      where: { requestId, ...(clientOnly ? { clientVisible: true } : {}) },
+      where: { requestId, ...(forClient ? { clientVisible: true } : {}) },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: { id: true, eventType: true, createdAt: true, actor: person },
+      select: { id: true, eventType: true, createdAt: true, actor: personWithType },
     })
-    .then((rows) => rows.map((row) => ({ id: row.id, type: row.eventType, at: row.createdAt, actorName: nameOf(row.actor) })));
+    .then((rows) =>
+      rows.map((row) => ({ id: row.id, type: row.eventType, at: row.createdAt, actorName: nameFor(row.actor, forClient) })),
+    );
+}
+
+// What was written on a request. The portal asks for "client" only: internal
+// notes are filtered out by the query itself.
+async function messagesOf(requestId: string, visibility: "client" | "internal", forClient = false) {
+  const rows = await prisma.maintenanceRequestMessage.findMany({
+    where: { requestId, visibility },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, body: true, createdAt: true, author: personWithType },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    body: row.body,
+    at: row.createdAt,
+    authorName: nameFor(row.author, forClient),
+    fromClient: row.author.userType === "client",
+  }));
 }
 
 // The caller's own requests (client portal), newest first.
@@ -231,6 +414,7 @@ export async function getPortalRequest(ctx: AccessContext, requestId: string) {
     rejectionReason: row.rejectionReason,
     attachments: attachmentsOf(row),
     events: await eventsOf(row.id, true),
+    messages: await messagesOf(row.id, "client", true),
   };
 }
 
@@ -275,6 +459,8 @@ export async function getMaintenanceRequest(ctx: AccessContext, requestId: strin
     rejectionReason: row.rejectionReason,
     attachments: attachmentsOf(row),
     events: await eventsOf(row.id, false),
+    messages: await messagesOf(row.id, "client"),
+    internalNotes: await messagesOf(row.id, "internal"),
   };
 }
 

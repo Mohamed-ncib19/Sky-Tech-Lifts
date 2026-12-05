@@ -94,3 +94,40 @@ export function clientStatus(state: { request: string; intervention?: string | n
   })();
   return { key, label: CLIENT_LABEL[key] };
 }
+
+// ── Deciding on a request (docs/ARCHITECTURE.md §5.5) ──
+
+export const REQUEST_DECISIONS = ["approve", "reject", "request_info"] as const;
+export type RequestDecision = (typeof REQUEST_DECISIONS)[number];
+
+const refuse = (code: string, message: string): Refusal => ({ ok: false, code, message });
+
+// What a decision of the administration does. A request can be decided while
+// it waits for review or for the client's answer (the client may have answered
+// by phone); a rejection and a question need their text.
+export function decideRequest(
+  status: string,
+  decision: RequestDecision,
+  text?: string,
+): { ok: true; status: "approved" | "rejected" | "info_requested" } | Refusal {
+  if (status !== "pending_admin_review" && status !== "info_requested") {
+    return refuse("request_already_decided", "This request has already been decided.");
+  }
+  if (decision === "approve") return { ok: true, status: "approved" };
+  if (!text?.trim()) {
+    return refuse(
+      "reason_required",
+      decision === "reject" ? "Say why the request is rejected. The client reads this." : "Write the question for the client.",
+    );
+  }
+  if (decision === "reject") return { ok: true, status: "rejected" };
+  if (status === "info_requested") return refuse("already_asked", "A question is already waiting for the client's answer.");
+  return { ok: true, status: "info_requested" };
+}
+
+// The client answers a question: the request goes back to review.
+export function clientReply(status: string, text?: string): { ok: true; status: "pending_admin_review" } | Refusal {
+  if (status !== "info_requested") return refuse("nothing_to_answer", "There is no question to answer on this request.");
+  if (!text?.trim()) return refuse("reply_required", "Write your answer.");
+  return { ok: true, status: "pending_admin_review" };
+}

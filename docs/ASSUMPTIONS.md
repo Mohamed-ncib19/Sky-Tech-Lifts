@@ -42,6 +42,9 @@ No business rule is invented silently. Each assumption below is a default that c
 | A-28 | Maintenance requests are numbered `MR-YYYY-NNNN`. | Same pattern as projects and elevators. | Phase 4 |
 | A-29 | "Installed elevators" on the client dashboard counts elevators that are operational, under maintenance or out of service. Appointments, completed interventions and maintenance history appear on it with Phase 5 and 6. | Those figures need interventions, which do not exist yet. | Phase 4 |
 | A-30 | A maintenance request can be made for any registered elevator of the client, whatever its status. | The specification does not restrict it. | Phase 4 |
+| A-31 | What the client is told about a request (received, approved, rejected, question) goes to the person who submitted it, not to every portal user of the customer. | NTF-04 names "the client"; one recipient avoids telling people who do not follow the request. | Phase 5 |
+| A-32 | A request can be approved or rejected while it waits for the client's answer. A second question cannot be sent before the first is answered. | The client may answer by phone; the administration must not be stuck. | Phase 5 |
+| A-33 | The client is not shown employees' names: steps and messages from the company appear as "Our team". | CLP-05: a client cannot see employee records. | Phase 5 |
 
 ## Pending (needs the company)
 

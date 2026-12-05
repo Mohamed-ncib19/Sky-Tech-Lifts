@@ -1,5 +1,7 @@
 // Public interface of the maintenance module.
 export {
+  addInternalNote,
+  decideMaintenanceRequest,
   formatRequestDay,
   getMaintenanceRequest,
   getPortalOverview,
@@ -7,6 +9,7 @@ export {
   listMaintenanceRequests,
   listPortalRequests,
   listRequestsToReview,
+  replyToMaintenanceRequest,
   submitMaintenanceRequest,
   type SubmitRequestInput,
 } from "./requests";

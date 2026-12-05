@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 // Shared by the scenario files. The accounts are created by the earlier files
 // of the run: the owner by the seed, the chief by scenario A.
@@ -68,4 +68,68 @@ export async function createProject(page: Page, name: string, customer: string, 
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   return page.url().split("?")[0];
+}
+
+// ── Client portal ──
+
+export type PortalPerson = { name: string; email: string; initial: string; password: string };
+
+export const day = (offset: number) => new Date(Date.now() + offset * 86_400_000);
+export const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+export const shownDay = (date: Date) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(date);
+const box = (scope: Locator, label: string) => scope.getByRole("textbox", { name: new RegExp(`^${label}( Required)?$`) });
+
+// The date field is a combobox that takes typed text. The hidden field it
+// feeds holds the day as YYYY-MM-DD; that is what the form posts.
+export async function setDate(page: Page, label: string, name: string, date: Date) {
+  const input = page.getByRole("combobox", { name: new RegExp(`^${label}`) });
+  const numeric = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC" }).format(date);
+  for (const typed of [isoDay(date), numeric, shownDay(date)]) {
+    await input.fill(typed);
+    await input.press("Tab");
+    if ((await page.locator(`input[name="${name}"]`).inputValue()) === isoDay(date)) return typed;
+  }
+  throw new Error(`The date field "${label}" accepted none of the typed forms`);
+}
+
+// An administrator gives a person of the customer a portal account with an initial password.
+export async function addPortalUser(admin: Page, customer: string, person: PortalPerson) {
+  await admin.goto("/admin/customers");
+  await admin.getByRole("link", { name: customer }).click();
+  const dialog = await openDialog(admin, "Add a portal user");
+  await box(dialog, "Full name").fill(person.name);
+  await box(dialog, "Email").fill(person.email);
+  await dialog.getByRole("radio", { name: /Initial password/ }).check();
+  await box(dialog, "Initial password").fill(person.initial);
+  await dialog.getByRole("button", { name: "Create portal account" }).click();
+  await expect(admin.getByRole("table", { name: "Portal users of this customer" })).toContainText(person.email);
+}
+
+// First sign-in of a portal account: the initial password must be replaced.
+export async function firstPortalSignIn(page: Page, person: PortalPerson) {
+  await signIn(page, person.email, person.initial);
+  await expect(page).toHaveURL(/\/change-password$/);
+  await page.getByLabel("Current password").fill(person.initial);
+  await page.getByLabel("New password", { exact: true }).fill(person.password);
+  await page.getByLabel("New password again").fill(person.password);
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page).toHaveURL(/\/portal$/);
+}
+
+// The client sends a request for the first elevator offered. Returns its reference and address.
+export async function sendRequest(client: Page, description: string, urgency = "Normal") {
+  await client.goto("/portal/requests/new");
+  const elevator = client.getByRole("combobox", { name: /^Elevator/ });
+  if ((await elevator.innerText()).includes("Choose")) {
+    await elevator.click();
+    await client.getByRole("option").first().click();
+  }
+  await choose(client, "What do you need?", "Door problem");
+  if (urgency !== "Normal") await choose(client, "How urgent is it?", urgency);
+  await field(client, "Describe the problem or the service").fill(description);
+  await setDate(client, "Preferred date", "preferredDate", day(7));
+  await client.getByRole("button", { name: "Send request" }).click();
+  await expect(client).toHaveURL(/\/portal\/requests\/[0-9a-f-]{36}\?submitted=1$/);
+  const url = client.url().split("?")[0];
+  return { url, id: url.split("/").pop()!, reference: (await client.getByRole("heading", { level: 1 }).innerText()).trim() };
 }

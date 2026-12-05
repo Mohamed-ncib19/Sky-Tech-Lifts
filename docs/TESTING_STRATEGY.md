@@ -172,7 +172,9 @@ Self-contained (needs only the seeded owner), so it can run alone: `pnpm exec pl
 | 8 | Request appears in the admin dashboard | Listed as Pending Admin Review; admin has a notification |
 | 9 | Client sees the request reference and status | Listed in the portal as "Pending review"; no appointment date shown |
 
-### Scenario E — Admin maintenance assignment — `e2e/e-admin-assignment.spec.ts`
+### Scenario E — Admin maintenance assignment — `e2e/scenario-e.spec.ts`
+
+Built so far (2026-12-06), self-contained and run alone: the decision loop. The administrator and the client each keep the request open and never reload: the question, the answer and the approval must reach the other side through the live channel. Also covered: an internal note never reaches the client; a rejection without a reason is refused and the reason reaches the client. Steps 2 and 4 to 7 below are added with the appointment and the assignment.
 
 | # | Step | Assertion |
 |---|---|---|

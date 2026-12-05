@@ -2,6 +2,25 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Decisions on a maintenance request (Phase 5, first part)
+
+### Added
+- **Administration, request page:** "Next step" with one main button, "Approve request", and two forms on demand: "Ask the client a question" and "Reject" (the reason is mandatory and the client reads it). A request can still be approved or rejected while it waits for the client's answer.
+- **Internal notes** on a request, for colleagues only. They are stored apart and no portal query selects them.
+- **Client portal, request page:** when a question is asked, the page opens with it and one answer form; the answer returns the request to review. Approval and rejection (with the reason) are shown at the top. "Questions and answers" lists the exchange.
+- **Notifications to the client** (NTF-04): request received, approved, rejected with the reason, more information needed. To the reviewers: the client answered.
+- Employees' names are not shown to clients: the company appears as "Our team".
+
+### Changed
+- A submitted request now also notifies the client who sent it ("Request received"). The Phase 4 test asserted the opposite and was wrong against NTF-04.
+
+### Verified
+- Unit and integration tests (348 in total), production build, design-system check.
+- Scenario E, first part, and Scenario D in a real browser, run alone: 6 of 6. Question, answer and approval reach the other person's open page without a reload.
+
+### Not verified
+- The other browser test files (Phases 1 to 3 and `scenario-live`) have still not been run against the rebuilt screens.
+
 ## 2026-12-06 — Client portal and maintenance requests (Phase 4 gate)
 
 ### Added
