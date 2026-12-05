@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import { useActionState, useEffect, useState, type ComponentProps } from "react";
 import { useFormStatus } from "react-dom";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { useAnnounce } from "@astryxdesign/core/hooks";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -119,6 +120,14 @@ export function DateField(props: { name: string; label: string; defaultValue?: s
 }
 
 // `wide` fills the form's width (sign-in card); otherwise the button keeps its own.
+// A yes/no choice. Posts "on" when ticked, nothing otherwise.
+export function CheckField(props: { name: string; label: string; defaultChecked?: boolean; hint?: string }) {
+  const [checked, setChecked] = useState(props.defaultChecked ?? false);
+  return (
+    <CheckboxInput label={props.label} description={props.hint} value={checked} onChange={setChecked} htmlName={props.name} />
+  );
+}
+
 export function SubmitButton({
   label,
   variant = "primary",
@@ -163,4 +172,25 @@ export function useResetKey(state: FormState): number {
     if (state?.ok) setKey(key + 1);
   }
   return key;
+}
+
+// A form that is one button: the action needs nothing but the click.
+export function ButtonForm({
+  action,
+  label,
+  variant = "secondary",
+}: {
+  action: () => Promise<FormState>;
+  label: string;
+  variant?: "primary" | "secondary" | "destructive";
+}) {
+  const [state, formAction] = useActionState(action, undefined);
+  return (
+    <form action={formAction}>
+      <VStack gap={2}>
+        <FormMessages state={state} />
+        <SubmitButton label={label} variant={variant} />
+      </VStack>
+    </form>
+  );
 }

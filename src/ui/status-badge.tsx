@@ -15,9 +15,17 @@ const STYLE: Record<string, { label: string; color: Color }> = {
   draft: { label: "Draft", color: "gray" },
   on_hold: { label: "On hold", color: "orange" },
   pending_final_approval: { label: "Pending final approval", color: "orange" },
-  completed: { label: "Completed", color: "blue" },
+  completed: { label: "Completed", color: "green" },
   cancelled: { label: "Cancelled", color: "gray" },
   delayed: { label: "Delayed", color: "red" },
+  // tasks
+  todo: { label: "To do", color: "gray" },
+  assigned: { label: "Assigned", color: "blue" },
+  in_progress: { label: "In progress", color: "blue" },
+  pending_approval: { label: "Pending approval", color: "orange" },
+  blocked: { label: "Blocked", color: "red" },
+  rejected: { label: "Returned for correction", color: "red" },
+  overdue: { label: "Overdue", color: "red" },
   // elevators
   planned: { label: "Planned", color: "gray" },
   in_procurement: { label: "In procurement", color: "blue" },

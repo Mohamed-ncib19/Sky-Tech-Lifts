@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
+import { listAssignableUsers } from "@/modules/identity";
 import { getProject } from "@/modules/projects";
+import { listProjectTasks, mayManageTasks } from "@/modules/tasks";
+import { createTaskAction } from "@/app/task-actions";
 import { DataTable } from "@/ui/data-table";
 import {
   Banner,
@@ -22,7 +25,10 @@ import { ElevatorForm } from "@/ui/record-forms";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { orNotFound } from "../../form-helpers";
-import { addElevatorAction } from "../actions";
+import { ButtonForm } from "@/ui/fields";
+import { NewTaskForm, TeamForm } from "@/ui/task-forms";
+import { TaskTable } from "@/ui/task-table";
+import { addElevatorAction, addTeamMemberAction, removeTeamMemberAction } from "../actions";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -32,6 +38,16 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const { created } = await searchParams;
   const project = await orNotFound(getProject(session.ctx, id));
   const seesCustomers = can(session.ctx, "customer.manage");
+  const [tasks, canManageTasks] = await Promise.all([listProjectTasks(session.ctx, id), mayManageTasks(session.ctx, id)]);
+  // The list of people is loaded only for someone who may use it.
+  const people =
+    project.canAssign || canManageTasks
+      ? (await listAssignableUsers()).map((person) => ({
+          value: person.id,
+          label: `${person.fullName} (${person.roles.join(", ") || "no role"})`,
+        }))
+      : [];
+  const ROLE_LABEL = { chief: "Chief", manager: "Manager", technician: "Technician" } as const;
   const stageIndex = Math.max(
     0,
     project.stages.findIndex((stage) => stage.key === project.stage.key),
@@ -75,7 +91,76 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           </MetadataList>
         </Panel>
 
-        <Panel title="Elevators">
+        <Panel title="Tasks">
+        {tasks.length === 0 ? (
+          <Text color="secondary">
+            No tasks yet. {canManageTasks ? "Create the first one below: a title is enough." : ""}
+          </Text>
+        ) : (
+          <TaskTable label="Tasks of this project" tasks={tasks} area="admin" showProject={false} />
+        )}
+        {canManageTasks ? (
+          <>
+            <Divider />
+            <Heading level={4} accessibilityLevel={3}>
+              New task
+            </Heading>
+            <NewTaskForm action={createTaskAction.bind(null, project.id)} people={people} />
+          </>
+        ) : null}
+      </Panel>
+
+      <Panel title="Team">
+        {project.team.length === 0 ? (
+          <Text color="secondary">
+            Nobody is assigned yet. {project.canAssign ? "Add the chief and the technicians below." : ""}
+          </Text>
+        ) : (
+          <DataTable
+            label="Team of this project"
+            density="compact"
+            columns={[
+              { key: "person", header: "Person", minWidth: 180, grow: 2 },
+              { key: "role", header: "Role on the project", minWidth: 150 },
+              { key: "since", header: "Since", minWidth: 120 },
+              ...(project.canAssign ? [{ key: "remove", header: "Remove", minWidth: 220 }] : []),
+            ]}
+            rows={project.team.map((member) => ({
+              id: member.id,
+              cells: {
+                person: <Text weight="semibold">{member.fullName}</Text>,
+                role: ROLE_LABEL[member.role],
+                since: formatDate(member.assignedAt),
+                remove: (
+                  <ButtonForm
+                    action={removeTeamMemberAction.bind(null, project.id, member.id)}
+                    label={`Remove ${member.fullName}`}
+                  />
+                ),
+              },
+            }))}
+          />
+        )}
+        {project.pastTeam.length > 0 ? (
+          <Text type="supporting" color="secondary">
+            Left the team:{" "}
+            {project.pastTeam
+              .map((member) => `${member.fullName} (${ROLE_LABEL[member.role]}, until ${formatDate(member.endedAt)})`)
+              .join("; ")}
+          </Text>
+        ) : null}
+        {project.canAssign ? (
+          <>
+            <Divider />
+            <Heading level={4} accessibilityLevel={3}>
+              Add a person
+            </Heading>
+            <TeamForm action={addTeamMemberAction.bind(null, project.id)} people={people} />
+          </>
+        ) : null}
+      </Panel>
+
+      <Panel title="Elevators">
           {project.elevators.length === 0 ? (
             <Text color="secondary">
               No elevators yet. {project.canEdit ? "Add each elevator of this project below." : ""}

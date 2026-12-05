@@ -64,7 +64,7 @@ const photoSchema = z.object({ name: z.string().min(1).max(255), bytes: z.instan
 const progressSchema = taskId.extend({
   percentage: z.number().optional(),
   note: optionalText(2000),
-  photos: z.array(photoSchema).max(10, "At most 10 photos at a time.").default([]),
+  photos: z.array(photoSchema).max(5, "At most 5 photos at a time.").default([]),
 });
 
 // ───────────── Scope and rights ─────────────

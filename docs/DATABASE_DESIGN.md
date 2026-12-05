@@ -152,7 +152,7 @@ project_stages   id, key UNIQUE, label, sort_order, is_active     -- configurabl
 projects         id, reference UNIQUE, name, description,
                  customer_id, building_id,
                    FK (building_id, customer_id) → buildings (id, customer_id)
-                 manager_id → users NULL,
+                 -- the project manager is a project_assignments row with role manager (no column)
                  stage_id → project_stages,           -- where the project is in its lifecycle
                  status text CHECK IN ('draft','active','on_hold',
                                        'pending_final_approval','completed','cancelled'),

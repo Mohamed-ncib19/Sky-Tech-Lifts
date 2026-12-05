@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireArea } from "@/modules/identity/session";
-import { addElevator, createProject } from "@/modules/projects";
+import { addElevator, assignToProject, createProject, endProjectAssignment } from "@/modules/projects";
 import type { FormState } from "@/ui/form-state";
 import { failure, optional, optionalDate, optionalNumber, text } from "../form-helpers";
 
@@ -62,4 +62,30 @@ export async function addElevatorAction(projectId: string, _previous: FormState,
   }
   revalidatePath(`/admin/projects/${projectId}`);
   return { ok: `Elevator ${elevator.reference} added.` };
+}
+
+export async function addTeamMemberAction(projectId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await assignToProject(session.ctx, {
+      projectId,
+      userId: text(formData, "userId"),
+      role: text(formData, "role") as never,
+    });
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/projects/${projectId}`);
+  return { ok: "Added to the team. They have been notified." };
+}
+
+export async function removeTeamMemberAction(projectId: string, assignmentId: string): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await endProjectAssignment(session.ctx, { assignmentId });
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/projects/${projectId}`);
+  return { ok: "Removed from the team. Their access to this project has ended." };
 }

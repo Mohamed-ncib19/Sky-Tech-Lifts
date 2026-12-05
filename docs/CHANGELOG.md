@@ -2,6 +2,31 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-05 — Project teams and tasks (Phase 2 gate)
+
+### Added
+- **Project team:** assign a chief, a manager or technicians to a project; remove them; every change is kept as history. The person is notified. A person without "view every project" now sees exactly the projects they are assigned to.
+- **Tasks:** create on the project page (a title is enough), assign, start, report progress with a note and photos, report a blocker, submit, approve or return for correction with a reason, resume. Each step is recorded with who and when.
+- **Rules enforced twice:** the workflow is a tested pure function (19 tests); the database also refuses a review by the assignee, a rewritten history, a completed task below 100 % and an assigned task without an assignee.
+- **Field area:** personal dashboard (to start, in progress, waiting for approval, overdue; my tasks; my projects), project page without money, task page with only the actions the person may take.
+- **Administration:** "Tasks" page with what waits for approval and what is blocked first.
+- Photos attached to a task open only for people who may see that task.
+- New module `tasks`; `projects` gained the team. The module boundary test caught the four new tables while they had no owner.
+
+### Changed
+- The project manager is an assignment with the role "manager"; the unused `projects.manager_id` column was dropped (it held no data).
+- Upload limit for forms raised to 40 MB so a progress update can carry up to 5 photos.
+
+### Verified
+- 226 unit and integration tests and 26 end-to-end browser tests pass, including Scenario A and Scenario B with the rejection variant.
+- Type check, lint and production build clean.
+
+### Not verified / known gaps
+- The assignment and task integration tests were written before the code, but their first run was after it; only the module-missing failure was seen beforehand. The state machine, one-step project and boundary tests were seen failing first.
+- A file stored for a progress update that then fails to save stays in storage without a task (no cleanup job yet).
+- Blocking a task notifies nobody; it shows on the administration "Tasks" page. The specification lists no notification for it.
+- Replacing a chief in one step exists in the service but has no button yet. Task edit, comments outside progress updates, and the deadline reminder job are not built.
+
 ## 2026-12-05 — Independent modules, Astryx design, one-step project
 
 ### Changed

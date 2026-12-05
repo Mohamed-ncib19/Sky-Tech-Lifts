@@ -114,7 +114,7 @@ For each type in `ARCHITECTURE.md` §7: the triggering action creates exactly on
 
 Each scenario is one Playwright spec. Each numbered step is a named test step with at least one assertion. Roles run in separate browser contexts.
 
-### Scenario A — Project chief account — `e2e/a-chief-account.spec.ts`
+### Scenario A — Project chief account — `e2e/scenario-a-b.spec.ts`
 
 | # | Step | Assertion |
 |---|---|---|
@@ -125,7 +125,7 @@ Each scenario is one Playwright spec. Each numbered step is a named test step wi
 | 5 | Chief sees the assigned project | Project listed and opens |
 | 6 | Chief cannot access unauthorized projects | Other project absent from the list; direct URL returns not found; direct server call refused |
 
-### Scenario B — Project task execution — `e2e/b-task-execution.spec.ts`
+### Scenario B — Project task execution — `e2e/scenario-a-b.spec.ts`
 
 | # | Step | Assertion |
 |---|---|---|

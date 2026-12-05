@@ -6,7 +6,7 @@ Single source of truth for implementation progress. Updated after every mileston
 **Priority:** P0 must have for the phase gate · P1 should have · P2 can follow
 A task is `[x]` only when its verification has been run and passed. Generated code alone does not count.
 
-**Current phase:** 2 (projects and people) — first vertical slice done, code restructured into independent modules (D-015), interface rebuilt on Astryx (D-016), one-step project creation. **Next:** P2-008 (project assignments), then P2-011 (task state machine).
+**Current phase:** 2 (projects and people) — gate passed: Scenario A and Scenario B run end to end in the browser. Open Phase 2 items are P1/P2 priority (search and filters, activity feed, task statistics, deadline job, elevators list). **Next:** Phase 3, P3-003 onwards (final completion with photo evidence, Scenario C).
 
 Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TESTING_STRATEGY.md` §4.
 

@@ -68,7 +68,8 @@ src/
     notifications/  → identity
     files/        private storage, guarded downloads
     customers/    customers and buildings
-    projects/     projects, stages, elevators        → customers
+    projects/     projects, stages, elevators, team  → customers, identity, notifications
+    tasks/        tasks, notes, photos, history      → projects, identity, notifications, files
     dashboard/    owns no table; composes figures    → projects, identity
   server/         shared kernel, knows no module:
                   db.ts, errors.ts, policy/can.ts, audit.ts, references.ts, validation.ts
@@ -90,7 +91,7 @@ Module rules, enforced by `tests/unit/module-boundaries.test.ts` and by ESLint:
 | A module queries only the tables it owns; every table has exactly one owner | Data has one place where its rules live |
 | The kernel imports no module; screens never query the database | Business rules cannot leak upward or downward |
 
-Planned modules, one per feature area as it is built: `tasks`, `completions`, `portal`, `maintenance`, `inventory`, `finance`, `documents`, `reports`.
+Planned modules, one per feature area as it is built: `completions`, `portal`, `maintenance`, `inventory`, `finance`, `documents`, `reports`.
 
 How one operation spans modules without losing atomicity: the caller opens the transaction and passes it (`createProject` calls `createCustomerIn(tx, …)` and `createBuildingIn(tx, …)` from `customers`), so everything is saved together or not at all.
 
