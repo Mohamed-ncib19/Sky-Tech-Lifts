@@ -18,7 +18,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={plex.variable}>
-      <body>
+      {/* Browser extensions add their own attributes to <body> before React
+          starts (for example cz-shortcut-listen). Differences on this one
+          element are expected and are not reported; its children still are. */}
+      <body suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

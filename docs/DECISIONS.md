@@ -208,3 +208,36 @@ Each entry: context, options, choice, reasoning, consequences. Decisions are not
 - After editing the theme run `pnpm theme:build`. `pnpm exec astryx doctor --built .` must report no failure before a delivery.
 
 **Consequences.** Tailwind remains only as the token-backed utility layer Astryx ships. Required fields carry "Required" in their accessible name, and choices are comboboxes, not native selects; the browser tests are written against that. Version 0.7 is pre-1.0: upgrades go through `astryx upgrade` and the full browser suite.
+
+## D-017 — Live updates over server-sent events, announced by the database
+
+**Status:** accepted (2026-12-05, requested by the product owner: "websocket realtime data change without reloading")
+
+**Context.** Screens showed what was true when they were loaded; a person had to reload to see a task assigned to them or an approval that had arrived. The request named WebSockets. A route handler of this Next.js version cannot hold a WebSocket (its documentation says the connection closes once the response is generated), so WebSockets would need a second server process to run, deploy and secure. The product owner chose the option built into the application.
+
+**Choice.** Server-sent events from the same application, fed by PostgreSQL `LISTEN`/`NOTIFY`.
+
+- `src/server/live.ts`: `publishLive(tx, event)` calls `pg_notify` on the channel `app_live` **inside the transaction of the change**. PostgreSQL delivers a notification only when its transaction commits, so a rolled-back change announces nothing, and every running copy of the application receives it.
+- Nothing has to remember to announce: `writeAudit` announces `{type: "changed", entity}` and `notify` announces `{type: "notified", userIds, title, linkPath}`. Every business change already writes an audit entry (rule of D-006), so every business change is announced.
+- One listening connection per process, shared by all open streams; it reconnects by itself.
+- `GET /api/live` (session required, 401 otherwise) streams the events. A "changed" event carries only the kind of record; a "notified" event is sent only to its recipients. The stream sends a keep-alive every 25 seconds and ends after 10 minutes, so the browser reconnects and the session is checked again.
+- `src/ui/live.tsx` (in the top bar of every signed-in page): on "changed" it calls `router.refresh()`, at most once per quarter second and only while the tab is visible; a hidden tab catches up when it is looked at, and a screen that lost the connection catches up when it is back. On "notified" it also shows the notification title with an "Open" button. A dot shows whether the screen is live.
+
+**Why not send the data itself.** The page re-reads through the same services as a normal load, so the permission rules stay in one place and nothing confidential travels on the stream. The cost is one re-read per change per open screen, which is small at this size (tens of people).
+
+**Consequences.** What a person is typing is kept: a refresh replaces server-rendered content, not client state. A reverse proxy must not buffer the stream (the response sets `X-Accel-Buffering: no`). If re-reading on every change becomes too heavy, the "changed" event already names the kind of record, so screens can ignore the kinds they do not show.
+
+## D-018 — One next action per screen; forms open on demand
+
+**Status:** accepted (2026-12-05, after the product owner found the screens crowded, unclear, plain and hard to use on a phone)
+
+**Choice.** Rules for every screen from now on:
+
+- **What needs me comes first.** The administration home opens with "Needs you" (`getAttention` in the dashboard module): completions and tasks to approve, blocked and unassigned tasks, projects without a chief, late projects, each row leading to the screen where the decision is taken. The field home opens with "Next up": the single task to open first (`groupMyTasks` in `src/domain/task-order.ts`: a correction first, then late work, then work in hand, then work to start).
+- **One main action per screen.** A task shows one large button for the step that moves it forward and a sentence that explains it; everything else (update progress, report a blocker, return, reassign) opens from a smaller button.
+- **Forms open on demand.** `ActionDialog` (`src/ui/action-dialog.tsx`) shows a form in a dialog on wide screens and in a sheet from the bottom on a phone. It closes when the form is saved and confirms with a short message. A form that is the purpose of its page (new project, final completion) stays on the page.
+- **One part of a record at a time.** A project is split into parts (`?tab=overview|tasks|team|elevators|completion`); each part is a link, so it can be bookmarked and survives a live refresh.
+- **Rows, not tables, on a phone.** The field area lists work as rows the whole width of the screen (`src/ui/work-lists.tsx`); the navigation is a bar at the bottom. The administration keeps tables.
+- **Deadlines in words.** "Due in 3 days", "2 days late" (`dueLabel`), red once late.
+
+Icons come from `lucide-react` through `src/ui/icons.tsx`, by meaning.

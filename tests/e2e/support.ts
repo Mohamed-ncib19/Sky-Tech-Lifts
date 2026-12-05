@@ -40,6 +40,18 @@ export async function choose(page: Page, label: string, option: string | RegExp)
   await page.getByRole("option", { name: option }).click();
 }
 
+// Forms open from a button, in a dialog. Opens it and returns the dialog.
+export async function openDialog(page: Page, button: string) {
+  await page.getByRole("button", { name: button, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+// One part of a project page (?tab=…).
+export const projectTab = (page: Page, projectUrl: string, tab: "tasks" | "team" | "elevators" | "completion") =>
+  page.goto(`${projectUrl}?tab=${tab}`);
+
 // The hidden file input behind an upload field.
 export const fileInput = (page: Page, label: string) =>
   page.getByLabel(new RegExp(`^${escaped(label)}`)).and(page.locator('input[type="file"]'));

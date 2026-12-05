@@ -11,6 +11,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { useFormDone } from "./action-dialog";
 import type { FormState } from "./form-state";
 
 // Form fields for server-action forms. Each field keeps its own value and posts
@@ -140,13 +141,15 @@ export function SubmitButton({
   label,
   variant = "primary",
   wide,
+  size = "md",
 }: {
   label: string;
   variant?: "primary" | "secondary" | "destructive";
   wide?: boolean;
+  size?: "md" | "lg";
 }) {
   const { pending } = useFormStatus();
-  const button = <Button type="submit" label={label} variant={variant} isLoading={pending} />;
+  const button = <Button type="submit" label={label} variant={variant} size={size} isLoading={pending} />;
   return wide ? button : <HStack>{button}</HStack>;
 }
 
@@ -154,11 +157,18 @@ export function SubmitButton({
 export function FormMessages({ state }: { state: FormState }) {
   // A problem interrupts (role alert); a confirmation is read out politely.
   const announce = useAnnounce();
+  // Inside a dialog, a saved form closes it; the confirmation shows over the
+  // page. A one-time link keeps the dialog open: the person still has to copy it.
+  const done = useFormDone();
+  const closes = done !== null && !state?.link;
   const ok = state?.ok;
   useEffect(() => {
-    if (ok) announce(ok);
-  }, [ok, announce, state]);
+    if (!ok) return;
+    if (closes) done(ok);
+    else announce(ok);
+  }, [ok, announce, state, closes, done]);
   if (!state?.error && !state?.ok && !state?.link) return null;
+  if (closes && !state.error) return null;
   return (
     <VStack gap={2}>
       {state.error ? <Banner status="error" title={state.error} role="alert" /> : null}
@@ -187,17 +197,20 @@ export function ButtonForm({
   action,
   label,
   variant = "secondary",
+  size = "md",
 }: {
   action: () => Promise<FormState>;
   label: string;
   variant?: "primary" | "secondary" | "destructive";
+  // "lg": the main action of a screen, easy to hit with a thumb.
+  size?: "md" | "lg";
 }) {
   const [state, formAction] = useActionState(action, undefined);
   return (
     <form action={formAction}>
       <VStack gap={2}>
         <FormMessages state={state} />
-        <SubmitButton label={label} variant={variant} />
+        <SubmitButton label={label} variant={variant} size={size} />
       </VStack>
     </form>
   );

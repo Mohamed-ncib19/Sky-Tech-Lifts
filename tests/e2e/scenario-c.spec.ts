@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CHIEF, asAdmin, asChief, choose, createProject, field, fileInput, png } from "./support";
+import { CHIEF, asAdmin, asChief, choose, createProject, field, fileInput, openDialog, png, projectTab } from "./support";
 
 // Scenario C (final elevator installation submission) from
 // docs/TESTING_STRATEGY.md §4, driven through the real screens: the rejection
@@ -20,27 +20,36 @@ test("setup: a project with its chief, an elevator being installed and a require
   adminProjectUrl = await createProject(admin, PROJECT, "Scenario C Tower", 1);
   fieldCompletionUrl = `/field/projects/${adminProjectUrl.split("/").pop()}/completion`;
 
+  await projectTab(admin, adminProjectUrl, "team");
+  let dialog = await openDialog(admin, "Add a person");
   await choose(admin, "Person", new RegExp(CHIEF.name));
   await choose(admin, "Role on the project", "Chief");
-  await admin.getByRole("button", { name: "Add to team" }).click();
+  await dialog.getByRole("button", { name: "Add to team" }).click();
   await expect(admin.getByRole("table", { name: "Team of this project" })).toContainText(CHIEF.name);
 
+  await projectTab(admin, adminProjectUrl, "elevators");
+  dialog = await openDialog(admin, "Change a status");
   await choose(admin, "New status", "Installation in progress");
-  await admin.getByRole("button", { name: "Save status" }).click();
+  await dialog.getByRole("button", { name: "Save status" }).click();
   await expect(admin.getByRole("table", { name: "Elevators of this project" })).toContainText("Installation in progress");
 
+  await projectTab(admin, adminProjectUrl, "tasks");
+  dialog = await openDialog(admin, "New task");
   await field(admin, "Task title").fill("Final safety inspection");
   await choose(admin, "Assigned to", new RegExp(CHIEF.name));
-  await admin.getByRole("checkbox", { name: "Needs approval when done" }).uncheck();
-  await admin.getByRole("checkbox", { name: "Must be done before the project is finished" }).check();
-  await admin.getByRole("button", { name: "Create task" }).click();
+  await dialog.getByRole("checkbox", { name: "Needs approval when done" }).uncheck();
+  await dialog.getByRole("checkbox", { name: "Must be done before the project is finished" }).check();
+  await dialog.getByRole("button", { name: "Create task" }).click();
   await expect(admin.getByRole("table", { name: "Tasks of this project" })).toContainText("Final safety inspection");
 });
 
 test("C1: submission is refused while a required task is open, and offered once it is done", async ({ browser }) => {
   const chief = await asChief(browser);
-  await chief.getByRole("table", { name: "My projects" }).getByRole("link", { name: PROJECT }).click();
-  await chief.getByRole("link", { name: "Submit final completion" }).click();
+  await chief.goto("/field/projects");
+  await chief.getByRole("list", { name: "My projects" }).getByRole("link", { name: new RegExp(PROJECT) }).click();
+  // While a required task is open the project page says so and only offers to look.
+  await expect(chief.getByRole("main")).toContainText("Finish the required tasks first: Final safety inspection.");
+  await chief.getByRole("link", { name: "Open final completion" }).click();
   await expect(chief).toHaveURL(new RegExp(`${fieldCompletionUrl}$`));
 
   await expect(chief.getByRole("main")).toContainText("Finish the required tasks first: Final safety inspection.");
@@ -107,13 +116,14 @@ test("C5–C6: the administrator sees the evidence; a rejection needs its reason
   await expect(admin.getByRole("table", { name: "Elevators of this project" })).toContainText("Installation in progress");
 
   // C6: no reason, no rejection.
+  const dialog = await openDialog(admin, "Return to the chief");
   await choose(admin, "Decision", "Request more photos");
-  await admin.getByRole("button", { name: "Return to the chief" }).click();
-  await expect(admin.getByRole("alert").filter({ hasText: "a reason is required" })).toBeVisible();
-  await expect(projectStatus(admin)).toContainText("Pending final approval");
+  await dialog.getByRole("button", { name: "Return to the chief" }).click();
+  await expect(dialog.getByRole("alert").filter({ hasText: "a reason is required" })).toBeVisible();
 
   await field(admin, "Reason").fill("The machine room is not shown.");
-  await admin.getByRole("button", { name: "Return to the chief" }).click();
+  await dialog.getByRole("button", { name: "Return to the chief" }).click();
+  await expect(dialog).toBeHidden();
   await expect(projectStatus(admin)).toContainText("Active");
   await expect(first).toContainText("More photos requested");
   await expect(first).toContainText("The machine room is not shown.");

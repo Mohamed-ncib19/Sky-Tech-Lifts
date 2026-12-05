@@ -85,7 +85,7 @@ test("the chief must replace the initial password, then lands in the field area"
   await page.getByRole("button", { name: "Save new password" }).click();
 
   await expect(page).toHaveURL(/\/field$/);
-  await expect(page.getByRole("heading", { name: "Hello, Nadia Chief" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hello, Nadia" })).toBeVisible();
 });
 
 test("a chief cannot open the administration area", async ({ page }) => {

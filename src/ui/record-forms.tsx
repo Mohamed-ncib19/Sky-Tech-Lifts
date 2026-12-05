@@ -208,7 +208,7 @@ export function ElevatorForm({ action }: { action: FormAction }) {
           <TextField name="capacityKg" label="Capacity (kg)" inputMode="numeric" />
           <TextField name="floorsServed" label="Floors served" inputMode="numeric" />
         </Grid>
-        <SubmitButton label="Add elevator" variant="secondary" />
+        <SubmitButton label="Add elevator" />
       </VStack>
     </form>
   );

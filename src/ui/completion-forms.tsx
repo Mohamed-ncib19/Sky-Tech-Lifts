@@ -173,7 +173,7 @@ export function ReturnCompletionForm({ action }: { action: FormAction }) {
         <FormMessages state={state} />
         <SelectField name="decision" label="Decision" options={RETURN_OPTIONS} placeholder="Choose what to ask for" />
         <AreaField name="reason" label="Reason" rows={2} hint="The chief reads this and corrects the submission." />
-        <SubmitButton label="Return to the chief" variant="secondary" />
+        <SubmitButton label="Return to the chief" />
       </VStack>
     </form>
   );
@@ -239,7 +239,7 @@ export function CategoryForm({
             />
           ) : null}
         </VStack>
-        <SubmitButton label={category ? "Save category" : "Add category"} variant="secondary" />
+        <SubmitButton label={category ? "Save category" : "Add category"} />
       </VStack>
     </form>
   );
@@ -274,7 +274,7 @@ export function ElevatorStatusForm({ action, elevators }: { action: FormAction; 
           />
           <SelectField name="status" label="New status" options={ELEVATOR_STATUS_OPTIONS} placeholder="Choose a status" />
         </Grid>
-        <SubmitButton label="Save status" variant="secondary" />
+        <SubmitButton label="Save status" />
       </VStack>
     </form>
   );

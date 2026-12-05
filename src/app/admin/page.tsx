@@ -1,51 +1,37 @@
 import type { Metadata } from "next";
 import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
-import { listCompletionsToReview } from "@/modules/completions";
-import { getAdminDashboard } from "@/modules/dashboard";
-import { DataTable, type DataRow } from "@/ui/data-table";
-import { Grid, Link, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
-import { formatDate } from "@/ui/format";
+import { getAdminDashboard, getAttention } from "@/modules/dashboard";
+import { listProjects } from "@/modules/projects";
+import { summarizeTasksByProject } from "@/modules/tasks";
+import { DataTable } from "@/ui/data-table";
+import { Button, Grid, Link, Text, VStack } from "@/ui/ds";
 import { EmptyState, KpiCard, Panel } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
+import { TaskProgress } from "@/ui/task-progress";
+import { AttentionList, DueToken } from "@/ui/work-lists";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-type ProjectRow = {
-  id: string;
-  reference: string;
-  name: string;
-  status: string;
-  expectedEndDate: Date | null;
-  customer: { name: string };
-};
+const OPEN = ["draft", "active", "on_hold", "pending_final_approval"];
 
-function projectRows(projects: ProjectRow[], late: boolean): DataRow[] {
-  return projects.map((project) => ({
-    id: project.id,
-    cells: {
-      project: (
-        <VStack gap={0}>
-          <Link href={`/admin/projects/${project.id}`}>{project.name}</Link>
-          <Text type="supporting" color="secondary">
-            {project.reference}
-          </Text>
-        </VStack>
-      ),
-      customer: project.customer.name,
-      state: late ? `Due ${formatDate(project.expectedEndDate)}` : <StatusBadge status={project.status} />,
-    },
-  }));
-}
-
+// The administration home answers one question first: what is waiting for me?
+// Then the state of the company in four figures, then the projects under way.
 export default async function AdminHomePage() {
   const session = await requireArea("admin");
-  const { projects, elevators, recentProjects, delayedProjects, employees } = await getAdminDashboard(session.ctx);
+  const [{ projects, elevators, employees }, attention] = await Promise.all([
+    getAdminDashboard(session.ctx),
+    getAttention(session.ctx),
+  ]);
+  const seesProjects = projects !== null;
+  const [allProjects, taskSummary] = seesProjects
+    ? await Promise.all([listProjects(session.ctx), summarizeTasksByProject(session.ctx)])
+    : [[], {}];
+  const openProjects = allProjects.filter((project) => OPEN.includes(project.status));
   const canCreate = can(session.ctx, "project.create");
-  const toReview = await listCompletionsToReview(session.ctx);
 
-  if (!projects && !employees && toReview.length === 0) {
+  if (!projects && !employees && attention.length === 0) {
     return (
       <Page title="Dashboard">
         <EmptyState
@@ -57,35 +43,17 @@ export default async function AdminHomePage() {
   }
 
   return (
-    <Page title="Dashboard">
-      {toReview.length > 0 ? (
-        <Panel title="Waiting for your final approval">
-          <DataTable
-            label="Final completions to review"
-            density="compact"
-            columns={[
-              { key: "project", header: "Project", minWidth: 200, grow: 2 },
-              { key: "by", header: "Submitted by", minWidth: 160 },
-              { key: "on", header: "Submitted on", minWidth: 130 },
-            ]}
-            rows={toReview.map((item) => ({
-              id: item.submissionId,
-              cells: {
-                project: (
-                  <VStack gap={0}>
-                    <Link href={`/admin/projects/${item.projectId}/completion`}>{item.projectName}</Link>
-                    <Text type="supporting" color="secondary">
-                      {item.projectReference}, submission no. {item.submissionNo}
-                    </Text>
-                  </VStack>
-                ),
-                by: item.submittedByName,
-                on: formatDate(item.submittedAt),
-              },
-            }))}
-          />
-        </Panel>
-      ) : null}
+    <Page
+      title="Dashboard"
+      actions={canCreate ? <Button label="New project" href="/admin/projects/new" variant="primary" /> : null}>
+      <Panel title={attention.length > 0 ? `Needs you (${attention.length})` : "Needs you"} isRegion regionLabel="Needs you">
+        {attention.length === 0 ? (
+          <Text color="secondary">Nothing is waiting for you. New approvals and problems appear here by themselves.</Text>
+        ) : (
+          <AttentionList items={attention} />
+        )}
+      </Panel>
+
       {projects && elevators ? (
         <Grid columns={{ minWidth: 180, max: 4, repeat: "fit" }} gap={4}>
           <KpiCard
@@ -94,66 +62,61 @@ export default async function AdminHomePage() {
             note={projects.delayed > 0 ? `${projects.delayed} delayed` : "None delayed"}
           />
           <KpiCard label="Completed projects" value={projects.completed} />
-          <KpiCard label="Elevators" value={elevators.total} />
-          <KpiCard label="Installations in progress" value={elevators.installing} />
+          <KpiCard label="Elevators" value={elevators.total} note={`${elevators.installing} being installed`} />
+          {employees ? (
+            <KpiCard
+              label="People"
+              value={employees.active}
+              note={employees.invited > 0 ? `${employees.invited} invited, not yet joined` : "Active accounts"}
+            />
+          ) : null}
         </Grid>
       ) : null}
 
-      <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4}>
-        {recentProjects ? (
-          <Panel title="Recent projects" actions={<Link href="/admin/projects">All projects</Link>}>
-            {recentProjects.length === 0 ? (
-              <EmptyState
-                compact
-                title="No projects yet"
-                description="Create the first project. You can add its customer and building in the same step."
-                actionLabel={canCreate ? "New project" : undefined}
-                actionHref="/admin/projects/new"
-              />
-            ) : (
-              <DataTable
-                label="Recent projects"
-                density="compact"
-                columns={[
-                  { key: "project", header: "Project" },
-                  { key: "customer", header: "Customer" },
-                  { key: "state", header: "Status" },
-                ]}
-                rows={projectRows(recentProjects, false)}
-              />
-            )}
-          </Panel>
-        ) : null}
-
-        {delayedProjects ? (
-          <Panel title="Delayed projects">
-            {delayedProjects.length === 0 ? (
-              <Text color="secondary">No open project is past its expected completion date.</Text>
-            ) : (
-              <DataTable
-                label="Delayed projects"
-                density="compact"
-                columns={[
-                  { key: "project", header: "Project" },
-                  { key: "customer", header: "Customer" },
-                  { key: "state", header: "Due" },
-                ]}
-                rows={projectRows(delayedProjects, true)}
-              />
-            )}
-          </Panel>
-        ) : null}
-
-        {employees ? (
-          <Panel title="Employees" actions={<Link href="/admin/employees">Manage employees</Link>}>
-            <MetadataList>
-              <MetadataListItem label="Active accounts">{employees.active}</MetadataListItem>
-              <MetadataListItem label="Invitations not yet accepted">{employees.invited}</MetadataListItem>
-              <MetadataListItem label="Deactivated accounts">{employees.deactivated}</MetadataListItem>
-            </MetadataList>
-          </Panel>
-        ) : null}
-      </Grid>
+      {seesProjects ? (
+        <Panel title="Projects under way" actions={<Link href="/admin/projects">All projects</Link>}>
+          {openProjects.length === 0 ? (
+            <EmptyState
+              compact
+              title="No project under way"
+              description="Create a project. You can add its customer and building in the same step."
+              actionLabel={canCreate ? "New project" : undefined}
+              actionHref="/admin/projects/new"
+            />
+          ) : (
+            <DataTable
+              label="Projects under way"
+              columns={[
+                { key: "project", header: "Project", minWidth: 220, grow: 2 },
+                { key: "chief", header: "Chief", minWidth: 130 },
+                { key: "progress", header: "Tasks", minWidth: 170, grow: 1.5 },
+                { key: "state", header: "Status", minWidth: 165, grow: 1.2 },
+                { key: "due", header: "Due", minWidth: 130 },
+              ]}
+              rows={openProjects.map((project) => {
+                const tasks = taskSummary[project.id] ?? { total: 0, completed: 0 };
+                return {
+                  id: project.id,
+                  cells: {
+                    project: (
+                      <VStack gap={0}>
+                        <Link href={`/admin/projects/${project.id}`}>{project.name}</Link>
+                        <Text type="supporting" color="secondary">
+                          {project.customerName}
+                        </Text>
+                      </VStack>
+                    ),
+                    chief: project.chiefName ?? <Text color="secondary">Nobody yet</Text>,
+                    progress: <TaskProgress label={`Tasks of ${project.name}`} completed={tasks.completed} total={tasks.total} />,
+                    state: <StatusBadge status={project.status} />,
+                    due: <DueToken date={project.expectedEndDate} overdue={project.delayed} />,
+                  },
+                };
+              })}
+            />
+          )}
+        </Panel>
+      ) : null}
     </Page>
   );
 }

@@ -70,14 +70,19 @@ test("an administrator creates a project, finds it in the list and adds its elev
   await expect(page.getByRole("heading", { level: 1, name: "Royal Palace Hotel lifts" })).toBeVisible();
   await expect(page.getByText(/PRJ-\d{4}-0001/).first()).toBeVisible();
   await expect(page.getByText(/485\s000\.500\sTND/)).toBeVisible();
-  await expect(page.getByText("1 Nov 2026")).toBeVisible();
-  await expect(page.getByText("31 Mar 2027")).toBeVisible();
-  await expect(page.getByText("No elevators yet")).toBeVisible();
+  await expect(page.getByText("1 Nov 2026", { exact: true })).toBeVisible();
+  await expect(page.getByText("31 Mar 2027", { exact: true })).toBeVisible();
 
+  // Elevators are one part of the project page; the form opens from a button.
+  await page.getByRole("link", { name: /^Elevators/ }).click();
+  await expect(page.getByText("No elevators yet")).toBeVisible();
   for (const type of ["Passenger", "Service"]) {
-    await page.getByLabel("Type", { exact: true }).fill(type);
-    await page.getByLabel("Capacity (kg)").fill("1000");
-    await page.getByRole("button", { name: "Add elevator" }).click();
+    await page.getByRole("button", { name: "Add an elevator" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Type", { exact: true }).fill(type);
+    await dialog.getByLabel("Capacity (kg)").fill("1000");
+    await dialog.getByRole("button", { name: "Add elevator" }).click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByRole("cell", { name: type, exact: true })).toBeVisible();
     await expect(page.getByRole("cell", { name: "1000 kg" })).not.toHaveCount(0);
   }
@@ -105,9 +110,11 @@ test("a project brings its new customer, building and elevators in one step", as
   await expect(page.getByRole("heading", { level: 1, name: "Marina Bay lifts" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("link", { name: "Marina Bay Residence" })).toBeVisible();
   await expect(page.getByText("Block A")).toBeVisible();
+  await page.getByRole("link", { name: /^Elevators/ }).click();
   await expect(page.getByRole("cell", { name: "Planned" })).toHaveCount(3);
 
   // The customer now exists on its own page too.
+  await page.getByRole("link", { name: "Overview" }).click();
   await page.getByRole("main").getByRole("link", { name: "Marina Bay Residence" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Marina Bay Residence" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Block A" })).toBeVisible();

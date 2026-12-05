@@ -45,14 +45,17 @@ export function Panel({
   actions,
   children,
   isRegion,
+  regionLabel,
 }: {
   title: string;
   actions?: ReactNode;
   children: ReactNode;
   isRegion?: boolean;
+  // The region's name when the visible title changes (a count in it).
+  regionLabel?: string;
 }) {
   return (
-    <Card role={isRegion ? "region" : undefined} aria-label={isRegion ? title : undefined}>
+    <Card role={isRegion ? "region" : undefined} aria-label={isRegion ? (regionLabel ?? title) : undefined}>
       <VStack gap={4}>
         <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
           <Heading level={3} accessibilityLevel={2}>

@@ -2,6 +2,42 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-05 — Live updates and a simpler interface
+
+### Added
+- **Live updates:** an open screen shows what other people save within about a second, with no reload. A new notification also appears as a short message with an "Open" button. A dot in the top bar shows whether the screen is live. Built into the application (server-sent events fed by the database), nothing extra to run. See D-017.
+- **Dashboard, "Needs you":** everything waiting for a decision you are allowed to take, most blocking first: completions and tasks to approve, blocked tasks, tasks nobody holds, projects without a chief, late projects. Each row opens the screen where the decision is taken.
+- **Dashboard, "Projects under way":** chief, share of tasks done, status and deadline of each open project.
+- **Field home, "Next up":** the one task to open first, with one large button; then the rest in the order to do it; blocked and waiting tasks apart.
+- **Field area on a phone:** navigation at the bottom (Today, Projects, Alerts); work listed as full-width rows instead of tables; forms rise from the bottom of the screen. New page "Projects".
+- **Project page in parts:** Overview, Tasks, Team, Elevators, Final completion. The header says the status, the deadline in words and the chief, and what the project needs next (a decision on the completion, or a chief).
+
+### Changed
+- **Forms open from a button** (new task, add a person, add an elevator, change a status, update progress, report a blocker, return for correction, assign, return a completion, edit an evidence category). They close when saved and confirm with a short message.
+- **Task page:** one main action with a sentence that explains it; progress as a bar; notes with photo thumbnails; history folded away.
+- **Completion evidence settings:** one table with an "Edit" button per category instead of one open form per category.
+- Deadlines read "Due in 3 days" or "2 days late".
+- Navigation has icons; the account menu shows the person's initials.
+- The field home greets by first name.
+
+### Fixed
+- A warning in the browser console when a browser extension adds attributes to the page (hydration mismatch on `<body>`).
+
+### For developers
+- `pnpm shots`: screenshots of the main screens with a demonstration company, desktop and phone (about 2 minutes), into `.shots/`.
+
+### Verified
+- 292 unit and integration tests pass: 5 for live announcements (committed change announced, rollback silent, recipients, a real action), 5 for "Needs you" and the project list figures, 6 for the order of a person's tasks and deadlines in words, and the 276 earlier ones.
+- Type check and lint clean. Production build succeeds. `astryx doctor` on the build: 26 passed, 0 failed.
+- Looked at as screenshots with a demonstration company (`pnpm shots`, 2 runs passed): dashboard, project parts, the "New task" dialog, task page, completion review, settings on a 1360 px screen; home, projects, project, task, the "Update progress" sheet and completion on a 390 px phone. The screenshot script signs in, opens tabs, a dialog and a bottom sheet in a real browser.
+
+### Not verified / known gaps
+- **The browser tests have not run against the new screens.** The four existing spec files were rewritten for the dialogs, tabs and field lists, and `scenario-live.spec.ts` (two people, no reload) is new. The run was stopped by the machine for lack of memory before it reported a single result. Until `pnpm test:e2e` passes, Scenarios A, B and C and the live update between two sessions are unproven on the new screens.
+- Live updates were therefore checked at the database and service level only (announcements), not yet end to end in two browsers.
+- `astryx doctor --built .` gives one warning: the root layout imports the stylesheet and sets the font class. Both are required there.
+- Header search (specification §6) is still missing. Photo galleries still load full-size photos.
+- The stage bar on the project overview shows only the current stage's name.
+
 ## 2026-12-05 — Final completion with photo evidence (Phase 3 gate)
 
 ### Added

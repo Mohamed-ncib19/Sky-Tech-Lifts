@@ -52,8 +52,23 @@ async function createProject(page: Page, name: string, customer: string) {
   return page.url().split("?")[0];
 }
 
-// The status shown at the top of a task page.
+// The status shown at the top of a task page, and how far the task is.
 const taskStatus = (page: Page) => page.getByRole("group", { name: "Task status" });
+const taskProgress = (page: Page) => page.getByRole("progressbar", { name: "Progress of the task" });
+
+// Forms open from a button, in a dialog.
+async function openDialog(page: Page, button: string) {
+  await page.getByRole("button", { name: button, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+// The history of a task is folded away until asked for.
+async function taskHistory(page: Page) {
+  await page.getByRole("button", { name: /^History \(\d+\)/ }).click();
+  return page.getByRole("list", { name: "History of this task" }).getByRole("listitem");
+}
 
 test.describe.configure({ mode: "serial" });
 
@@ -85,10 +100,12 @@ test("A3: the administrator assigns a project; the assignment shows on the proje
   projectUrl = await createProject(admin, "Scenario A lifts", "Scenario A Hotel");
   otherProjectUrl = await createProject(admin, "Other site lifts", "Other Site Offices");
 
-  await admin.goto(projectUrl);
+  await admin.goto(`${projectUrl}?tab=team`);
+  const dialog = await openDialog(admin, "Add a person");
   await choose(admin, "Person", new RegExp(CHIEF.name));
   await choose(admin, "Role on the project", "Chief");
-  await admin.getByRole("button", { name: "Add to team" }).click();
+  await dialog.getByRole("button", { name: "Add to team" }).click();
+  await expect(dialog).toBeHidden();
 
   const team = admin.getByRole("table", { name: "Team of this project" });
   await expect(team.getByRole("row", { name: new RegExp(CHIEF.name) })).toContainText("Chief");
@@ -96,7 +113,8 @@ test("A3: the administrator assigns a project; the assignment shows on the proje
 
 test("A3–A5: the chief is notified, lands on the field dashboard and opens the project", async ({ browser }) => {
   const chief = await asChief(browser);
-  await expect(chief.getByRole("table", { name: "My projects" }).getByRole("link", { name: "Scenario A lifts" })).toBeVisible();
+  await chief.goto("/field/projects");
+  await expect(chief.getByRole("list", { name: "My projects" }).getByRole("link", { name: /Scenario A lifts/ })).toBeVisible();
 
   await chief.goto("/field/notifications");
   await chief.getByRole("button", { name: /Open: You are assigned to Scenario A lifts/ }).click();
@@ -108,7 +126,9 @@ test("A3–A5: the chief is notified, lands on the field dashboard and opens the
 
 test("A6: the chief cannot reach a project they are not assigned to", async ({ browser }) => {
   const chief = await asChief(browser);
-  await expect(chief.getByRole("link", { name: "Other site lifts" })).toHaveCount(0);
+  await chief.goto("/field/projects");
+  await expect(chief.getByRole("list", { name: "My projects" })).toBeVisible();
+  await expect(chief.getByRole("link", { name: /Other site lifts/ })).toHaveCount(0);
 
   const otherId = otherProjectUrl.split("/").pop();
   const response = await chief.goto(`/field/projects/${otherId}`);
@@ -123,9 +143,11 @@ let taskUrl = "";
 
 test("B1–B2: the administrator creates a task, then assigns it", async ({ browser }) => {
   const admin = await asAdmin(browser);
-  await admin.goto(projectUrl);
+  await admin.goto(`${projectUrl}?tab=tasks`);
+  const newTask = await openDialog(admin, "New task");
   await field(admin, "Task title").fill("Install guide rails");
-  await admin.getByRole("button", { name: "Create task" }).click();
+  await newTask.getByRole("button", { name: "Create task" }).click();
+  await expect(newTask).toBeHidden();
 
   const tasks = admin.getByRole("table", { name: "Tasks of this project" });
   const row = tasks.getByRole("row", { name: /Install guide rails/ });
@@ -135,8 +157,9 @@ test("B1–B2: the administrator creates a task, then assigns it", async ({ brow
   await row.getByRole("link", { name: "Install guide rails" }).click();
   await expect(admin).toHaveURL(/\/admin\/tasks\/[0-9a-f-]+$/);
   taskUrl = admin.url();
+  const assign = await openDialog(admin, "Assign");
   await choose(admin, "Assign to", new RegExp(CHIEF.name));
-  await admin.getByRole("button", { name: "Assign", exact: true }).click();
+  await assign.getByRole("button", { name: "Assign", exact: true }).click();
   await expect(taskStatus(admin)).toContainText("Assigned");
 });
 
@@ -149,14 +172,16 @@ test("B3–B5: the chief is notified, reports progress with a photo and submits"
   await chief.getByRole("button", { name: "Start task" }).click();
   await expect(taskStatus(chief)).toContainText("In progress");
 
+  const progress = await openDialog(chief, "Update progress");
   await field(chief, "Progress (%)").fill("40");
   await field(chief, "Note").fill("Rails fixed on floors 1 to 4");
-  await chief.locator('input[type="file"]').setInputFiles({ name: "rails.png", mimeType: "image/png", buffer: PNG });
-  await chief.getByRole("button", { name: "Save progress" }).click();
+  await progress.locator('input[type="file"]').setInputFiles({ name: "rails.png", mimeType: "image/png", buffer: PNG });
+  await progress.getByRole("button", { name: "Save progress" }).click();
+  await expect(progress).toBeHidden();
 
-  await expect(taskStatus(chief)).toContainText("40 %");
+  await expect(taskProgress(chief)).toHaveAttribute("aria-valuenow", "40");
   await expect(chief.getByRole("main").getByText("Rails fixed on floors 1 to 4")).toBeVisible();
-  const photo = chief.getByRole("link", { name: "rails.png" });
+  const photo = chief.getByRole("link", { name: /rails\.png/ });
   await expect(photo).toBeVisible();
   const download = await chief.request.get((await photo.getAttribute("href"))!);
   expect(download.status()).toBe(200);
@@ -174,13 +199,13 @@ test("B6–B7: the administrator approves; the history lists every action", asyn
 
   await admin.getByRole("button", { name: "Approve" }).click();
   await expect(taskStatus(admin)).toContainText("Completed");
-  await expect(taskStatus(admin)).toContainText("100 %");
+  await expect(taskProgress(admin)).toHaveAttribute("aria-valuenow", "100");
 
   // The reviewer can open the photo the chief attached.
-  const photo = await admin.request.get((await admin.getByRole("link", { name: "rails.png" }).getAttribute("href"))!);
+  const photo = await admin.request.get((await admin.getByRole("link", { name: /rails\.png/ }).getAttribute("href"))!);
   expect(photo.status()).toBe(200);
 
-  const history = admin.getByRole("table", { name: "History of this task" });
+  const history = await taskHistory(admin);
   for (const [action, who] of [
     ["Created", "Test User"],
     ["Assigned", "Test User"],
@@ -189,11 +214,11 @@ test("B6–B7: the administrator approves; the history lists every action", asyn
     ["Submitted", CHIEF.name],
     ["Approved", "Test User"],
   ]) {
-    await expect(history.getByRole("row").filter({ hasText: action }).filter({ hasText: who })).not.toHaveCount(0);
+    await expect(history.filter({ hasText: action }).filter({ hasText: who })).not.toHaveCount(0);
   }
 
   // The completed task stays on the project.
-  await admin.goto(projectUrl);
+  await admin.goto(`${projectUrl}?tab=tasks`);
   await expect(
     admin.getByRole("table", { name: "Tasks of this project" }).getByRole("row", { name: /Install guide rails/ }),
   ).toContainText("Completed");
@@ -201,10 +226,12 @@ test("B6–B7: the administrator approves; the history lists every action", asyn
 
 test("B variant: a task returned for correction is resumed, resubmitted and approved", async ({ browser }) => {
   const admin = await asAdmin(browser);
-  await admin.goto(projectUrl);
+  await admin.goto(`${projectUrl}?tab=tasks`);
+  const newTask = await openDialog(admin, "New task");
   await field(admin, "Task title").fill("Wire the cabin");
   await choose(admin, "Assigned to", new RegExp(CHIEF.name));
-  await admin.getByRole("button", { name: "Create task" }).click();
+  await newTask.getByRole("button", { name: "Create task" }).click();
+  await expect(newTask).toBeHidden();
   await admin.getByRole("link", { name: "Wire the cabin" }).click();
   await expect(admin).toHaveURL(/\/admin\/tasks\/[0-9a-f-]+$/);
   const url = admin.url();
@@ -217,10 +244,11 @@ test("B variant: a task returned for correction is resumed, resubmitted and appr
   await expect(taskStatus(chief)).toContainText("Pending approval");
 
   await admin.goto(url);
-  await admin.getByRole("button", { name: "Return for correction" }).click();
-  await expect(admin.getByRole("alert").filter({ hasText: "Say what has to be corrected." })).toBeVisible();
+  const correction = await openDialog(admin, "Return for correction");
+  await correction.getByRole("button", { name: "Return for correction" }).click();
+  await expect(correction.getByRole("alert").filter({ hasText: "Say what has to be corrected." })).toBeVisible();
   await field(admin, "What has to be corrected").fill("Cable labels missing");
-  await admin.getByRole("button", { name: "Return for correction" }).click();
+  await correction.getByRole("button", { name: "Return for correction" }).click();
   await expect(taskStatus(admin)).toContainText("Returned for correction");
 
   await chief.goto(chiefUrl);
@@ -233,10 +261,10 @@ test("B variant: a task returned for correction is resumed, resubmitted and appr
   await admin.goto(url);
   await admin.getByRole("button", { name: "Approve" }).click();
   await expect(taskStatus(admin)).toContainText("Completed");
-  const history = admin.getByRole("table", { name: "History of this task" });
-  await expect(history.getByRole("row").filter({ hasText: "Submitted" })).toHaveCount(2);
-  await expect(history.getByRole("row").filter({ hasText: "Returned for correction" })).toHaveCount(1);
-  await expect(history.getByRole("row").filter({ hasText: "Resumed" })).toHaveCount(1);
+  const history = await taskHistory(admin);
+  await expect(history.filter({ hasText: "Submitted" })).toHaveCount(2);
+  await expect(history.filter({ hasText: "Returned for correction" })).toHaveCount(1);
+  await expect(history.filter({ hasText: "Resumed" })).toHaveCount(1);
 });
 
 test("a chief has no approve button and no task administration", async ({ browser }) => {
@@ -244,7 +272,7 @@ test("a chief has no approve button and no task administration", async ({ browse
   await chief.goto(taskUrl.replace("/admin/", "/field/"));
   await expect(chief.getByRole("heading", { level: 1, name: "Install guide rails" })).toBeVisible();
   await expect(chief.getByRole("button", { name: "Approve" })).toHaveCount(0);
-  await expect(chief.getByRole("combobox", { name: /Assign to/ })).toHaveCount(0);
+  await expect(chief.getByRole("button", { name: /^(Assign|Reassign)$/ })).toHaveCount(0);
   await chief.goto("/admin/tasks");
   await expect(chief).toHaveURL(/\/field$/);
 });

@@ -6,11 +6,12 @@ import type { ResolvedSession } from "@/modules/identity";
 import { countUnreadNotifications } from "@/modules/notifications";
 import { AppFrame } from "./app-frame";
 import { APP_NAME } from "./app-name";
+import type { IconKey } from "./icons";
 import { BreadcrumbItem, Breadcrumbs, HStack, Heading, VStack } from "./ds";
 
 const AREA_LABEL: Record<Area, string> = { admin: "Administration", field: "Field work", portal: "Client portal" };
 
-type NavItem = { href: string; label: string; exact?: boolean; visible: (ctx: AccessContext) => boolean };
+type NavItem = { href: string; label: string; icon: IconKey; exact?: boolean; visible: (ctx: AccessContext) => boolean };
 
 const always = () => true;
 const managesAccounts = (ctx: AccessContext) => can(ctx, "account.manage_employees") || can(ctx, "account.manage_admins");
@@ -24,15 +25,21 @@ const followsTasks = (ctx: AccessContext) =>
 // exists and only for people allowed to use it: there are no dead links.
 const NAVIGATION: Record<Area, NavItem[]> = {
   admin: [
-    { href: "/admin", label: "Dashboard", exact: true, visible: always },
-    { href: "/admin/projects", label: "Projects", visible: seesProjects },
-    { href: "/admin/tasks", label: "Tasks", visible: followsTasks },
-    { href: "/admin/customers", label: "Clients & Buildings", visible: managesCustomers },
-    { href: "/admin/employees", label: "Employees", visible: managesAccounts },
-    { href: "/admin/settings/completion-evidence", label: "Settings", visible: configures },
+    { href: "/admin", label: "Dashboard", icon: "dashboard", exact: true, visible: always },
+    { href: "/admin/projects", label: "Projects", icon: "projects", visible: seesProjects },
+    { href: "/admin/tasks", label: "Tasks", icon: "tasks", visible: followsTasks },
+    { href: "/admin/customers", label: "Clients & Buildings", icon: "customers", visible: managesCustomers },
+    { href: "/admin/employees", label: "Employees", icon: "employees", visible: managesAccounts },
+    { href: "/admin/settings/completion-evidence", label: "Settings", icon: "settings", visible: configures },
   ],
-  field: [{ href: "/field", label: "Today", exact: true, visible: always }],
-  portal: [{ href: "/portal", label: "Overview", exact: true, visible: always }],
+  // The field area is used on a phone: three destinations, shown as a bar at
+  // the bottom of the screen.
+  field: [
+    { href: "/field", label: "Today", icon: "today", exact: true, visible: always },
+    { href: "/field/projects", label: "Projects", icon: "projects", visible: always },
+    { href: "/field/notifications", label: "Alerts", icon: "notifications", visible: always },
+  ],
+  portal: [{ href: "/portal", label: "Overview", icon: "dashboard", exact: true, visible: always }],
 };
 
 // Decides on the server what the signed-in person may see in the navigation,
@@ -41,7 +48,7 @@ export async function Shell({ area, session, children }: { area: Area; session: 
   const unread = await countUnreadNotifications(session.ctx);
   const nav = NAVIGATION[area]
     .filter((item) => item.visible(session.ctx))
-    .map(({ href, label, exact }) => ({ href, label, exact }));
+    .map(({ href, label, icon, exact }) => ({ href, label, icon, exact, count: href.endsWith("/notifications") ? unread : undefined }));
 
   return (
     <AppFrame
@@ -49,6 +56,7 @@ export async function Shell({ area, session, children }: { area: Area; session: 
       areaLabel={AREA_LABEL[area]}
       homeHref={`/${area}`}
       nav={nav}
+      bottomBar={area === "field"}
       userName={session.user.fullName}
       userEmail={session.user.email}
       unread={unread}

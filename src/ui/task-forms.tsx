@@ -53,7 +53,7 @@ export function NewTaskForm({ action, people }: { action: FormAction; people: Op
             hint="The chief cannot submit the final completion while this task is open."
           />
         </VStack>
-        <SubmitButton label="Create task" variant="secondary" />
+        <SubmitButton label="Create task" />
       </VStack>
     </form>
   );
@@ -67,7 +67,7 @@ export function AssignTaskForm({ action, people, reassign }: { action: FormActio
       <VStack gap={3}>
         <FormMessages state={state} />
         <SelectField key={resetKey} name="assigneeId" label="Assign to" options={people} placeholder="Choose a person" />
-        <SubmitButton label={reassign ? "Reassign" : "Assign"} variant={reassign ? "secondary" : "primary"} />
+        <SubmitButton label={reassign ? "Reassign" : "Assign"} />
       </VStack>
     </form>
   );
@@ -106,7 +106,7 @@ export function ProgressForm({ action }: { action: FormAction }) {
           maxSize={MAX_PHOTO_BYTES}
           width="100%"
         />
-        <SubmitButton label="Save progress" variant="secondary" />
+        <SubmitButton label="Save progress" />
       </VStack>
     </form>
   );
@@ -117,12 +117,12 @@ export function ReasonForm({
   action,
   label,
   button,
-  variant = "secondary",
+  variant = "primary",
 }: {
   action: FormAction;
   label: string;
   button: string;
-  variant?: "secondary" | "destructive";
+  variant?: "primary" | "secondary" | "destructive";
 }) {
   const [state, formAction] = useActionState(action, undefined);
   const resetKey = useResetKey(state);
@@ -154,7 +154,7 @@ export function TeamForm({ action, people }: { action: FormAction; people: Optio
           <SelectField name="userId" label="Person" options={people} placeholder="Choose a person" />
           <SelectField name="role" label="Role on the project" options={ROLES} placeholder="Choose a role" />
         </Grid>
-        <SubmitButton label="Add to team" variant="secondary" />
+        <SubmitButton label="Add to team" />
       </VStack>
     </form>
   );

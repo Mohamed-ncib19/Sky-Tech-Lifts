@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
     "test:e2e": "playwright test",
-    "theme:build": "astryx theme build src/themes/elev/elevTheme.ts"
+    "theme:build": "astryx theme build src/themes/elev/elevTheme.ts",
+    "shots": "playwright test -c playwright.shots.config.ts"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.19",
@@ -26,6 +27,7 @@
     "@prisma/client": "7.10.1",
     "@stylexjs/stylex": "^0.19.2",
     "dotenv": "^18.0.10",
+    "lucide-react": "1.88.0",
     "next": "16.5.0",
     "pg": "^8.23.1",
     "react": "19.3.1",

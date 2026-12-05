@@ -6,7 +6,7 @@ Single source of truth for implementation progress. Updated after every mileston
 **Priority:** P0 must have for the phase gate · P1 should have · P2 can follow
 A task is `[x]` only when its verification has been run and passed. Generated code alone does not count.
 
-**Current phase:** 3 (delivery and evidence) — gate passed: Scenario C (submit, reject, resubmit, approve) runs end to end in the browser. Open in Phase 3: elevator profile page (P3-001), milestones (P3-002), documents module (P3-008). **Next:** Phase 4, client portal and maintenance requests (Scenario D).
+**Current phase:** 3 (delivery and evidence) — gate passed: Scenario C (submit, reject, resubmit, approve) runs end to end in the browser. Open in Phase 3: elevator profile page (P3-001), milestones (P3-002), documents module (P3-008). **Interface rebuilt and live updates added on 2026-12-05 (section "Across phases"): unit, integration, build and screenshots pass; the browser tests were rewritten for the new screens and must be run once (`pnpm test:e2e`) before the Phase 2 and Phase 3 gates count as passed again.** **Next:** that run, then Phase 4, client portal and maintenance requests (Scenario D).
 
 Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TESTING_STRATEGY.md` §4.
 
@@ -90,6 +90,20 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 | [x] | P3-007 | Resubmission and submission history (CMP-13) | P0 | P3-006 | Earlier submissions stay viewable | e2e  e2e C8–C9. |
 | [ ] | P3-008 | Documents module: upload, categories, link to project or elevator (Module I) | P1 | P1-013 | Access follows the linked record | Integration tests |
 | [x] | P3-G | **Gate:** Scenario C passes (reject → resubmit → approve) | P0 | all above | – | `tests/e2e/c-…`  `tests/e2e/scenario-c.spec.ts` (6 tests). |
+
+---
+
+## Across phases — Experience and live updates (requested 2026-12-05)
+
+| Status | ID | Task | Priority | Depends on | Acceptance | Verification |
+|---|---|---|---|---|---|---|
+| [~] | X-001 | Live updates: changes announced by the database inside their transaction, streamed to open screens (D-017) | P0 | P1 audit, notifications | A saved change shows on another person's open screen without a reload; nothing announced on rollback; stream refused without a session | `tests/integration/live.test.ts` (5) pass. `tests/e2e/scenario-live.spec.ts` (3) written, **not yet run** (the browser run was stopped for lack of memory). |
+| [x] | X-002 | "Needs you" on the administration home (D-018) | P0 | tasks, completions | Only decisions the viewer may take; most blocking first; each row opens where the decision is taken | `tests/integration/attention.test.ts` (5); screenshots |
+| [x] | X-003 | Field home "Next up" and ordered work; field navigation at the bottom on a phone; rows instead of tables | P0 | tasks | The first task to open is a correction, then late work, then work in hand | `tests/unit/task-order.test.ts` (6); screenshots at 390 px |
+| [~] | X-004 | Forms open from a button (dialog, bottom sheet on a phone) and close when saved | P0 | D-016 | No form is open on a page unless it is the purpose of the page | Screenshots (dialog and bottom sheet opened in a real browser). Browser scenarios A, B, C rewritten to use them, **not yet run**. |
+| [~] | X-005 | Project page in parts; task page with one main action | P0 | – | One part at a time, each a link; one large button per task state | Screenshots. Browser scenarios A, B, C rewritten, **not yet run**. |
+| [ ] | X-006 | Header search across projects, tasks and customers (specification §6) | P1 | – | Results limited to what the viewer may see | Integration tests + e2e |
+| [ ] | X-007 | Photo thumbnails generated on upload (galleries load full-size photos today) | P2 | files | A gallery of 20 photos loads small images | Integration test |
 
 ---
 

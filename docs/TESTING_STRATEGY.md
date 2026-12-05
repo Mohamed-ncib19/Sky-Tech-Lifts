@@ -9,6 +9,7 @@
 | `pnpm test` | Unit + integration (integration needs `pnpm db:start`; uses database `elev_test`) |
 | `pnpm test:e2e` | Browser tests in Microsoft Edge against `elev_test`, own server on port 3100 |
 | `pnpm typecheck`, `pnpm lint` | Static checks |
+| `pnpm shots` | Screenshots of the main screens (desktop and phone) with a demonstration company in `elev_test`, into `.shots/`. For judging a design change by eye; it asserts nothing. Run the browser tests after it: it replaces the test data. |
 
 Method: test first. A behaviour is done when its test has been seen to fail and then to pass (specification §8, working rule 4).
 
@@ -211,6 +212,16 @@ Variant: approve with follow-up → second intervention linked to the first; req
 ### Full chain — `e2e/chain-d-to-g.spec.ts`
 
 One run from client request to client-visible history, with no seeded maintenance data, to prove the scenarios connect.
+
+### Live updates — `e2e/scenario-live.spec.ts` (decision D-017)
+
+Two people signed in at once; neither screen is reloaded after it is opened (a marker set in the page proves it).
+
+1. The administrator creates a task for the chief: the chief's open home shows it under "Next up", with the notification message and the unread count.
+2. The chief starts the task: the administrator's open task page shows "In progress".
+3. `/api/live` answers 401 without a session.
+
+Integration (`tests/integration/live.test.ts`): an announcement leaves the database only when its transaction commits; a rollback announces nothing; a notification is announced with its recipients; a real action announces both.
 
 ## 5. Requirement coverage
 

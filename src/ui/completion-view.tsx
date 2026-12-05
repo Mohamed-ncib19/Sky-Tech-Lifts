@@ -1,9 +1,10 @@
+import { ActionDialog } from "./action-dialog";
 import type { ReactNode } from "react";
 import { approveCompletionAction, returnCompletionAction, submitCompletionAction } from "@/app/completion-actions";
 import type { Area } from "@/domain/areas";
 import type { getProjectCompletion } from "@/modules/completions";
 import { CompletionForm, EvidencePhoto, ReturnCompletionForm } from "./completion-forms";
-import { Banner, Divider, Grid, HStack, Link, MetadataList, MetadataListItem, Text, VStack } from "./ds";
+import { Banner, Grid, HStack, Link, MetadataList, MetadataListItem, Text, VStack } from "./ds";
 import { ButtonForm } from "./fields";
 import { formatDate } from "./format";
 import { Panel } from "./kpi";
@@ -100,7 +101,7 @@ export function CompletionView({ view, area, children }: { view: View; area: Are
     <Page
       title="Final completion"
       crumbs={[
-        area === "admin" ? { label: "Projects", href: "/admin/projects" } : { label: "Today", href: "/field" },
+        { label: "Projects", href: `/${area}/projects` },
         { label: project.name, href: `/${area}/projects/${project.id}` },
       ]}>
       <HStack gap={3} vAlign="center" wrap="wrap" role="group" aria-label="Project status">
@@ -155,9 +156,15 @@ export function CompletionView({ view, area, children }: { view: View; area: Are
             action={approveCompletionAction.bind(null, project.id, pending.id)}
             label="Approve completion"
             variant="primary"
+            size="lg"
           />
-          <Divider />
-          <ReturnCompletionForm action={returnCompletionAction.bind(null, project.id, pending.id)} />
+          <HStack>
+            <ActionDialog
+              label="Return to the chief"
+              description="Say what is missing or wrong. The project goes back to active and the chief submits again.">
+              <ReturnCompletionForm action={returnCompletionAction.bind(null, project.id, pending.id)} />
+            </ActionDialog>
+          </HStack>
         </Panel>
       ) : null}
 

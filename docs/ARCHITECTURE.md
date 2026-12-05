@@ -426,19 +426,23 @@ Human-readable references are generated inside the creating transaction from a l
 - Client-facing responses are built from explicit field lists, so internal columns cannot leak by default.
 - Role and permission changes, account changes and all approvals are in `audit_log`.
 
-## 11. Interface structure (specification §6, decision D-016)
+## 11. Interface structure (specification §6, decisions D-016 and D-018)
 
 - **Design system:** Astryx components with the project theme `src/themes/elev` (navy rail, blue accent, light grey background, subtle borders). Page code uses components and theme tokens only.
-- **Shell (`AppFrame`):** navy navigation rail and a top bar with notifications and the account menu (change password, sign out). On a phone the rail becomes a drawer.
+- **Shell (`AppFrame`):** navy navigation rail with icons and a top bar with the live indicator, notifications and the account menu (change password, sign out). On a phone the rail becomes a drawer in the administration, and a bar at the bottom of the screen in the field area (Today, Projects, Alerts).
 - **Sidebar order for the administration area:** Dashboard, Projects, Elevators, Clients & Buildings, Employees, Inventory, Suppliers, Finance, Maintenance, Documents, Reports, Settings. An entry appears when its module exists and the user holds a permission for it.
 - **Page (`Page`):** breadcrumbs, title, main actions. Header search arrives with the first searchable module (projects).
-- **Dashboard:** KPI cards, status tokens and tables that read from the modules, so every number comes from the database and respects the viewer's permissions.
+- **Dashboard:** "Needs you" first (`getAttention`: what waits for a decision the viewer may take), then KPI cards and the projects under way. Every number comes from the modules, so it comes from the database and respects the viewer's permissions.
+- **Field home:** "Next up" (the one task to open first), then the rest of the person's work in the order to do it (`src/domain/task-order.ts`).
+- **One main action per screen; forms on demand:** see D-018. `ActionDialog` opens a form in a dialog, or in a bottom sheet on a phone; a project page shows one part at a time (`?tab=`).
 - **Forms:** one form per job. "New project" takes the customer, the building and the number of elevators in the same step; an empty screen says what to do next and offers the button.
 - **Status:** one wording and colour per status everywhere (`StatusBadge`): green healthy or done, orange waiting, red problem.
 
-## 12. Rendering and caching
+## 12. Rendering, caching and live updates
 
 The framework's Cache Components and partial prefetching are disabled (decision D-007). Every route renders per request, and the session is looked up in the database on each request. A deactivated account, a revoked session or a changed permission therefore takes effect immediately.
+
+**Live updates (decision D-017).** Every signed-in page holds one streaming connection to `/api/live`. Each audited change and each notification is announced with `pg_notify` inside its own transaction (`src/server/live.ts`), so only committed changes are announced. The page answers an announcement by re-reading its data through the normal services (`router.refresh()`), which keeps every permission rule in one place; nothing confidential travels on the stream.
 
 ## 13. Decisions
 

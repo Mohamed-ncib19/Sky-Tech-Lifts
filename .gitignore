@@ -55,3 +55,6 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
+
+# screenshots from `pnpm shots`
+/.shots/
