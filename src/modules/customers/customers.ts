@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
@@ -80,6 +81,11 @@ export async function createBuildingIn(
   return building;
 }
 
+// A customer that is still in use, for a module that links its own records to it.
+export function findCustomerIn(tx: Tx, customerId: string) {
+  return tx.customer.findFirst({ where: { id: customerId, archivedAt: null }, select: { id: true, name: true } });
+}
+
 // A building that is still in use, for a module that links its own records to it.
 export function findBuildingIn(tx: Tx, buildingId: string) {
   return tx.building.findFirst({ where: { id: buildingId, archivedAt: null }, select: { id: true, customerId: true } });
@@ -127,6 +133,58 @@ export async function getCustomer(ctx: AccessContext, customerId: string) {
   });
   if (!customer) throw new NotFoundError();
   return customer;
+}
+
+// ───────────── Client portal (CLP-04, CLP-05) ─────────────
+
+// The buildings a client user may see: those of their own customer, all of
+// them or only the ones chosen for that person. The filter is part of the
+// query. Anyone who is not a client of a customer gets nothing.
+export function clientBuildingScope(ctx: AccessContext): Prisma.BuildingWhereInput {
+  if (ctx.userType !== "client" || !ctx.customerId || !can(ctx, "portal.access")) {
+    throw new ForbiddenError("The client portal is for client accounts.");
+  }
+  return {
+    customerId: ctx.customerId,
+    archivedAt: null,
+    ...(ctx.buildingIds === "all" ? {} : { id: { in: ctx.buildingIds ?? [] } }),
+  };
+}
+
+// The caller's buildings with their elevators, by name.
+export async function listPortalBuildings(ctx: AccessContext) {
+  const buildings = await prisma.building.findMany({
+    where: clientBuildingScope(ctx),
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      city: true,
+      elevators: {
+        orderBy: { reference: "asc" },
+        select: { id: true, reference: true, elevatorType: true, manufacturer: true, model: true, status: true },
+      },
+    },
+  });
+  return buildings;
+}
+
+// The caller's own company, as the portal shows it.
+export async function getPortalCustomer(ctx: AccessContext) {
+  clientBuildingScope(ctx);
+  return prisma.customer.findUniqueOrThrow({
+    where: { id: ctx.customerId },
+    select: { id: true, name: true, phone: true, email: true, address: true, city: true },
+  });
+}
+
+// An elevator the caller may see, with its building; null otherwise.
+export function findPortalElevator(db: Tx | typeof prisma, ctx: AccessContext, elevatorId: string) {
+  return db.building.findFirst({
+    where: { ...clientBuildingScope(ctx), elevators: { some: { id: elevatorId } } },
+    select: { id: true, name: true, customerId: true, elevators: { where: { id: elevatorId }, select: { id: true, reference: true } } },
+  });
 }
 
 // Customers with their buildings, for the "new project" form.

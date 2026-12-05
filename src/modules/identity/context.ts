@@ -12,6 +12,7 @@ export async function loadAccessContext(db: PrismaClient | Tx, userId: string): 
       id: true,
       userType: true,
       status: true,
+      clientUser: { select: { customerId: true, allBuildings: true, buildings: { select: { buildingId: true } } } },
       roleAssignments: {
         where: { revokedAt: null },
         select: { role: { select: { permissions: { select: { permission: { select: { key: true } } } } } } },
@@ -24,5 +25,13 @@ export async function loadAccessContext(db: PrismaClient | Tx, userId: string): 
   for (const assignment of user.roleAssignments) {
     for (const rp of assignment.role.permissions) permissions.add(rp.permission.key as PermissionKey);
   }
-  return { userId: user.id, userType: user.userType as AccessContext["userType"], permissions };
+  const base = { userId: user.id, userType: user.userType as AccessContext["userType"], permissions };
+  if (base.userType !== "client") return base;
+  // A client account without its profile can reach nothing: no customer, no building.
+  if (!user.clientUser) return { ...base, buildingIds: [] };
+  return {
+    ...base,
+    customerId: user.clientUser.customerId,
+    buildingIds: user.clientUser.allBuildings ? "all" : user.clientUser.buildings.map((entry) => entry.buildingId),
+  };
 }

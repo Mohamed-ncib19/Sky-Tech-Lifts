@@ -86,7 +86,9 @@ export type ResolvedSession = {
 export async function resolveSession(sessionToken: string): Promise<ResolvedSession | null> {
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(sessionToken) },
-    include: { user: { include: { employeeProfile: { select: { fullName: true } } } } },
+    include: {
+      user: { include: { employeeProfile: { select: { fullName: true } }, clientUser: { select: { fullName: true } } } },
+    },
   });
   if (!session || session.revokedAt || session.expiresAt <= new Date()) return null;
 
@@ -98,7 +100,7 @@ export async function resolveSession(sessionToken: string): Promise<ResolvedSess
     user: {
       id: session.user.id,
       email: session.user.email,
-      fullName: session.user.employeeProfile?.fullName ?? session.user.email,
+      fullName: session.user.employeeProfile?.fullName ?? session.user.clientUser?.fullName ?? session.user.email,
       mustChangePassword: session.user.mustChangePassword,
     },
   };

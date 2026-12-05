@@ -14,6 +14,7 @@ import { StatusBadge } from "./status-badge";
 const startOfToday = () => new Date(new Date().toISOString().slice(0, 10));
 
 const ATTENTION_ICON: Record<AttentionKind, { name: IconKey; color: "accent" | "warning" | "error" }> = {
+  maintenance_request: { name: "maintenance", color: "warning" },
   completion_review: { name: "review", color: "accent" },
   task_review: { name: "review", color: "accent" },
   task_blocked: { name: "blocked", color: "error" },

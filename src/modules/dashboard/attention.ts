@@ -1,10 +1,13 @@
 import { dueLabel } from "@/domain/task-order";
+import { REQUEST_CATEGORIES, REQUEST_URGENCIES } from "@/domain/maintenance-request";
 import { listCompletionsToReview } from "@/modules/completions";
+import { listRequestsToReview } from "@/modules/maintenance";
 import { listProjectsNeedingAttention } from "@/modules/projects";
 import { listTasksNeedingAttention } from "@/modules/tasks";
 import type { AccessContext } from "@/server/policy/can";
 
 export type AttentionKind =
+  | "maintenance_request"
   | "completion_review"
   | "task_review"
   | "task_blocked"
@@ -29,12 +32,14 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZo
 const startOfToday = () => new Date(new Date().toISOString().slice(0, 10));
 
 // "Needs you": everything waiting for a decision the caller is allowed to
-// take, most blocking first. Decisions other people wait on come first (a
-// completion or a task to approve), then stuck work, then work and projects
+// take, most blocking first. A client's maintenance request comes first (an
+// elevator may be stopped), then decisions colleagues wait on (a completion
+// or a task to approve), then stuck work, then work and projects
 // nobody holds, then late projects. This module owns no data: each group
 // comes from the module that owns it, already limited to the caller's rights.
 export async function getAttention(ctx: AccessContext): Promise<AttentionItem[]> {
-  const [completions, tasks, projects] = await Promise.all([
+  const [requests, completions, tasks, projects] = await Promise.all([
+    listRequestsToReview(ctx),
     listCompletionsToReview(ctx),
     listTasksNeedingAttention(ctx),
     listProjectsNeedingAttention(ctx),
@@ -43,6 +48,14 @@ export async function getAttention(ctx: AccessContext): Promise<AttentionItem[]>
   const who = (name: string | null) => name ?? "Nobody yet";
 
   return [
+    ...requests.map((r) => ({
+      kind: "maintenance_request" as const,
+      key: `request:${r.id}`,
+      title: `Review maintenance request: ${r.reference}`,
+      detail: `${REQUEST_URGENCIES[r.urgency]} urgency. ${r.customerName}, ${r.buildingName}. ${REQUEST_CATEGORIES[r.category]}, asked for ${dayFormat.format(r.preferredDate)}.`,
+      action: "Review",
+      href: `/admin/maintenance/${r.id}`,
+    })),
     ...completions.map((c) => ({
       kind: "completion_review" as const,
       key: `completion:${c.submissionId}`,

@@ -12,7 +12,7 @@ export const KERNEL_TABLES = ["auditLog", "referenceCounter", "systemSetting"] a
 
 export const MODULES = {
   identity: {
-    purpose: "Accounts, roles and permissions, sign-in, sessions, employee profiles",
+    purpose: "Accounts, roles and permissions, sign-in, sessions, employee profiles, client users",
     tables: [
       "user",
       "session",
@@ -22,8 +22,10 @@ export const MODULES = {
       "rolePermission",
       "userRoleAssignment",
       "employeeProfile",
+      "clientUser",
+      "clientUserBuilding",
     ],
-    dependsOn: [],
+    dependsOn: ["customers"],
     // Extra public entry: the web session (cookies, redirects) is kept apart
     // from the index so that non-web code can use the module.
     entries: ["session"],
@@ -58,6 +60,12 @@ export const MODULES = {
     dependsOn: ["projects", "identity", "notifications", "files"],
     entries: [],
   },
+  maintenance: {
+    purpose: "Maintenance requests of clients: what was asked, its attachments, messages and events",
+    tables: ["maintenanceRequest", "maintenanceRequestAttachment", "maintenanceRequestMessage", "maintenanceEvent"],
+    dependsOn: ["customers", "notifications", "files"],
+    entries: [],
+  },
   completions: {
     purpose: "Final project completion: evidence categories, submissions with photos, review",
     tables: [
@@ -73,7 +81,7 @@ export const MODULES = {
   dashboard: {
     purpose: "Figures and the 'needs you' list of the administration dashboard, composed from other modules",
     tables: [],
-    dependsOn: ["projects", "identity", "tasks", "completions"],
+    dependsOn: ["projects", "identity", "tasks", "completions", "maintenance"],
     entries: [],
   },
 } as const;

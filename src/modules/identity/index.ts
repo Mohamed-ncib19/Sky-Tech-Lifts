@@ -20,6 +20,7 @@ export {
   resolveSession,
   type ResolvedSession,
 } from "./auth";
+export { createClientUser, listClientUsers, type ClientUserInput } from "./clients";
 export { syncAccessControl } from "./access-control";
 export { ensureFirstSuperAdmin } from "./bootstrap";
 export { loadAccessContext } from "./context";

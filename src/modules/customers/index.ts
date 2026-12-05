@@ -1,10 +1,15 @@
 // Public interface of the customers module.
 export {
+  clientBuildingScope,
+  findPortalElevator,
+  getPortalCustomer,
+  listPortalBuildings,
   createBuilding,
   createBuildingIn,
   createCustomer,
   createCustomerIn,
   findBuildingIn,
+  findCustomerIn,
   getCustomer,
   listCustomerBuildings,
   listCustomers,

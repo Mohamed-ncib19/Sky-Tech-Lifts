@@ -19,6 +19,7 @@ import {
   TriangleAlert,
   UserPlus,
   Users,
+  Wrench,
 } from "lucide-react";
 
 // The product's icons, by meaning. Server components name an icon with its
@@ -40,6 +41,8 @@ export const ICONS = {
   open: ChevronRight,
   done: CircleCheck,
   blocked: CircleSlash,
+  maintenance: Wrench,
+  buildings: Building2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconKey = keyof typeof ICONS;

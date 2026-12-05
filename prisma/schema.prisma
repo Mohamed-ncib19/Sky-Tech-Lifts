@@ -43,7 +43,12 @@ model User {
   rolesAssigned   UserRoleAssignment[] @relation("RoleAssignmentAssignedBy")
   rolesRevoked    UserRoleAssignment[] @relation("RoleAssignmentRevokedBy")
   employeeProfile EmployeeProfile?
+  clientUser      ClientUser?
   notifications   Notification[]
+  maintenanceRequests    MaintenanceRequest[]           @relation("MaintenanceRequestSubmittedBy")
+  maintenanceAttachments MaintenanceRequestAttachment[]
+  maintenanceMessages    MaintenanceRequestMessage[]
+  maintenanceEvents      MaintenanceEvent[]
   auditEntries    AuditLog[]
   uploadedFiles   File[]
   settingsUpdated SystemSetting[]
@@ -166,6 +171,43 @@ model EmployeeProfile {
   @@map("employee_profiles")
 }
 
+// One per client user (docs/DATABASE_DESIGN.md §4): the customer they belong
+// to, and whether they see all of its buildings or only the ones listed.
+model ClientUser {
+  userId           String   @id @map("user_id") @db.Uuid
+  customerId       String   @map("customer_id") @db.Uuid
+  fullName         String   @map("full_name")
+  phone            String?
+  position         String?
+  isPrimaryContact Boolean  @default(false) @map("is_primary_contact")
+  allBuildings     Boolean  @default(true) @map("all_buildings")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user      User                 @relation(fields: [userId], references: [id])
+  customer  Customer             @relation(fields: [customerId], references: [id])
+  buildings ClientUserBuilding[]
+
+  // Target of the composite foreign key below.
+  @@unique([userId, customerId])
+  @@index([customerId])
+  @@map("client_users")
+}
+
+// Used only when all_buildings is false. The customer is repeated so that the
+// database itself refuses a building of another customer.
+model ClientUserBuilding {
+  userId     String @map("user_id") @db.Uuid
+  buildingId String @map("building_id") @db.Uuid
+  customerId String @map("customer_id") @db.Uuid
+
+  clientUser ClientUser @relation(fields: [userId, customerId], references: [userId, customerId])
+  building   Building   @relation(fields: [buildingId, customerId], references: [id, customerId])
+
+  @@id([userId, buildingId])
+  @@map("client_user_buildings")
+}
+
 // ───────────── Cross-cutting ─────────────
 
 model File {
@@ -185,6 +227,7 @@ model File {
   taskAttachments     TaskAttachment[]
   completionPhotos    ProjectCompletionPhoto[]
   completionDocuments ProjectCompletionDocument[]
+  maintenanceAttachments MaintenanceRequestAttachment[]
 
   @@map("files")
 }
@@ -262,8 +305,10 @@ model Customer {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  buildings Building[]
-  projects  Project[]
+  buildings   Building[]
+  projects    Project[]
+  clientUsers ClientUser[]
+  maintenanceRequests MaintenanceRequest[]
 
   @@map("customers")
 }
@@ -284,6 +329,8 @@ model Building {
   customer  Customer   @relation(fields: [customerId], references: [id])
   projects  Project[]
   elevators Elevator[]
+  clientUsers ClientUserBuilding[]
+  maintenanceRequests MaintenanceRequest[]
 
   // Target of composite foreign keys: a record that names a building and a
   // customer can only name a building of that customer.
@@ -361,7 +408,11 @@ model Elevator {
   project  Project? @relation(fields: [projectId], references: [id])
   tasks    Task[]
   completionPhotos ProjectCompletionPhoto[]
+  maintenanceRequests MaintenanceRequest[]
 
+  // Target of composite foreign keys: a record that names an elevator and a
+  // building can only name an elevator of that building.
+  @@unique([id, buildingId])
   @@index([projectId])
   @@index([buildingId])
   @@map("elevators")
@@ -579,4 +630,92 @@ model ProjectCompletionReview {
   reviewer   User                        @relation("CompletionReviewedBy", fields: [reviewerId], references: [id])
 
   @@map("project_completion_reviews")
+}
+
+// ───────────── Maintenance (docs/DATABASE_DESIGN.md §8) ─────────────
+
+// What a client asks for. Owns the decision (accepted or not); the visit
+// itself is a separate record. The preferred date is the client's wish and
+// never changes; a confirmed appointment is stored elsewhere.
+model MaintenanceRequest {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference       String    @unique
+  customerId      String    @map("customer_id") @db.Uuid
+  buildingId      String    @map("building_id") @db.Uuid
+  elevatorId      String    @map("elevator_id") @db.Uuid
+  source          String    @default("client")
+  submittedById   String    @map("submitted_by") @db.Uuid
+  category        String
+  urgency         String    @default("normal")
+  description     String
+  preferredDate   DateTime  @map("preferred_date") @db.Date
+  preferredTime   DateTime? @map("preferred_time") @db.Time(0)
+  status          String    @default("pending_admin_review")
+  rejectionReason String?   @map("rejection_reason")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer    Customer @relation(fields: [customerId], references: [id])
+  building    Building @relation(fields: [buildingId, customerId], references: [id, customerId])
+  elevator    Elevator @relation(fields: [elevatorId, buildingId], references: [id, buildingId])
+  submittedBy User     @relation("MaintenanceRequestSubmittedBy", fields: [submittedById], references: [id])
+
+  attachments MaintenanceRequestAttachment[]
+  messages    MaintenanceRequestMessage[]
+  events      MaintenanceEvent[]
+
+  @@index([customerId, status])
+  @@index([elevatorId, createdAt])
+  @@index([status, createdAt])
+  @@map("maintenance_requests")
+}
+
+model MaintenanceRequestAttachment {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId    String   @map("request_id") @db.Uuid
+  fileId       String   @map("file_id") @db.Uuid
+  uploadedById String   @map("uploaded_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  request    MaintenanceRequest @relation(fields: [requestId], references: [id])
+  file       File               @relation(fields: [fileId], references: [id])
+  uploadedBy User               @relation(fields: [uploadedById], references: [id])
+
+  @@index([requestId])
+  @@index([fileId])
+  @@map("maintenance_request_attachments")
+}
+
+// Append-only: questions to the client, the client's replies, internal notes.
+model MaintenanceRequestMessage {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId  String   @map("request_id") @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  // "client": both sides read it. "internal": never shown to clients.
+  visibility String
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  request MaintenanceRequest @relation(fields: [requestId], references: [id])
+  author  User               @relation(fields: [authorId], references: [id])
+
+  @@index([requestId, createdAt])
+  @@map("maintenance_request_messages")
+}
+
+// Append-only: one stream of what happened to a request (and later its visits).
+model MaintenanceEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId     String   @map("request_id") @db.Uuid
+  eventType     String   @map("event_type")
+  actorId       String?  @map("actor_id") @db.Uuid
+  clientVisible Boolean  @map("client_visible")
+  payload       Json     @default("{}")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  request MaintenanceRequest @relation(fields: [requestId], references: [id])
+  actor   User?              @relation(fields: [actorId], references: [id])
+
+  @@index([requestId, createdAt])
+  @@map("maintenance_events")
 }
