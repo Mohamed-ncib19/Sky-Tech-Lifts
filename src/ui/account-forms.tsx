@@ -61,6 +61,56 @@ export function CreateEmployeeForm({ action, grantable }: { action: FormAction; 
   );
 }
 
+// A person of a customer who will use the client portal: who they are, which
+// buildings they see, and how they get in.
+export function ClientUserForm({ action, buildings }: { action: FormAction; buildings: { id: string; name: string }[] }) {
+  const [state, formAction] = useActionState(action, undefined);
+  const [scope, setScope] = useState("all");
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [access, setAccess] = useState("invitation");
+  return (
+    <form action={formAction}>
+      <VStack gap={5}>
+        <FormMessages state={state} />
+        <Grid columns={TWO_COLUMNS} gap={4}>
+          <TextField name="fullName" label="Full name" required />
+          <TextField name="email" label="Email" type="email" required />
+          <TextField name="position" label="Position" hint="For example facility manager." />
+          <TextField name="phone" label="Phone" type="tel" />
+        </Grid>
+        <RadioList label="Buildings they see" value={scope} onChange={setScope}>
+          <RadioListItem value="all" label="All buildings of this customer, also future ones" />
+          <RadioListItem value="some" label="Only the buildings chosen below" />
+        </RadioList>
+        {scope === "some" ? (
+          <VStack gap={2} role="group" aria-label="Buildings">
+            {buildings.map((building) => (
+              <CheckboxInput
+                key={building.id}
+                label={building.name}
+                value={chosen.includes(building.id)}
+                onChange={(checked) => setChosen(checked ? [...chosen, building.id] : chosen.filter((id) => id !== building.id))}
+              />
+            ))}
+            {chosen.map((id) => (
+              <input key={id} type="hidden" name="buildingIds" value={id} />
+            ))}
+          </VStack>
+        ) : null}
+        <input type="hidden" name="scope" value={scope} />
+        <RadioList label="How they get access" htmlName="access" value={access} onChange={setAccess}>
+          <RadioListItem value="invitation" label="Invitation link: they choose their own password" />
+          <RadioListItem value="password" label="Initial password: you set it, they must change it at first sign-in" />
+        </RadioList>
+        {access === "password" ? (
+          <TextField name="password" label="Initial password" type="password" required hint="At least 10 characters." />
+        ) : null}
+        <SubmitButton label="Create portal account" />
+      </VStack>
+    </form>
+  );
+}
+
 export function ProfileForm({
   action,
   profile,

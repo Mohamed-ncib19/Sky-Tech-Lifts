@@ -18,6 +18,7 @@ const managesAccounts = (ctx: AccessContext) => can(ctx, "account.manage_employe
 const seesProjects = (ctx: AccessContext) => can(ctx, "project.view_all") || can(ctx, "project.assign_own");
 const managesCustomers = (ctx: AccessContext) => can(ctx, "customer.manage");
 const configures = (ctx: AccessContext) => can(ctx, "completion.configure_categories");
+const followsMaintenance = (ctx: AccessContext) => can(ctx, "maintenance.request.review") || can(ctx, "maintenance.view_all");
 const followsTasks = (ctx: AccessContext) =>
   can(ctx, "task.manage") || can(ctx, "task.review") || can(ctx, "task.manage_own_projects") || can(ctx, "task.review_own_projects");
 
@@ -28,6 +29,7 @@ const NAVIGATION: Record<Area, NavItem[]> = {
     { href: "/admin", label: "Dashboard", icon: "dashboard", exact: true, visible: always },
     { href: "/admin/projects", label: "Projects", icon: "projects", visible: seesProjects },
     { href: "/admin/tasks", label: "Tasks", icon: "tasks", visible: followsTasks },
+    { href: "/admin/maintenance", label: "Maintenance", icon: "maintenance", visible: followsMaintenance },
     { href: "/admin/customers", label: "Clients & Buildings", icon: "customers", visible: managesCustomers },
     { href: "/admin/employees", label: "Employees", icon: "employees", visible: managesAccounts },
     { href: "/admin/settings/completion-evidence", label: "Settings", icon: "settings", visible: configures },
@@ -39,7 +41,13 @@ const NAVIGATION: Record<Area, NavItem[]> = {
     { href: "/field/projects", label: "Projects", icon: "projects", visible: always },
     { href: "/field/notifications", label: "Alerts", icon: "notifications", visible: always },
   ],
-  portal: [{ href: "/portal", label: "Overview", icon: "dashboard", exact: true, visible: always }],
+  // The portal is used on a phone too: three destinations in a bottom bar
+  // (a fourth does not fit a narrow screen). Notifications open from the bell.
+  portal: [
+    { href: "/portal", label: "Overview", icon: "dashboard", exact: true, visible: always },
+    { href: "/portal/buildings", label: "Buildings", icon: "buildings", visible: always },
+    { href: "/portal/requests", label: "Requests", icon: "maintenance", visible: always },
+  ],
 };
 
 // Decides on the server what the signed-in person may see in the navigation,
@@ -56,7 +64,7 @@ export async function Shell({ area, session, children }: { area: Area; session: 
       areaLabel={AREA_LABEL[area]}
       homeHref={`/${area}`}
       nav={nav}
-      bottomBar={area === "field"}
+      bottomBar={area !== "admin"}
       userName={session.user.fullName}
       userEmail={session.user.email}
       unread={unread}

@@ -10,7 +10,7 @@ async function session(browser: Browser, email: string, viewport: { width: numbe
   await page.getByLabel("Email or username").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/(admin|field)$/);
+  await page.waitForURL(/\/(admin|field|portal)$/);
   return page;
 }
 
@@ -61,6 +61,30 @@ test("desktop: administration", async ({ browser }) => {
   await shot(admin, "d-07-settings", "/admin/settings/completion-evidence");
   await shot(admin, "d-08-employees", "/admin/employees");
   await shot(admin, "d-09-notifications", "/admin/notifications");
+  await shot(admin, "d-10-maintenance", "/admin/maintenance");
+  const request = await idOf(admin, "/admin/maintenance", /^MR-/);
+  await shot(admin, "d-11-maintenance-request", `/admin/maintenance/${request}`);
+  const customer = await idOf(admin, "/admin/customers", "Lac Residence");
+  await shot(admin, "d-12-customer", `/admin/customers/${customer}`);
+  if (!ONLY || ONLY.some((part) => "d-12b-portal-user".includes(part))) {
+    await admin.getByRole("button", { name: "Add a portal user" }).click();
+    await admin.getByRole("dialog").waitFor();
+    await shot(admin, "d-12b-portal-user");
+    await admin.keyboard.press("Escape");
+  }
+});
+
+test("phone: client portal", async ({ browser }) => {
+  const client = await session(browser, "client@e2e.test", { width: 390, height: 844 });
+  await shot(client, "c-01-home", "/portal", true);
+  await shot(client, "c-02-buildings", "/portal/buildings");
+  await shot(client, "c-03-request-form", "/portal/requests/new", true);
+  await shot(client, "c-04-requests", "/portal/requests");
+  const request = await idOf(client, "/portal/requests", /^MR-/);
+  await shot(client, "c-05-request", `/portal/requests/${request}`, true);
+  await shot(client, "c-06-request-sent", `/portal/requests/${request}?submitted=1`);
+  await client.setViewportSize({ width: 1360, height: 900 });
+  await shot(client, "c-07-home-desktop", "/portal");
 });
 
 test("phone: field", async ({ browser }) => {

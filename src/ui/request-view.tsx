@@ -1,0 +1,115 @@
+import type { ReactNode } from "react";
+import { REQUEST_CATEGORIES, type RequestCategory, type RequestUrgency } from "@/domain/maintenance-request";
+import { EvidencePhoto } from "./completion-forms";
+import { Grid, HStack, Link, MetadataList, MetadataListItem, Text, VStack } from "./ds";
+import { formatDate } from "./format";
+import { Panel } from "./kpi";
+import { StatusBadge } from "./status-badge";
+import { RecordRows } from "./work-lists";
+
+const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+// What each step of a request is called on screen.
+const EVENT_LABEL: Record<string, string> = {
+  request_submitted: "Request submitted",
+};
+
+export type RequestDetail = {
+  reference: string;
+  category: RequestCategory;
+  urgency: RequestUrgency;
+  description: string;
+  preferredDate: Date;
+  preferredTime: string | null;
+  createdAt: Date;
+  customerName: string;
+  buildingName: string;
+  elevatorReference: string;
+  elevatorType: string | null;
+  submittedByName: string | null;
+  attachments: { fileId: string; name: string; mimeType: string }[];
+  events: { id: string; type: string; at: Date; actorName: string | null }[];
+};
+
+// One maintenance request: its state, what was asked, the files, what happened.
+// The same view serves the client and the administration; the status wording
+// differs and is passed in.
+export function RequestView({
+  request,
+  status,
+  showCustomer,
+  children,
+}: {
+  request: RequestDetail;
+  // Key of the status in the status badge ("client.…" or "request.…").
+  status: string;
+  showCustomer?: boolean;
+  // Messages above the details (confirmation, what happens next).
+  children?: ReactNode;
+}) {
+  const preferred = request.preferredTime
+    ? `${formatDate(request.preferredDate)}, around ${request.preferredTime}`
+    : formatDate(request.preferredDate);
+  const details: [string, string][] = [
+    ...(showCustomer ? ([["Client", request.customerName]] as [string, string][]) : []),
+    ["Building", request.buildingName],
+    ["Elevator", [request.elevatorReference, request.elevatorType].filter(Boolean).join(", ")],
+    ["Category", REQUEST_CATEGORIES[request.category]],
+    ["Preferred date", preferred],
+    ["Submitted", `${dateTime.format(request.createdAt)}${request.submittedByName ? ` by ${request.submittedByName}` : ""}`],
+  ];
+
+  return (
+    <VStack gap={4}>
+      <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label="Request status">
+        <StatusBadge status={status} />
+        <StatusBadge status={`urgency.${request.urgency}`} />
+      </HStack>
+      {children}
+      <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4} align="start">
+        <VStack gap={4}>
+          <Panel title="What was asked" isRegion>
+            <Text>{request.description}</Text>
+            <MetadataList>
+              {details.map(([label, value]) => (
+                <MetadataListItem key={label} label={label}>
+                  {value}
+                </MetadataListItem>
+              ))}
+            </MetadataList>
+          </Panel>
+          {request.attachments.length > 0 ? (
+            <Panel title="Photos and documents" isRegion>
+              <HStack gap={4} wrap="wrap" vAlign="start">
+                {request.attachments.map((file) =>
+                  file.mimeType.startsWith("image/") ? (
+                    <EvidencePhoto key={file.fileId} href={`/api/files/${file.fileId}`} name={file.name} detail="Photo" />
+                  ) : (
+                    <Link key={file.fileId} href={`/api/files/${file.fileId}`} isExternalLink>
+                      {file.name}
+                    </Link>
+                  ),
+                )}
+              </HStack>
+            </Panel>
+          ) : null}
+        </VStack>
+        <Panel title="What happened" isRegion>
+          <RecordRows
+            label="Steps of this request"
+            rows={request.events.map((event) => ({
+              id: event.id,
+              title: EVENT_LABEL[event.type] ?? event.type,
+              detail: (
+                <Text type="supporting" color="secondary">
+                  {dateTime.format(event.at)}
+                  {event.actorName ? `, ${event.actorName}` : ""}
+                </Text>
+              ),
+            }))}
+          />
+        </Panel>
+      </Grid>
+    </VStack>
+  );
+}

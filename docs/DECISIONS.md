@@ -227,6 +227,22 @@ Each entry: context, options, choice, reasoning, consequences. Decisions are not
 
 **Consequences.** What a person is typing is kept: a refresh replaces server-rendered content, not client state. A reverse proxy must not buffer the stream (the response sets `X-Accel-Buffering: no`). If re-reading on every change becomes too heavy, the "changed" event already names the kind of record, so screens can ignore the kinds they do not show.
 
+## D-019 — The client's scope travels with the session; a request keeps what was asked
+
+**Status:** accepted (2026-12-06)
+
+**Choice.**
+
+- **Scope in the access context.** For a client account `loadAccessContext` fills `customerId` and `buildingIds` (`"all"` or a list). `clientBuildingScope(ctx)` in the customers module turns them into a query filter and throws for anyone who is not a client. Every portal read and the request submission go through it, so the filter is part of the query, never a check after loading. A record outside the scope answers "not found", the same as a record that does not exist.
+- **The form is not trusted.** The request form posts only an elevator; the service looks that elevator up inside the caller's scope and takes the customer and building from what it finds.
+- **What was asked never changes.** The preferred date and time, the elevator, the description and the author are frozen by a database trigger. A confirmed appointment will be a separate fact on the intervention (Phase 5). The client status is computed by `clientStatus` (`src/domain/maintenance-request.ts`) and has no "appointment" value while no visit exists.
+- **Confirmation screen.** After sending, the client lands on the request's own page with `?submitted=1`: reference, requested date, and the sentence that the date is a wish. The same address without the parameter is the page they return to later.
+- **Portal accounts keep one role.** A client account holds the `client` role only; changing its roles is refused.
+
+**Why.** Client isolation is the highest-risk rule of the portal (CLP-04, CLP-05). One scope function used by every query is easier to audit than a filter repeated per page, and the database constraints hold even if a query forgets it for a write.
+
+**Consequence.** Row-level security in the database (P7-004) remains the second line of defence, not yet built.
+
 ## D-018 — One next action per screen; forms open on demand
 
 **Status:** accepted (2026-12-05, after the product owner found the screens crowded, unclear, plain and hard to use on a phone)

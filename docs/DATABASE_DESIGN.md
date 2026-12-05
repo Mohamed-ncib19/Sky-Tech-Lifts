@@ -121,7 +121,9 @@ client_users                                     -- one per client user
   created_at, updated_at
 
 client_user_buildings                            -- used only when all_buildings = false
-  user_id → client_users, building_id → buildings, PK (user_id, building_id)
+  user_id, building_id, customer_id, PK (user_id, building_id)
+  FK (user_id, customer_id) → client_users (user_id, customer_id)
+  FK (building_id, customer_id) → buildings (id, customer_id)
 ```
 
 Seeded roles: `super_admin`, `admin`, `project_manager`, `project_chief`, `technician`, `client`, `finance`.
@@ -130,7 +132,9 @@ Rules:
 
 - `user_type = 'internal'` ⇔ an `employee_profiles` row exists; `'client'` ⇔ a `client_users` row exists. The account service creates both rows in one transaction.
 - A client user can hold only the `client` role.
-- A building in `client_user_buildings` must belong to the user's customer (composite foreign key through `buildings (id, customer_id)`).
+- A building in `client_user_buildings` must belong to the user's customer: the row repeats `customer_id` and both composite foreign keys must agree on it.
+- Trigger `client_users_account_type`: a `client_users` row can only belong to an account whose `user_type` is `client`. The account service refuses to change the roles of such an account.
+- As built in Phase 4 (migration `maintenance_requests`): `elevators` has `UNIQUE (id, building_id)` as the target of the request's composite key; trigger `maintenance_requests_keep_what_was_asked` refuses any change of the preferred date and time, the place, the author, the reference and the description; requests cannot be deleted; `maintenance_request_messages`, `maintenance_events` and `maintenance_request_attachments` are append-only. `maintenance_events.intervention_id` and `maintenance_requests.contract_id` are added with the tables they point to (Phase 5).
 
 ## 5. Core business tables (Phases 2–3)
 

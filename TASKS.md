@@ -6,7 +6,7 @@ Single source of truth for implementation progress. Updated after every mileston
 **Priority:** P0 must have for the phase gate · P1 should have · P2 can follow
 A task is `[x]` only when its verification has been run and passed. Generated code alone does not count.
 
-**Current phase:** 3 (delivery and evidence) — gate passed: Scenario C (submit, reject, resubmit, approve) runs end to end in the browser. Open in Phase 3: elevator profile page (P3-001), milestones (P3-002), documents module (P3-008). **Interface rebuilt and live updates added on 2026-12-05 (section "Across phases"): unit, integration, build and screenshots pass; the browser tests were rewritten for the new screens and must be run once (`pnpm test:e2e`) before the Phase 2 and Phase 3 gates count as passed again.** **Next:** that run, then Phase 4, client portal and maintenance requests (Scenario D).
+**Current phase:** 4 (client portal) — gate passed on 2026-12-06: Scenario D (client account, request with photo, confirmation, administration sees it at once, another customer sees nothing) runs end to end in the browser, alone (`pnpm exec playwright test tests/e2e/scenario-d.spec.ts`, 3 of 3). Open from Phase 3: elevator profile page (P3-001), milestones (P3-002), documents module (P3-008). **Interface rebuilt and live updates added on 2026-12-05 (section "Across phases"): unit, integration, build and screenshots pass; the browser tests were rewritten for the new screens and must be run once (`pnpm test:e2e`) before the Phase 2 and Phase 3 gates count as passed again.** **Next:** that run, then Phase 5: the administration decides on a request, sets the appointment and assigns the visit (Scenario E).
 
 Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TESTING_STRATEGY.md` §4.
 
@@ -111,12 +111,12 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 
 | Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
 |---|---|---|---|---|---|---|
-| [ ] | P4-001 | Client accounts linked to a customer and buildings (CLP-01..03) | P0 | P2-002 | Admin creates client users | Integration tests |
-| [ ] | P4-002 | Customer scope in every portal query (CLP-04, CLP-05) | P0 | P4-001 | Customer X cannot read anything of customer Y | Client isolation suite |
-| [ ] | P4-003 | Portal dashboard, buildings, elevators (CLP-06, CLP-07) | P0 | P4-002 | Phone-first, read-only | e2e |
-| [ ] | P4-004 | Maintenance request tables, events, messages | P0 | P4-001 | Reference generated; append-only events | Integration tests |
-| [ ] | P4-005 | Request form, confirmation screen, request list and detail (CLP-08..13) | P0 | P4-004 | Preferred date is not shown as an appointment | e2e |
-| [ ] | P4-G | **Gate:** Scenario D and client isolation suite pass | P0 | all above | – | `tests/e2e/d-…` |
+| [x] | P4-001 | Client accounts linked to a customer and buildings (CLP-01..03) | P0 | P2-002 | Admin creates client users | Integration tests |
+| [x] | P4-002 | Customer scope in every portal query (CLP-04, CLP-05) | P0 | P4-001 | Customer X cannot read anything of customer Y | Client isolation suite |
+| [x] | P4-003 | Portal dashboard, buildings, elevators (CLP-06, CLP-07) | P0 | P4-002 | Phone-first, read-only | e2e |
+| [x] | P4-004 | Maintenance request tables, events, messages | P0 | P4-001 | Reference generated; append-only events | Integration tests |
+| [x] | P4-005 | Request form, confirmation screen, request list and detail (CLP-08..13) | P0 | P4-004 | Preferred date is not shown as an appointment | e2e |
+| [x] | P4-G | **Gate:** Scenario D and client isolation suite pass | P0 | all above | – | `tests/e2e/scenario-d.spec.ts`, `tests/integration/clients.test.ts`, `tests/integration/maintenance-requests.test.ts` |
 
 ---
 

@@ -63,16 +63,20 @@ src/
     api/files/[id]            access-checked file download
   modules/
     registry.ts   the map: purpose, tables and allowed dependencies of each module
-    identity/     accounts, roles and permissions, sign-in, sessions, profiles
+    identity/     accounts, roles and permissions, sign-in, sessions, profiles,
+                  client users and their buildings   → customers
                   (index.ts; session.ts is the web entry: cookies and redirects)
     notifications/  → identity
     files/        private storage, guarded downloads
-    customers/    customers and buildings
+    customers/    customers and buildings; the client's building scope
     projects/     projects, stages, elevators, team  → customers, identity, notifications
     tasks/        tasks, notes, photos, history      → projects, identity, notifications, files
     completions/  evidence categories, final         → projects, tasks, identity,
                   submissions, photos, reviews         notifications, files
-    dashboard/    owns no table; composes figures    → projects, identity
+    maintenance/  client requests, attachments,      → customers, notifications, files
+                  messages, events
+    dashboard/    owns no table; composes figures    → projects, identity, tasks,
+                                                       completions, maintenance
   server/         shared kernel, knows no module:
                   db.ts, errors.ts, policy/can.ts, audit.ts, references.ts, validation.ts
   domain/         permissions.ts, areas.ts (later: state machines as pure functions)

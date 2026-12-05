@@ -94,6 +94,7 @@ async function main() {
   // 3. Completed after one return.
   const residence = await project("Lac Residence lift", "Lac Residence", "Tunis", 1, -200, -20);
   await assignToProject(admin.ctx, { projectId: residence.id, userId: chief2.user.id, role: "chief" });
+  for (const lift of residence.elevators) await setElevatorStatus(admin.ctx, { elevatorId: lift.id, status: "installation_in_progress" });
   const first = await submitCompletion(chief2.ctx, report(residence.id));
   await reviewCompletion(reviewer.ctx, { submissionId: first.id, decision: "more_photos_requested", reason: "The machine room is not shown." });
   const second = await submitCompletion(chief2.ctx, { ...report(residence.id), keepPhotosOf: first.id, photos: [] });
@@ -101,6 +102,36 @@ async function main() {
 
   // 4. Late, nobody assigned yet.
   await project("Medina Mall escalator bank", "Medina Mall", "Sousse", 4, -150, -10);
+
+  // 5. A client of the finished residence, with two maintenance requests.
+  const { createClientUser } = await import("../src/modules/identity");
+  const { submitMaintenanceRequest } = await import("../src/modules/maintenance");
+  const residenceCustomer = await prisma.customer.findFirstOrThrow({ where: { name: "Lac Residence" } });
+  const { user: client } = await createClientUser(admin.ctx, {
+    customerId: residenceCustomer.id,
+    fullName: "Leila Mansour",
+    email: "client@e2e.test",
+    position: "Building manager",
+    access: { kind: "password", password: "Test-password-123" },
+  });
+  await prisma.user.update({ where: { id: client.id }, data: { mustChangePassword: false } });
+  const clientCtx = await contextFor(client.id);
+  await submitMaintenanceRequest(clientCtx, {
+    elevatorId: residence.elevators[0].id,
+    preferredDate: day(20),
+    category: "preventive_maintenance",
+    urgency: "low",
+    description: "Yearly preventive visit before the summer season.",
+  });
+  await submitMaintenanceRequest(clientCtx, {
+    elevatorId: residence.elevators[0].id,
+    preferredDate: day(2),
+    preferredTime: "09:30",
+    category: "door_problem",
+    urgency: "high",
+    description: "The cabin doors close too fast on the ground floor and hit people entering with luggage.",
+    attachments: [{ name: "ground-floor-doors.png", bytes: PNG }],
+  });
 
   await prisma.$disconnect();
 }

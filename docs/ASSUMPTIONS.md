@@ -36,6 +36,12 @@ No business rule is invented silently. Each assumption below is a default that c
 | A-22 | On a resubmission the chief keeps all photos of the returned submission or none, then adds new ones. | Simplest form that covers "more photos requested" and "wrong photos". Kept photos are the same stored files. | Per-photo selection in the form. |
 | A-23 | A project enters "pending final approval" or "completed", and leaves "pending final approval", only through the completion workflow; the database refuses anything else. | CMP-01. Leaving "pending" otherwise would orphan the waiting submission. | Cancelling during review needs a workflow step. |
 | A-24 | An elevator's status is changed by people who may edit projects. Approving the completion moves the ones in "installation in progress" to "operational"; other statuses are left as they are. | CMP-11 "elevator installation status updated". | `completeProjectIn`. |
+| A-25 | A client user with no chosen building sees every building of their customer, including buildings added later. A chosen list never grows by itself. | "Linked to that customer's authorized buildings" (CLP-02) with the simplest default. | Phase 4 |
+| A-26 | A maintenance request carries at most 10 files, each within the general file limits (15 MB; JPEG, PNG, WebP, PDF). | A technical limit; the specification names none. | Phase 4 |
+| A-27 | The preferred date must be today or later. Days are calendar days in UTC, as everywhere else. | A past date can only be a mistake. | Phase 4 |
+| A-28 | Maintenance requests are numbered `MR-YYYY-NNNN`. | Same pattern as projects and elevators. | Phase 4 |
+| A-29 | "Installed elevators" on the client dashboard counts elevators that are operational, under maintenance or out of service. Appointments, completed interventions and maintenance history appear on it with Phase 5 and 6. | Those figures need interventions, which do not exist yet. | Phase 4 |
+| A-30 | A maintenance request can be made for any registered elevator of the client, whatever its status. | The specification does not restrict it. | Phase 4 |
 
 ## Pending (needs the company)
 

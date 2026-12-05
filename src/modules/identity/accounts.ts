@@ -280,6 +280,10 @@ export async function setUserRoles(ctx: AccessContext, userId: string, rawRoles:
 
   await prisma.$transaction(async (tx) => {
     const target = await loadTarget(tx, userId);
+    // A portal account holds the client role and nothing else (docs/DATABASE_DESIGN.md §4).
+    if (target.user.userType === "client") {
+      throw new ValidationError("client_roles_fixed", "A portal account keeps the client role. Create an employee account instead.");
+    }
     // The caller must be allowed to manage both what the user is and what they would become.
     assertCanManageRoles(ctx, target.roles);
     assertCanManageRoles(ctx, roles);

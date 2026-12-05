@@ -2,6 +2,24 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Client portal and maintenance requests (Phase 4 gate)
+
+### Added
+- **Portal accounts:** on a customer's page, "Add a portal user" creates a client account for a person of that customer, for all its buildings or a chosen list, by invitation link or initial password. A portal account keeps the client role only.
+- **Client portal:** home with the client's figures, their requests and their company; "Buildings" with each building's elevators; "Requests". On a phone the navigation is a bar at the bottom.
+- **Maintenance request:** building, elevator, category, urgency, description, preferred date, optional time, photos or documents. The client gets a reference (`MR-YYYY-NNNN`) and a confirmation screen at once. The preferred date is shown as a wish, never as an appointment.
+- **Administration:** "Maintenance" lists every request (reference, client, place, category, dates, urgency, status) and opens each one. A new request notifies the people who review requests and is listed first under "Needs you", most urgent first.
+- Tables `client_users`, `client_user_buildings`, `maintenance_requests`, `maintenance_request_attachments`, `maintenance_request_messages`, `maintenance_events` with their guards (decision D-019). New module `maintenance`.
+
+### Verified
+- Unit and integration tests, including client isolation at service level and the database guards.
+- Scenario D in a real browser, run alone: 3 of 3 pass. It also shows a live update end to end: the request reaches the administrator's open dashboard without a reload.
+- Screenshots of the new screens on a phone and a desktop (`pnpm shots`).
+
+### Not verified
+- The other browser test files (Phases 1 to 3 and `scenario-live`) have still not been run against the rebuilt screens.
+- The administration cannot yet decide on a request (approve, reject, ask for information): Phase 5.
+
 ## 2026-12-05 — Live updates and a simpler interface
 
 ### Added

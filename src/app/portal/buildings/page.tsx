@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import { listPortalBuildings } from "@/modules/customers";
+import { requireArea } from "@/modules/identity/session";
+import { Button, HStack, Text, VStack } from "@/ui/ds";
+import { EmptyState, Panel } from "@/ui/kpi";
+import { Page } from "@/ui/shell";
+import { StatusBadge } from "@/ui/status-badge";
+import { RecordRows } from "@/ui/work-lists";
+
+export const metadata: Metadata = { title: "Buildings" };
+
+// The client's own buildings with their elevators (CLP-04). Read-only; each
+// elevator offers the one action a client has: ask for maintenance.
+export default async function PortalBuildingsPage() {
+  const session = await requireArea("portal");
+  const buildings = await listPortalBuildings(session.ctx);
+
+  return (
+    <Page title="Buildings">
+      {buildings.length === 0 ? (
+        <EmptyState
+          title="No building is linked to your account yet"
+          description="Your buildings and elevators appear here once they are registered for your company."
+        />
+      ) : (
+        <VStack gap={4}>
+          {buildings.map((building) => (
+            <Panel key={building.id} title={building.name} isRegion>
+              <Text type="supporting" color="secondary">
+                {[building.address, building.city].filter(Boolean).join(", ") || "No address recorded"}
+              </Text>
+              {building.elevators.length === 0 ? (
+                <Text color="secondary">No elevator is registered in this building yet.</Text>
+              ) : (
+                <RecordRows
+                  label={`Elevators of ${building.name}`}
+                  rows={building.elevators.map((elevator) => ({
+                    id: elevator.id,
+                    title: elevator.reference,
+                    detail: (
+                      <VStack gap={2}>
+                        <Text type="supporting" color="secondary">
+                          {[elevator.elevatorType, elevator.manufacturer, elevator.model].filter(Boolean).join(", ") || "No details recorded"}
+                        </Text>
+                        <HStack gap={2} wrap="wrap">
+                          <StatusBadge status={elevator.status} />
+                        </HStack>
+                      </VStack>
+                    ),
+                    end: (
+                      <Button
+                        label="Request maintenance"
+                        href={`/portal/requests/new?elevator=${elevator.id}`}
+                        variant="secondary"
+                        size="sm"
+                      />
+                    ),
+                  }))}
+                />
+              )}
+            </Panel>
+          ))}
+        </VStack>
+      )}
+    </Page>
+  );
+}

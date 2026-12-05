@@ -109,7 +109,8 @@ export function SelectField(props: {
 type DateValue = ComponentProps<typeof DateInput>["value"];
 
 // A calendar day. Posts YYYY-MM-DD, or nothing when empty.
-export function DateField(props: { name: string; label: string; defaultValue?: string; hint?: string }) {
+// `min` is the earliest day that can be chosen (YYYY-MM-DD).
+export function DateField(props: { name: string; label: string; defaultValue?: string; hint?: string; min?: string; required?: boolean }) {
   const [value, setValue] = useState<DateValue>(props.defaultValue as DateValue);
   return (
     <>
@@ -118,6 +119,8 @@ export function DateField(props: { name: string; label: string; defaultValue?: s
         value={value}
         onChange={setValue}
         description={props.hint}
+        min={props.min as DateValue}
+        isRequired={props.required}
         format="date"
         weekStartsOn="mon"
         hasClear

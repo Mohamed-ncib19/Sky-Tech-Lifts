@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { canAccessArea } from "@/domain/areas";
 import { createBuilding, createCustomer, listPortalBuildings } from "@/modules/customers";
-import { createClientUser, listClientUsers, loadAccessContext, login, resolveSession } from "@/modules/identity";
+import { createClientUser, listClientUsers, loadAccessContext, login, resolveSession, setUserRoles } from "@/modules/identity";
 import { createProject } from "@/modules/projects";
 import { prisma } from "@/server/db";
 import { ForbiddenError, ValidationError } from "@/server/errors";
@@ -119,6 +119,18 @@ describe("creating client users", () => {
     await expect(
       createClientUser(chief.ctx, { customerId: hotel.id, fullName: "X", email: "x@royal.example", access: { kind: "invitation" } }),
     ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("keeps a portal account on the client role: it cannot be given an employee's role", async () => {
+    const { admin, hotel } = await twoCustomers();
+    const { user } = await createClientUser(admin.ctx, {
+      customerId: hotel.id,
+      fullName: "Leila Mansour",
+      email: "leila@royal.example",
+      access: { kind: "password", password: PASSWORD },
+    });
+    await expect(setUserRoles(admin.ctx, user.id, ["technician"])).rejects.toMatchObject({ code: "client_roles_fixed" });
+    expect([...(await ctxOf(user.id)).permissions].sort()).toEqual(["maintenance.request.submit", "portal.access"]);
   });
 
   it("lists the client users of a customer, several if needed (CLP-03)", async () => {

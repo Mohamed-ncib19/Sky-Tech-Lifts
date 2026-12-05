@@ -156,7 +156,9 @@ Variant: admin rejects with a reason → Rejected → chief resumes → resubmit
 
 The spec runs the reject path first, then the approve path, on the same project.
 
-### Scenario D — Client maintenance request — `e2e/d-client-request.spec.ts`
+### Scenario D — Client maintenance request — `e2e/scenario-d.spec.ts`
+
+Self-contained (needs only the seeded owner), so it can run alone: `pnpm exec playwright test tests/e2e/scenario-d.spec.ts`. The client works on a phone-sized screen. The administrator's dashboard stays open and is not reloaded: the request must appear on it through the live channel. A third test signs in a client of another customer: empty list, 404 on the request's address, no way into the administration. The same isolation is tested at service level in `tests/integration/clients.test.ts` and `tests/integration/maintenance-requests.test.ts`.
 
 | # | Step | Assertion |
 |---|---|---|
