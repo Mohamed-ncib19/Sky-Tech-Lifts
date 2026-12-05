@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
-import { getAdminDashboard } from "@/server/services/dashboard";
+import { getAdminDashboard } from "@/modules/dashboard";
 import { DataTable, type DataRow } from "@/ui/data-table";
 import { Grid, Link, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
 import { formatDate } from "@/ui/format";

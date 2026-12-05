@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_KEYS, ROLE_KEYS } from "@/domain/permissions";
 import { prisma } from "@/server/db";
-import { syncAccessControl } from "@/server/services/access-control";
+import { syncAccessControl } from "@/modules/identity";
 import { contextFor, createUser } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 

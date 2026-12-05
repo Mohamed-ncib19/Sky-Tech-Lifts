@@ -8,7 +8,7 @@ import {
   markNotificationRead,
   notify,
   notifyHolders,
-} from "@/server/services/notifications";
+} from "@/modules/notifications";
 import { actor, createUser } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 

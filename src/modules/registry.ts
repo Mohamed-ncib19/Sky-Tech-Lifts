@@ -1,0 +1,63 @@
+// The map of the application's modules. Each one is a self-contained folder:
+// it owns its tables, exposes a small public interface (its index.ts) and
+// declares which other modules it may call. tests/unit/module-boundaries.test.ts
+// enforces this map on every run, and ESLint flags a deep import while typing.
+//
+// To add a feature area: add a folder with an index.ts, declare it here, and
+// give it the tables it owns. To move a module to its own service later, its
+// index.ts is the contract to keep; `dependsOn` lists the calls to replace.
+
+// Tables every module may use through the shared kernel (src/server).
+export const KERNEL_TABLES = ["auditLog", "referenceCounter", "systemSetting"] as const;
+
+export const MODULES = {
+  identity: {
+    purpose: "Accounts, roles and permissions, sign-in, sessions, employee profiles",
+    tables: [
+      "user",
+      "session",
+      "accountToken",
+      "role",
+      "permission",
+      "rolePermission",
+      "userRoleAssignment",
+      "employeeProfile",
+    ],
+    dependsOn: [],
+    // Extra public entry: the web session (cookies, redirects) is kept apart
+    // from the index so that non-web code can use the module.
+    entries: ["session"],
+  },
+  notifications: {
+    purpose: "In-app notifications of a user",
+    tables: ["notification"],
+    dependsOn: ["identity"],
+    entries: [],
+  },
+  files: {
+    purpose: "Private file storage and guarded downloads",
+    tables: ["file"],
+    dependsOn: [],
+    entries: [],
+  },
+  customers: {
+    purpose: "Customers and their buildings",
+    tables: ["customer", "building"],
+    dependsOn: [],
+    entries: [],
+  },
+  projects: {
+    purpose: "Projects, their lifecycle stages and their elevators",
+    tables: ["project", "projectStage", "elevator"],
+    dependsOn: ["customers"],
+    entries: [],
+  },
+  dashboard: {
+    purpose: "Figures of the administration dashboard, composed from other modules",
+    tables: [],
+    dependsOn: ["projects", "identity"],
+    entries: [],
+  },
+} as const;
+
+export type ModuleName = keyof typeof MODULES;

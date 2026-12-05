@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Area } from "@/domain/areas";
-import { requireArea } from "@/server/auth/session";
-import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/server/services/notifications";
+import { requireArea } from "@/modules/identity/session";
+import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/modules/notifications";
 import { DataTable } from "./data-table";
 import { Button, Card, Text, VStack } from "./ds";
 import { EmptyState } from "./kpi";

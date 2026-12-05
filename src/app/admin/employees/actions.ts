@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { RoleKey } from "@/domain/permissions";
 import { AppError } from "@/server/errors";
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import {
   activateUser,
   createEmployee,
@@ -13,7 +13,7 @@ import {
   resetCredentials,
   setUserRoles,
   updateEmployeeProfile,
-} from "@/server/services/accounts";
+} from "@/modules/identity";
 
 // Every action re-checks the session; the services check the permission.
 export type AccountFormState = { error?: string; ok?: string; link?: string } | undefined;

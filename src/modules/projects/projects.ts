@@ -3,10 +3,16 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
-import { writeAudit } from "./audit";
-import { createBuildingIn, createCustomerIn, newBuildingSchema, newCustomerSchema } from "./customers";
-import { nextReference } from "./references";
-import { isUuid, parseInput } from "./validation";
+import { writeAudit } from "@/server/audit";
+import {
+  createBuildingIn,
+  createCustomerIn,
+  findBuildingIn,
+  newBuildingSchema,
+  newCustomerSchema,
+} from "@/modules/customers";
+import { nextReference } from "@/server/references";
+import { isUuid, parseInput } from "@/server/validation";
 
 const optionalText = (max: number) =>
   z
@@ -88,7 +94,7 @@ export async function createProject(ctx: AccessContext, input: ProjectInput) {
     const customer = newCustomer ? await createCustomerIn(tx, ctx, newCustomer) : { id: customerId! };
     const building = newBuilding
       ? await createBuildingIn(tx, ctx, customer.id, newBuilding)
-      : await tx.building.findFirst({ where: { id: buildingId, archivedAt: null } });
+      : await findBuildingIn(tx, buildingId!);
     if (!building || building.customerId !== customer.id) {
       throw new ValidationError("building_not_of_customer", "This building does not belong to the chosen customer.");
     }
@@ -227,4 +233,45 @@ async function insertElevator(
     changes: { reference: elevator.reference, projectId: project.id },
   });
   return elevator;
+}
+
+const figureRow = {
+  id: true,
+  reference: true,
+  name: true,
+  status: true,
+  expectedEndDate: true,
+  customer: { select: { name: true } },
+} as const;
+
+// Counts and short lists for the dashboard, or null when the caller does not
+// see all projects. Every number is counted from the database.
+export async function getProjectFigures(ctx: AccessContext) {
+  if (!can(ctx, "project.view_all")) return null;
+  const visible = { archivedAt: null };
+  const [active, delayed, completed, total, installing, recentProjects, delayedProjects] = await Promise.all([
+    prisma.project.count({ where: { ...visible, status: { in: ["active", "pending_final_approval"] } } }),
+    prisma.project.count({ where: { ...visible, ...delayedProjectFilter() } }),
+    prisma.project.count({ where: { ...visible, status: "completed" } }),
+    prisma.elevator.count(),
+    prisma.elevator.count({ where: { status: "installation_in_progress" } }),
+    prisma.project.findMany({
+      where: visible,
+      orderBy: [{ createdAt: "desc" }, { reference: "desc" }],
+      take: 5,
+      select: figureRow,
+    }),
+    prisma.project.findMany({
+      where: { ...visible, ...delayedProjectFilter() },
+      orderBy: { expectedEndDate: "asc" },
+      take: 5,
+      select: figureRow,
+    }),
+  ]);
+  return {
+    projects: { active, delayed, completed },
+    elevators: { total, installing },
+    recentProjects,
+    delayedProjects,
+  };
 }

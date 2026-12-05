@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
-import { nextReference } from "@/server/services/references";
+import { nextReference } from "@/server/references";
 import { resetDb } from "../helpers/db";
 
 beforeEach(resetDb);

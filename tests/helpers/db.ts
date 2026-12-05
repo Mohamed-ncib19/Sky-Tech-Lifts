@@ -1,5 +1,5 @@
 import { prisma } from "@/server/db";
-import { syncAccessControl } from "@/server/services/access-control";
+import { syncAccessControl } from "@/modules/identity";
 
 // Reference data that survives a reset (seeded once per test file).
 const KEEP = ["_prisma_migrations", "roles", "permissions", "role_permissions", "project_stages"];

@@ -49,36 +49,53 @@ A modular monolith is the right size: three experiences share the same records a
 | Tests | Vitest 5, Playwright 1.65 (Microsoft Edge) | See `TESTING_STRATEGY.md` |
 | Development database | Private PostgreSQL cluster in `.pgdata`, port 5433 (`scripts/db.mjs`) | D-008 |
 
-## 3. Code layout
+## 3. Code layout (decision D-015)
+
+One application built from independent modules. A module is a folder that owns its tables and is used only through its `index.ts`.
 
 ```
 src/
-  app/
-    (auth)/       login, change-password, invite/[token], reset/[token], actions.ts
-    admin/        dashboard, employees (later: projects, elevators, clients, tasks,
-                  completions, maintenance, inventory, suppliers, finance, documents,
-                  reports, settings)
+  app/            screens and server actions only; no business rules, no queries
+    (auth)/       login, change-password, invite/[token], reset/[token]
+    admin/        dashboard, projects, customers, employees, notifications
     field/        today (later: projects, tasks, interventions)
     portal/       overview (later: buildings, elevators, requests)
     api/files/[id]            access-checked file download
-  server/
-    auth/         password.ts, tokens.ts, session.ts
-    policy/       can.ts, context.ts (later: scopes.ts)
-    services/     accounts, auth, access-control, bootstrap, audit, notifications,
-                  files, references (later: one per module)
-    storage/      FileStorage interface and drivers
-    db.ts         Prisma client
+  modules/
+    registry.ts   the map: purpose, tables and allowed dependencies of each module
+    identity/     accounts, roles and permissions, sign-in, sessions, profiles
+                  (index.ts; session.ts is the web entry: cookies and redirects)
+    notifications/  → identity
+    files/        private storage, guarded downloads
+    customers/    customers and buildings
+    projects/     projects, stages, elevators        → customers
+    dashboard/    owns no table; composes figures    → projects, identity
+  server/         shared kernel, knows no module:
+                  db.ts, errors.ts, policy/can.ts, audit.ts, references.ts, validation.ts
   domain/         permissions.ts, areas.ts (later: state machines as pure functions)
-  ui/             shell, forms, shared components
+  ui/             shell, design-system bridge, form fields, shared components
+  themes/elev/    Astryx theme (decision D-016)
   generated/      Prisma client (not committed)
 prisma/           schema.prisma, migrations/, seed.ts
 tests/            unit/, integration/, e2e/, helpers/
 scripts/          db.mjs, e2e-seed.ts
 ```
 
-Rules:
+Module rules, enforced by `tests/unit/module-boundaries.test.ts` and by ESLint:
 
-- UI code never imports a repository. It calls a service.
+| Rule | Why |
+|---|---|
+| Outside code imports `@/modules/<name>` (or a declared entry such as `@/modules/identity/session`), never a file inside | The index is the contract; everything behind it can change freely |
+| A module calls only the modules listed in its `dependsOn`; no circles | Dependencies stay visible and one-directional |
+| A module queries only the tables it owns; every table has exactly one owner | Data has one place where its rules live |
+| The kernel imports no module; screens never query the database | Business rules cannot leak upward or downward |
+
+Planned modules, one per feature area as it is built: `tasks`, `completions`, `portal`, `maintenance`, `inventory`, `finance`, `documents`, `reports`.
+
+How one operation spans modules without losing atomicity: the caller opens the transaction and passes it (`createProject` calls `createCustomerIn(tx, …)` and `createBuildingIn(tx, …)` from `customers`), so everything is saved together or not at all.
+
+Further rules:
+
 - A service never returns records the caller's scope excludes.
 - Every page and every server action calls `requireArea()` itself; a layout check alone is not a control.
 - State machines in `domain/` are pure functions (`next(state, action, context) → state | error`) so they are unit-tested without a database.
@@ -406,13 +423,15 @@ Human-readable references are generated inside the creating transaction from a l
 - Client-facing responses are built from explicit field lists, so internal columns cannot leak by default.
 - Role and permission changes, account changes and all approvals are in `audit_log`.
 
-## 11. Interface structure (specification §6)
+## 11. Interface structure (specification §6, decision D-016)
 
-- **Shell:** navy sidebar (wide screens) and header with notifications and user menu; on phones a compact header and bottom tabs.
+- **Design system:** Astryx components with the project theme `src/themes/elev` (navy rail, blue accent, light grey background, subtle borders). Page code uses components and theme tokens only.
+- **Shell (`AppFrame`):** navy navigation rail and a top bar with notifications and the account menu (change password, sign out). On a phone the rail becomes a drawer.
 - **Sidebar order for the administration area:** Dashboard, Projects, Elevators, Clients & Buildings, Employees, Inventory, Suppliers, Finance, Maintenance, Documents, Reports, Settings. An entry appears when its module exists and the user holds a permission for it.
-- **Page header:** title, breadcrumbs, main actions (`PageHeader`). Header search arrives with the first searchable module (projects).
-- **Dashboard:** built from reusable KPI cards, status badges and activity feeds that read from services, so every number comes from the database and respects the viewer's permissions.
-- **Tokens:** colours and type in `src/app/globals.css`; shared classes (`btn-primary`, `panel`, `field-input`, notices) are Tailwind utilities.
+- **Page (`Page`):** breadcrumbs, title, main actions. Header search arrives with the first searchable module (projects).
+- **Dashboard:** KPI cards, status tokens and tables that read from the modules, so every number comes from the database and respects the viewer's permissions.
+- **Forms:** one form per job. "New project" takes the customer, the building and the number of elevators in the same step; an empty screen says what to do next and offers the button.
+- **Status:** one wording and colour per status everywhere (`StatusBadge`): green healthy or done, orange waiting, red problem.
 
 ## 12. Rendering and caching
 

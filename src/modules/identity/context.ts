@@ -1,7 +1,7 @@
 import type { PermissionKey } from "@/domain/permissions";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Tx } from "@/server/db";
-import type { AccessContext } from "./can";
+import type { AccessContext } from "@/server/policy/can";
 
 // Builds the access context of an active user from the database:
 // the union of the permissions of every role assignment that is not revoked.

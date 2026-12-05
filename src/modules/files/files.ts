@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/server/db";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import type { AccessContext } from "@/server/policy/can";
-import { getStorage } from "@/server/storage";
+import { getStorage } from "./storage";
 
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
-import { getEmployee, grantableRoles } from "@/server/services/accounts";
+import { requireArea } from "@/modules/identity/session";
+import { getEmployee, grantableRoles } from "@/modules/identity";
 import { AccountStatusForm, OneButtonForm, ProfileForm, RolesForm, TemporaryPasswordForm } from "@/ui/account-forms";
 import { Banner, Divider, Grid, HStack, Text, VStack } from "@/ui/ds";
 import { Panel } from "@/ui/kpi";

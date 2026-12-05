@@ -1,4 +1,5 @@
 import type { PermissionKey } from "@/domain/permissions";
+import { listActiveUserIdsWithPermission } from "@/modules/identity";
 import { prisma, type Tx } from "@/server/db";
 import { NotFoundError } from "@/server/errors";
 import type { AccessContext } from "@/server/policy/can";
@@ -28,16 +29,7 @@ export async function notify(tx: Tx, input: NotificationMessage & { recipientIds
 
 // Notifies every active user whose roles grant the permission.
 export async function notifyHolders(tx: Tx, permission: PermissionKey, message: NotificationMessage): Promise<void> {
-  const holders = await tx.user.findMany({
-    where: {
-      status: "active",
-      roleAssignments: {
-        some: { revokedAt: null, role: { permissions: { some: { permission: { key: permission } } } } },
-      },
-    },
-    select: { id: true },
-  });
-  await notify(tx, { ...message, recipientIds: holders.map((h) => h.id) });
+  await notify(tx, { ...message, recipientIds: await listActiveUserIdsWithPermission(tx, permission) });
 }
 
 export function listNotifications(ctx: AccessContext, options: { limit?: number } = {}) {

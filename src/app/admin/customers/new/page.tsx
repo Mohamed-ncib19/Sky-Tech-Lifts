@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
 import { Card } from "@/ui/ds";
 import { CustomerForm } from "@/ui/record-forms";

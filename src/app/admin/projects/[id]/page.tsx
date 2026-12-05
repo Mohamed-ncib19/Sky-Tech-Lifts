@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
-import { getProject } from "@/server/services/projects";
+import { getProject } from "@/modules/projects";
 import { DataTable } from "@/ui/data-table";
 import {
   Banner,

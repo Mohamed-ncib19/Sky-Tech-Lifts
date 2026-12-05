@@ -1,4 +1,4 @@
-import { requireSession } from "@/server/auth/session";
+import { requireSession } from "@/modules/identity/session";
 import { AuthFrame } from "@/ui/auth-frame";
 import { Button } from "@/ui/ds";
 import { logoutAction } from "../(auth)/actions";

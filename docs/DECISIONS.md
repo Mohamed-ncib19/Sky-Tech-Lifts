@@ -38,7 +38,7 @@ Each entry: context, options, choice, reasoning, consequences. Decisions are not
 
 **Context.** Admin, project chief and client work on the same records with different permissions.
 
-**Choice.** One application. Routes are grouped as `/admin` (back office), `/field` (chiefs and technicians, phone-first) and `/portal` (clients). Business logic lives in `src/server/services`, never in pages.
+**Choice.** One application. Routes are grouped as `/admin` (back office), `/field` (chiefs and technicians, phone-first) and `/portal` (clients). Business logic lives in the modules under `src/modules` (see D-015; originally `src/server/services`), never in pages.
 
 **Consequences.** No network boundary between modules; one deployment; transactions can span modules.
 
@@ -171,3 +171,40 @@ Each entry: context, options, choice, reasoning, consequences. Decisions are not
 **Context.** The npm `latest` tag of `prisma` pointed at 8.0.0-rc while `@prisma/client` latest was 7.10.1.
 
 **Choice.** Pin `prisma`, `@prisma/client` and `@prisma/adapter-pg` to 7.10.1. Partial unique indexes use the `partialIndexes` preview feature; checks, triggers and views are hand-written SQL inside the migrations.
+
+---
+
+## D-015 — Independent modules in one application, not microservices
+
+**Status:** accepted (2026-12-05, chosen by the product owner)
+
+**Context.** The product owner asked for microservices "to simplify the updates". Separate services would mean a rewrite of what exists, a network call wherever one module needs another, and the loss of single-transaction operations the specification relies on (a task approval that also writes the audit entry and the notification; a project created together with its customer and building). The goal behind the request is that one area can be changed without touching or breaking the others.
+
+**Choice.** One deployable application made of independent modules under `src/modules/<name>`. Each module:
+
+- owns its database tables; no other module queries them;
+- exposes a small public interface, its `index.ts`; nothing else is imported from outside;
+- declares the modules it may call; circles are refused.
+
+`src/modules/registry.ts` is the map (purpose, tables, dependencies). `tests/unit/module-boundaries.test.ts` enforces it on every test run, and an ESLint rule flags a deep import while typing. The shared kernel (`src/server`: database client, errors, permission check, audit log, reference counters, validation) knows no module.
+
+**Accepted compromise.** A module may *read through a relation* in its own query (a project list shows the customer name). Each such join is a place to replace with a call or a copied field if the module is ever extracted. Writes never cross modules: `projects` creates a customer only by calling `customers`.
+
+**Consequences.** An update to one area is confined to one folder plus, at most, its public interface. Operations that span modules stay atomic because the caller passes its transaction (`createCustomerIn(tx, …)`). Moving a module to its own service later means keeping its `index.ts` as the contract and replacing the calls listed under `dependsOn`; nothing is deployed separately today.
+
+---
+
+## D-016 — Astryx design system for the interface
+
+**Status:** accepted (2026-12-05, requested by the product owner)
+
+**Context.** The first screens were hand-styled with Tailwind utility classes. The product owner asked for the Astryx design system (Meta, MIT licence) and for a simpler experience.
+
+**Choice.** `@astryxdesign/core` 0.7.19 with a project theme in `src/themes/elev` that extends the neutral theme: navy navigation rail, blue accent, light grey page background, IBM Plex Sans (specification §6). Rules followed in page code: Astryx components for layout and controls, no raw `div`, no inline styles, no hard-coded colours; colours and density change only in the theme.
+
+- `src/ui/ds.tsx` is the single client-side bridge that re-exports Astryx components, so server-rendered pages can compose them and an Astryx upgrade touches one file.
+- `src/ui/fields.tsx` wraps the controlled Astryx inputs as plain form fields (`name`, `label`, `defaultValue`) for server-action forms; `FormMessages` shows the result of a submission (an error interrupts screen readers, a confirmation is announced politely).
+- `src/ui/data-table.tsx` wraps the Astryx table; columns have minimum widths, and a table scrolls sideways on a phone instead of breaking words.
+- After editing the theme run `pnpm theme:build`. `pnpm exec astryx doctor --built .` must report no failure before a delivery.
+
+**Consequences.** Tailwind remains only as the token-backed utility layer Astryx ships. Required fields carry "Required" in their accessible name, and choices are comboboxes, not native selects; the browser tests are written against that. Version 0.7 is pre-1.0: upgrades go through `astryx upgrade` and the full browser suite.

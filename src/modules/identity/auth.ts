@@ -1,11 +1,11 @@
-import { hashPassword, verifyPassword } from "@/server/auth/password";
-import { generateToken, hashToken } from "@/server/auth/tokens";
+import { hashPassword, verifyPassword } from "./password";
+import { generateToken, hashToken } from "./tokens";
 import { prisma } from "@/server/db";
 import { ValidationError } from "@/server/errors";
 import type { AccessContext } from "@/server/policy/can";
-import { loadAccessContext } from "@/server/policy/context";
+import { loadAccessContext } from "./context";
 import { passwordSchema } from "./accounts";
-import { writeAudit } from "./audit";
+import { writeAudit } from "@/server/audit";
 
 export const SESSION_VALID_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;

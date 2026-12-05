@@ -2,6 +2,28 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-05 — Independent modules, Astryx design, one-step project
+
+### Changed
+- **Structure (D-015):** business code moved into independent modules under `src/modules` (identity, notifications, files, customers, projects, dashboard). Each owns its tables and is used through its `index.ts`. A test and a lint rule refuse a deep import, an undeclared dependency, a circular dependency or a query on another module's table.
+- **Design (D-016):** every screen rebuilt with the Astryx design system and a project theme (navy rail, blue accent, IBM Plex Sans). Phone layout: the rail becomes a drawer and tables scroll sideways.
+- Sign out and "Change password" moved into the account menu in the top bar.
+
+### Added
+- **New project in one step:** the form creates the customer, the building and the planned elevators together with the project, in one transaction. An existing customer and building can still be picked.
+- Project page shows the lifecycle stages with the current one marked.
+- Confirmation and error messages are announced to screen readers.
+
+### Verified
+- 170 unit and integration tests (9 of them the module boundary rules) and 17 end-to-end browser tests pass.
+- Type check, lint and production build clean. `astryx doctor --built .`: 0 failures, 1 warning (the root layout imports the global stylesheet and the font class, which the framework requires).
+- The boundary test was seen failing on a planted violation (deep import and foreign-table query) before the change was reverted.
+
+### Not verified / known gaps
+- The redesigned screens were reviewed from screenshots at 1360 px and 390 px in Edge only.
+- The stage tracker is read-only: moving a project to the next stage is not built yet (P2-004).
+- Still not production-ready: no deployment, no backups, no CI.
+
 ## 2026-12-05 — Phase 2, first vertical slice
 
 ### Added

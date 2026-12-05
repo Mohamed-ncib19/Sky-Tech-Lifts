@@ -17,7 +17,7 @@ No business rule is invented silently. Each assumption below is a default that c
 | A-03 | A building has one owning customer, and an elevator stays in its building. | Needed for strict client data isolation. | Ownership transfer needs a dated ownership table. |
 | A-04 | Interface language is English; dates shown as day-month-year; time zone Africa/Tunis. | Specification is in English; currency is TND. | Translation layer and locale setting to add. |
 | A-05 | Default currency TND with 3 decimals; one currency per document. | Specification §2G. | Multi-currency reporting needs exchange rates. |
-| A-06 | Password policy: at least 10 characters; lockout after 5 failed attempts for 15 minutes; sessions last 7 days. | No policy given. | Constants in `src/server/services/auth.ts` and `accounts.ts`. |
+| A-06 | Password policy: at least 10 characters; lockout after 5 failed attempts for 15 minutes; sessions last 7 days. | No policy given. | Constants in `src/modules/identity/auth.ts` and `accounts.ts`. |
 | A-07 | Invitation and reset links are shown to the administrator to pass on. No email is sent yet. | Email delivery is an extension (§21). | Add the delivery worker (Phase 7). |
 | A-08 | Clients reply to a proposed date in the request's message thread; there is no formal accept/decline button. | §16 lists "propose another date" but no client response step. | Add an acceptance step to the request workflow. |
 | A-09 | Completed tasks marked "requires approval" are reviewed by an admin or the project's manager, never by the assignee. | §13 step 8–10, §12 "cannot approve own work". | Rule lives in one policy function. |

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
-import { getCustomer } from "@/server/services/customers";
+import { getCustomer } from "@/modules/customers";
 import { DataTable } from "@/ui/data-table";
 import { Button, Divider, Grid, Heading, Link, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
 import { Panel } from "@/ui/kpi";

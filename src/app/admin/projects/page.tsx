@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
-import { listProjects } from "@/server/services/projects";
+import { listProjects } from "@/modules/projects";
 import { DataTable } from "@/ui/data-table";
 import { Button, Card, HStack, Link, Text, VStack } from "@/ui/ds";
 import { formatDate } from "@/ui/format";

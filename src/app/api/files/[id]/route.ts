@@ -1,6 +1,6 @@
 import { NotFoundError } from "@/server/errors";
-import { getSession } from "@/server/auth/session";
-import { openFile } from "@/server/services/files";
+import { getSession } from "@/modules/identity/session";
+import { openFile } from "@/modules/files";
 
 // The only way file content leaves the server. Access is checked against the
 // record the file is attached to; a file the caller may not see answers 404.

@@ -6,7 +6,7 @@ Single source of truth for implementation progress. Updated after every mileston
 **Priority:** P0 must have for the phase gate · P1 should have · P2 can follow
 A task is `[x]` only when its verification has been run and passed. Generated code alone does not count.
 
-**Current phase:** 2 (projects and people) — first vertical slice done (customer → building → project → elevators → dashboard). **Next:** P2-008 (project assignments), then P2-011 (task state machine).
+**Current phase:** 2 (projects and people) — first vertical slice done, code restructured into independent modules (D-015), interface rebuilt on Astryx (D-016), one-step project creation. **Next:** P2-008 (project assignments), then P2-011 (task state machine).
 
 Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TESTING_STRATEGY.md` §4.
 
@@ -70,6 +70,9 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 | [~] | P2-018 | Admin dashboard KPIs: active projects, delayed projects, upcoming deadlines, recent activity | P1 | P2-003, P1-019 | Numbers match the database. **Done:** active, delayed, completed projects; elevators; installations in progress; recent and delayed lists. **Open:** upcoming deadlines, activity feed | `projects.test.ts` "admin dashboard" |
 | [ ] | P2-019 | Activity feed (dashboard and project detail) read from the audit log | P1 | P2-003 | Shows who did what, newest first, within the viewer's scope | Integration tests + e2e |
 | [ ] | P2-020 | Elevators list page across projects (sidebar entry "Elevators") | P1 | P2-005 | Filter by status and building | e2e |
+| [x] | P2-021 | Independent modules with enforced boundaries (D-015) | P0 | P2-003 | Each module used only through its index; no foreign-table query; no circular dependency | `tests/unit/module-boundaries.test.ts` (9 tests), ESLint rule |
+| [x] | P2-022 | Interface rebuilt on the Astryx design system (D-016) | P0 | P1-019 | Every screen uses Astryx components and the project theme; phone layout usable | `astryx doctor --built .` 0 failures; 17 e2e tests; screenshots at 1360 px and 390 px |
+| [x] | P2-023 | New project in one step: customer, building and planned elevators in the same transaction | P0 | P2-003 | Nothing is saved when any part is invalid; a person without `customer.manage` cannot create a customer this way | `tests/integration/project-setup.test.ts`, e2e "a project brings its new customer…" |
 | [ ] | P2-G | **Gate:** Scenario A and Scenario B pass end to end | P0 | all above | – | `tests/e2e/a-…`, `tests/e2e/b-…` |
 
 ---

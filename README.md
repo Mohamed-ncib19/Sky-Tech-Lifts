@@ -64,7 +64,8 @@ pnpm dev             # http://localhost:3000
 
 ```
 src/app/          pages and server actions: (auth), admin, field, portal, api/files
-src/server/       services (business logic), policy (permissions), auth, storage, db
+src/modules/      one folder per feature area (identity, customers, projects, …), each used through its index.ts
+src/server/       shared kernel: database client, errors, permission check, audit, references
 src/domain/       permission catalogue, area rules, state machines (pure functions)
 src/ui/           shared components
 prisma/           schema, SQL migrations (including triggers and checks), seed

@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireArea } from "@/server/auth/session";
-import { addElevator, createProject } from "@/server/services/projects";
+import { requireArea } from "@/modules/identity/session";
+import { addElevator, createProject } from "@/modules/projects";
 import type { FormState } from "@/ui/form-state";
 import { failure, optional, optionalDate, optionalNumber, text } from "../form-helpers";
 

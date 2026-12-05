@@ -1,8 +1,8 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { hashPassword } from "@/server/auth/password";
+import { hashPassword } from "./password";
 import { ValidationError } from "@/server/errors";
 import { passwordSchema } from "./accounts";
-import { writeAudit } from "./audit";
+import { writeAudit } from "@/server/audit";
 
 // Creates the very first Super Admin on an empty installation. Every later
 // account is created by an administrator through the application.

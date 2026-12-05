@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireSession } from "@/server/auth/session";
+import { requireSession } from "@/modules/identity/session";
 import { AuthFrame } from "@/ui/auth-frame";
 import { ChangePasswordForm } from "./change-password-form";
 

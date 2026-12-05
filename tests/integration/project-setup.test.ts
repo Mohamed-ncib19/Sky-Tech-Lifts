@@ -1,8 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { ForbiddenError } from "@/server/errors";
-import { createBuilding, createCustomer } from "@/server/services/customers";
-import { createProject, getProject } from "@/server/services/projects";
+import { createBuilding, createCustomer } from "@/modules/customers";
+import { createProject, getProject } from "@/modules/projects";
 import { actor } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 

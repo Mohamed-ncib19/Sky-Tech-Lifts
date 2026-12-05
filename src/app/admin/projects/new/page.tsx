@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
-import { listCustomerBuildings } from "@/server/services/customers";
+import { listCustomerBuildings } from "@/modules/customers";
 import { Card } from "@/ui/ds";
 import { ProjectForm } from "@/ui/record-forms";
 import { Page } from "@/ui/shell";

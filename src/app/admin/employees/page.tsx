@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ROLES } from "@/domain/permissions";
-import { requireArea } from "@/server/auth/session";
-import { listEmployees } from "@/server/services/accounts";
+import { requireArea } from "@/modules/identity/session";
+import { listEmployees } from "@/modules/identity";
 import { DataTable } from "@/ui/data-table";
 import { Button, Card, Link, Text, VStack } from "@/ui/ds";
 import { Page } from "@/ui/shell";

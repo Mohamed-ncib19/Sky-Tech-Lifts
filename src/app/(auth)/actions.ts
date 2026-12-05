@@ -9,7 +9,7 @@ import {
   homePath,
   requireSession,
   setSessionCookie,
-} from "@/server/auth/session";
+} from "@/modules/identity/session";
 import {
   acceptInvitation,
   changePassword,
@@ -17,7 +17,7 @@ import {
   logout,
   resetPasswordWithToken,
   resolveSession,
-} from "@/server/services/auth";
+} from "@/modules/identity";
 
 export type FormState = { error?: string } | undefined;
 

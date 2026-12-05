@@ -10,8 +10,8 @@ import {
   resetCredentials,
   setUserRoles,
   updateEmployeeProfile,
-} from "@/server/services/accounts";
-import { login, resolveSession } from "@/server/services/auth";
+} from "@/modules/identity";
+import { login, resolveSession } from "@/modules/identity";
 import { TEST_PASSWORD, actor, contextFor, createUser } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 

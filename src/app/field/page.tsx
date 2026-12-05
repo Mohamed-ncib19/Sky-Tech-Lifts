@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import { EmptyState } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
 

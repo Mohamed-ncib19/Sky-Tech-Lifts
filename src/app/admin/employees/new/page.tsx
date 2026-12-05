@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
-import { grantableRoles } from "@/server/services/accounts";
+import { requireArea } from "@/modules/identity/session";
+import { grantableRoles } from "@/modules/identity";
 import { CreateEmployeeForm } from "@/ui/account-forms";
 import { Card } from "@/ui/ds";
 import { Page } from "@/ui/shell";

@@ -3,8 +3,8 @@
 // the first Super Admin from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD / SEED_ADMIN_NAME.
 import "dotenv/config";
 import { prisma } from "../src/server/db";
-import { syncAccessControl } from "../src/server/services/access-control";
-import { ensureFirstSuperAdmin } from "../src/server/services/bootstrap";
+import { syncAccessControl } from "../src/modules/identity";
+import { ensureFirstSuperAdmin } from "../src/modules/identity";
 
 async function main() {
   await syncAccessControl(prisma);

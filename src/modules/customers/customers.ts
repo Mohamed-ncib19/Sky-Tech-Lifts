@@ -2,8 +2,8 @@ import { z } from "zod";
 import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
-import { writeAudit } from "./audit";
-import { isUuid, parseInput } from "./validation";
+import { writeAudit } from "@/server/audit";
+import { isUuid, parseInput } from "@/server/validation";
 
 const optionalText = (max: number) =>
   z
@@ -78,6 +78,11 @@ export async function createBuildingIn(
     changes: { name: building.name, customerId },
   });
   return building;
+}
+
+// A building that is still in use, for a module that links its own records to it.
+export function findBuildingIn(tx: Tx, buildingId: string) {
+  return tx.building.findFirst({ where: { id: buildingId, archivedAt: null }, select: { id: true, customerId: true } });
 }
 
 export async function createCustomer(ctx: AccessContext, input: CustomerInput) {

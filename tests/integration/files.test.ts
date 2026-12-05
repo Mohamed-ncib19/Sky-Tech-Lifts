@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { NotFoundError } from "@/server/errors";
-import { MAX_FILE_BYTES, openFile, storeFile } from "@/server/services/files";
+import { MAX_FILE_BYTES, openFile, storeFile } from "@/modules/files";
 import { actor } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 

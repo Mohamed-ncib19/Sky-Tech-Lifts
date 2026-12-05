@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { canAccessArea, homeAreaFor, type Area } from "@/domain/areas";
 import type { AccessContext } from "@/server/policy/can";
-import { SESSION_VALID_MS, resolveSession, type ResolvedSession } from "@/server/services/auth";
+import { SESSION_VALID_MS, resolveSession, type ResolvedSession } from "./auth";
 
 const COOKIE_NAME = "elev_session";
 

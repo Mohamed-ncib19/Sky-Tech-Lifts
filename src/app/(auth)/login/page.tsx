@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSession, homePath } from "@/server/auth/session";
+import { getSession, homePath } from "@/modules/identity/session";
 import { AuthFrame } from "@/ui/auth-frame";
 import { Banner, Text } from "@/ui/ds";
 import { LoginForm } from "./login-form";

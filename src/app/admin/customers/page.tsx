@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/server/auth/session";
-import { listCustomers } from "@/server/services/customers";
+import { requireArea } from "@/modules/identity/session";
+import { listCustomers } from "@/modules/customers";
 import { DataTable } from "@/ui/data-table";
 import { Button, Card, Link, Text, VStack } from "@/ui/ds";
 import { EmptyState } from "@/ui/kpi";

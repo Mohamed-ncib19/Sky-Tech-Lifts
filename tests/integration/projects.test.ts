@@ -1,9 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
-import { createBuilding, createCustomer, getCustomer, listCustomers } from "@/server/services/customers";
-import { getAdminDashboard } from "@/server/services/dashboard";
-import { addElevator, createProject, getProject, listProjects } from "@/server/services/projects";
+import { createBuilding, createCustomer, getCustomer, listCustomers } from "@/modules/customers";
+import { getAdminDashboard } from "@/modules/dashboard";
+import { addElevator, createProject, getProject, listProjects } from "@/modules/projects";
 import { actor } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 

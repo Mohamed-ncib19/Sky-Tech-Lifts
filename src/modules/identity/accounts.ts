@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { ROLE_KEYS, type PermissionKey, type RoleKey } from "@/domain/permissions";
-import { hashPassword } from "@/server/auth/password";
-import { generateToken } from "@/server/auth/tokens";
+import { hashPassword } from "./password";
+import { generateToken } from "./tokens";
 import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
-import { writeAudit } from "./audit";
+import { writeAudit } from "@/server/audit";
 
 const INVITATION_VALID_MS = 7 * 24 * 60 * 60 * 1000;
 const RESET_LINK_VALID_MS = 24 * 60 * 60 * 1000;

@@ -1,0 +1,28 @@
+// Public interface of the identity module. Web pages also use ./session.
+export {
+  activateUser,
+  createEmployee,
+  deactivateUser,
+  getEmployee,
+  grantableRoles,
+  listEmployees,
+  resetCredentials,
+  setUserRoles,
+  updateEmployeeProfile,
+} from "./accounts";
+export {
+  SESSION_VALID_MS,
+  acceptInvitation,
+  changePassword,
+  login,
+  logout,
+  resetPasswordWithToken,
+  resolveSession,
+  type ResolvedSession,
+} from "./auth";
+export { syncAccessControl } from "./access-control";
+export { ensureFirstSuperAdmin } from "./bootstrap";
+export { loadAccessContext } from "./context";
+export { getEmployeeFigures, listActiveUserIdsWithPermission } from "./directory";
+export { hashPassword, verifyPassword } from "./password";
+export { generateToken, hashToken } from "./tokens";

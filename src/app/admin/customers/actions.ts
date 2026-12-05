@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireArea } from "@/server/auth/session";
-import { createBuilding, createCustomer } from "@/server/services/customers";
+import { requireArea } from "@/modules/identity/session";
+import { createBuilding, createCustomer } from "@/modules/customers";
 import type { FormState } from "@/ui/form-state";
 import { failure, optional, text } from "../form-helpers";
 

@@ -8,8 +8,8 @@ import {
   logout,
   resolveSession,
   resetPasswordWithToken,
-} from "@/server/services/auth";
-import { createEmployee, resetCredentials } from "@/server/services/accounts";
+} from "@/modules/identity";
+import { createEmployee, resetCredentials } from "@/modules/identity";
 import { TEST_PASSWORD, actor, createUser } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 

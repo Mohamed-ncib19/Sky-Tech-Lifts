@@ -1,4 +1,4 @@
-import { requireArea } from "@/server/auth/session";
+import { requireArea } from "@/modules/identity/session";
 import { Shell } from "@/ui/shell";
 
 export default async function PortalLayout({ children }: LayoutProps<"/portal">) {

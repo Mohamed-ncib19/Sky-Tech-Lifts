@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
-import { login } from "@/server/services/auth";
-import { ensureFirstSuperAdmin } from "@/server/services/bootstrap";
+import { login } from "@/modules/identity";
+import { ensureFirstSuperAdmin } from "@/modules/identity";
 import { contextFor } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 

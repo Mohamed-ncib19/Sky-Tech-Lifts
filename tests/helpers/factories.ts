@@ -1,7 +1,7 @@
 import type { RoleKey } from "@/domain/permissions";
-import { hashPassword } from "@/server/auth/password";
+import { hashPassword } from "@/modules/identity";
 import { prisma } from "@/server/db";
-import { loadAccessContext } from "@/server/policy/context";
+import { loadAccessContext } from "@/modules/identity";
 
 export const TEST_PASSWORD = "Test-password-123";
 
