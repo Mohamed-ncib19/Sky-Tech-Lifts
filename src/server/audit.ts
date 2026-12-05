@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/server/db";
+import { publishLive } from "@/server/live";
 
 export type AuditEntry = {
   actorId: string | null;
@@ -21,4 +22,6 @@ export async function writeAudit(tx: Tx, entry: AuditEntry): Promise<void> {
       changes: entry.changes ?? {},
     },
   });
+  // Every audited change is also announced to open screens (src/server/live.ts).
+  await publishLive(tx, { type: "changed", entity: entry.entityType });
 }

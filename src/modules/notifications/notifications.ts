@@ -2,6 +2,7 @@ import type { PermissionKey } from "@/domain/permissions";
 import { listActiveUserIdsWithPermission } from "@/modules/identity";
 import { prisma, type Tx } from "@/server/db";
 import { NotFoundError } from "@/server/errors";
+import { publishLive } from "@/server/live";
 import type { AccessContext } from "@/server/policy/can";
 
 export type NotificationMessage = {
@@ -25,6 +26,8 @@ export async function notify(tx: Tx, input: NotificationMessage & { recipientIds
     data: recipientIds.map((recipientId) => ({ recipientId, ...message })),
     skipDuplicates: true,
   });
+  // Tells the recipients' open screens at once (src/server/live.ts).
+  await publishLive(tx, { type: "notified", userIds: recipientIds, title: message.title, linkPath: message.linkPath });
 }
 
 // Notifies every active user whose roles grant the permission.
