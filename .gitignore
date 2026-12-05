@@ -39,3 +39,18 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local development database cluster
+/.pgdata/
+
+# generated prisma client
+/src/generated/
+
+# local file storage (development)
+/.storage/
+!.env.example
+/.storage-test/
+
+# playwright
+/test-results/
+/playwright-report/

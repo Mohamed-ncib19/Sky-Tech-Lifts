@@ -1,27 +1,129 @@
 # Requirements
 
-> **Document status (2026-12-05):** Sections 12–22 below restate the mandatory additional requirements as numbered, testable items.
-> Sections 1–11 of the original specification were not available. §1 lists the baseline they imply, marked **[ASSUMED]**.
-> Section numbers match the original specification so they can be cross-referenced.
+> **Status (2026-12-05):** Specification sections 1–23 integrated. §1–§8 below cover the original scope (modules A–I, design, security); §12–§22 keep the specification's own section numbers.
+> Items the specification leaves open are in `ASSUMPTIONS.md`.
 
 Requirement IDs are stable. Tests and tasks reference them.
 "Admin" below means any user holding the relevant admin permission (Super Admin or Admin by default).
 
 ---
 
-## 1. Baseline requirements [ASSUMED — replace with original sections 1–11]
+## 1. Product context (specification §1)
 
 | ID | Requirement |
 |---|---|
-| BASE-01 | Manage customers (companies, hotels, building managers) and their buildings. |
-| BASE-02 | Manage projects: reference, customer, building, dates, status, milestones. |
-| BASE-03 | Manage elevator profiles with technical specifications, linked to building and project. |
-| BASE-04 | Handover and after-sales workflow, available once a project is completed. |
-| BASE-05 | Maintenance contracts linked to customers and elevators. |
-| BASE-06 | Inventory and suppliers. |
-| BASE-07 | Finance: invoices and payments. |
-| BASE-08 | Dashboards, reporting and analytics. |
-| BASE-09 | Authentication, user management, application shell. |
+| CTX-01 | The product is an internal, web-based business management platform for an elevator company, not a presentation website. |
+| CTX-02 | It serves hotels and resorts, residential, commercial and office buildings and other large buildings as customers' sites. |
+| CTX-03 | The company's operating model (manufacture, buy and install, or both) is unconfirmed; workflows must be configurable and no business rule may be invented. |
+
+## 2. Modules (specification §2)
+
+### A — Dashboard
+
+| ID | Requirement |
+|---|---|
+| DSH-01 | The dashboard is the entry point after sign-in and uses real database information only. |
+| DSH-02 | Business KPIs: active projects, total elevators, completed projects, installations in progress, pending payments, total revenue, upcoming deadlines, maintenance interventions. |
+| DSH-03 | Project overview: recent projects, progress, status, delayed projects, upcoming milestones. |
+| DSH-04 | Operational overview: recent activity, upcoming tasks, employee assignments, low-stock alerts, recent payments and invoices. |
+| DSH-05 | KPI cards, charts, activity feeds and status indicators are reusable components. |
+| DSH-06 | Each user sees only the figures their permissions allow (for example no financial KPIs without finance permissions). |
+
+### B — Projects
+
+| ID | Requirement |
+|---|---|
+| PRJ-01 | A project has: reference, name, client, address, contact, project manager, start date, expected completion date, contract value, status, description, elevators, assigned employees, documents, financial information, activity history. |
+| PRJ-02 | The lifecycle is configurable. Default stages: initial request, quotation and proposal, contract signed, technical study, procurement, manufacturing (optional), delivery, installation, testing and commissioning, final handover, maintenance. |
+| PRJ-03 | Progress tracking, milestones, deadlines and task assignments are supported. |
+| PRJ-04 | The project detail has sections: overview, elevators, tasks and milestones, team, documents, expenses and payments, activity history. |
+| PRJ-05 | A project can be created, saved, listed, opened, linked to a customer, and shows its elevators and status (first vertical slice). |
+
+### C — Elevators
+
+| ID | Requirement |
+|---|---|
+| ELV-01 | Each elevator has its own profile: reference or serial number, project, building, type, manufacturer, capacity (kg or passengers), number of floors, speed (m/s), installation date, warranty, technical specifications, status, maintenance history. |
+| ELV-02 | Statuses: planned, in procurement, manufacturing, ready for delivery, installation in progress, operational, under maintenance, out of service. |
+| ELV-03 | A project can have several elevators. |
+| ELV-04 | Technical specifications are extensible. |
+
+### D — Clients and buildings
+
+| ID | Requirement |
+|---|---|
+| CUS-01 | A customer has: name, contact persons, phone, email, address, type, projects, elevators, contracts, financial history, notes, documents. |
+| CUS-02 | One customer can have several buildings and several projects. |
+
+### E — Employees and teams
+
+| ID | Requirement |
+|---|---|
+| EMP-01 | Employee profiles with job title, contact information, project and task assignments, activity history, account permissions. |
+| EMP-02 | Categories include engineers, project managers, installation and maintenance technicians, administrative, finance and management staff. |
+| EMP-03 | Role-based access control: a technician has no automatic access to financial information. |
+
+### F — Inventory and suppliers
+
+| ID | Requirement |
+|---|---|
+| INV-01 | Inventory catalogue with stock quantities, suppliers, purchase records, stock alerts. |
+| INV-02 | Stock changes only through traceable stock movements; quantities are never edited directly. |
+| INV-03 | Materials can be allocated to projects; consumption history is kept. |
+
+### G — Finance and invoices
+
+| ID | Requirement |
+|---|---|
+| FIN-01 | Customer invoices, payments received, outstanding payments, supplier invoices, project and operational expenses, revenue, project profitability, financial reports. |
+| FIN-02 | Default currency TND; currency is not hardcoded through the application. |
+| FIN-03 | Financial calculations use exact decimal arithmetic and traceable transactions. |
+
+### H — Maintenance and after-sales
+
+| ID | Requirement |
+|---|---|
+| MNT-01 | Maintenance contracts, scheduled inspections, maintenance requests, interventions, assigned technicians, intervention reports, spare parts consumed, breakdown history, maintenance history per elevator. |
+| MNT-02 | Every maintenance record is linked to its elevator, building and customer. |
+
+Detailed workflows: §15–§18.
+
+### I — Documents and reports
+
+| ID | Requirement |
+|---|---|
+| DOC-01 | Central document management for contracts, drawings, quotations, invoices, installation, maintenance and inspection reports. |
+| DOC-02 | Uploads are private, categorised, linked to projects or elevators, with controlled access. No uploaded file is publicly reachable. |
+
+## 4. Execution tracking (specification §4)
+
+| ID | Requirement |
+|---|---|
+| TRK-01 | `docs/` holds: PROJECT_OVERVIEW, REQUIREMENTS, ARCHITECTURE, DATABASE_DESIGN, EXECUTION_PLAN, DECISIONS, ASSUMPTIONS, TESTING_STRATEGY, CHANGELOG. |
+| TRK-02 | `TASKS.md` at the repository root is the single source of truth for progress; each task has ID, description, priority, dependencies, status, acceptance criteria, verification method. |
+| TRK-03 | A task is completed only after verification. Documentation stays consistent with the repository. |
+
+## 6. Interface (specification §6)
+
+| ID | Requirement |
+|---|---|
+| UI-01 | Professional enterprise look: dark navy sidebar, white or very light grey background, blue primary accent, subtle borders and shadows, clear hierarchy, consistent spacing. |
+| UI-02 | No excessive gradients, unnecessary animation, oversized cards, purposeless decoration or crowded dashboards. |
+| UI-03 | Sidebar order: Dashboard, Projects, Elevators, Clients & Buildings, Employees, Inventory, Suppliers, Finance, Maintenance, Documents, Reports, Settings. |
+| UI-04 | Header: page title, breadcrumbs where useful, search, notifications, user profile. |
+| UI-05 | Responsive layouts; useful empty states; clear loading and error states. |
+| UI-06 | No broken buttons or fake interactions in completed modules. |
+
+## 8. Security and quality (specification §8)
+
+| ID | Requirement |
+|---|---|
+| SEC-01 | Secure authentication, password hashing, appropriate session management. |
+| SEC-02 | Role-based access control with server-side authorization. |
+| SEC-03 | Input validation and protection against common web vulnerabilities. |
+| SEC-04 | Secure file uploads; secrets never in the frontend or the repository. |
+| SEC-05 | Audit logging for sensitive operations. |
+| SEC-06 | Automated tests for critical logic: authentication and authorization, project creation and updates, elevator relationships, financial calculations, inventory movements, payments, maintenance assignments. |
 
 ---
 
@@ -270,7 +372,4 @@ The modules are complete only when scenarios A–G pass end to end. They are spe
 
 ## Open questions
 
-1. What do sections 1–11 specify (technology, baseline modules, language, branding)? All **[ASSUMED]** items depend on this.
-2. Should clients formally accept or decline a proposed date, or is the message thread enough for v1? (v1 assumption: message thread.)
-3. Which interface languages are required?
-4. Can a building change owner (customer)? v1 assumes no; see `DATABASE_DESIGN.md` §9.
+Assumptions and unanswered questions are tracked in `ASSUMPTIONS.md`.

@@ -1,26 +1,83 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+  Design language (specification §6): dark navy sidebar, very light grey page,
+  white surfaces, blue primary accent, subtle borders. One accent colour;
+  green / amber / red are reserved for status.
+*/
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-page: #f5f7fa;
+  --color-line: #e1e6ee;
+  --color-steel-50: #f5f7fa;
+  --color-steel-100: #ebeff5;
+  --color-steel-200: #e1e6ee;
+  --color-steel-400: #8c97a8;
+  --color-steel-600: #556072;
+  --color-graphite: #172033;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-navy: #0f1d3a;
+  --color-navy-light: #1b2d55;
+  --color-brand: #1f5fd1;
+  --color-brand-dark: #184cab;
+  --color-brand-light: #6ea4ff;
+  --color-brand-soft: #e8f0fd;
+
+  --color-go: #1a7a4c;
+  --color-go-soft: #e4f4ec;
+  --color-warn: #9a5b00;
+  --color-warn-soft: #fdf2dc;
+  --color-stop: #b42318;
+  --color-stop-soft: #fdecea;
+
+  --font-sans: var(--font-plex), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-page);
+  color: var(--color-graphite);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Shared component classes. Declared as utilities so they can build on each other. */
+@utility field-label {
+  @apply block text-sm font-medium text-steel-600;
+}
+@utility field-input {
+  @apply mt-1 block w-full rounded-md border border-steel-200 bg-white px-3 py-2 text-graphite placeholder:text-steel-400;
+}
+@utility btn {
+  @apply inline-flex min-h-10 items-center justify-center rounded-md px-4 text-sm font-semibold disabled:opacity-60;
+}
+@utility btn-primary {
+  @apply btn bg-brand text-white hover:bg-brand-dark;
+}
+@utility btn-quiet {
+  @apply btn border border-steel-200 bg-white text-graphite hover:bg-steel-100;
+}
+@utility btn-danger {
+  @apply btn border border-stop bg-white text-stop hover:bg-stop-soft;
+}
+@utility panel {
+  @apply rounded-lg border border-steel-200 bg-white shadow-[0_1px_2px_rgb(15_29_58/0.04)];
+}
+@utility notice-error {
+  @apply rounded-md border border-stop bg-stop-soft px-3 py-2 text-sm text-stop;
+}
+@utility notice-ok {
+  @apply rounded-md border border-go bg-go-soft px-3 py-2 text-sm text-go;
 }

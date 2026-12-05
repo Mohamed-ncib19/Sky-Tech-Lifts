@@ -1,7 +1,6 @@
 # Database Design
 
-> **Document status (2026-12-05):** Covers specification sections 12–23 (§20 entities refined).
-> Baseline tables (`customers`, `buildings`, `projects`, `elevators`, `maintenance_contracts`, inventory, finance) are **[ASSUMED]** because sections 1–11 were not available. Only the columns the new workflows depend on are listed for them.
+> **Status (2026-12-05):** Specification sections 1–23 integrated. §4 and §9 (identity, access, cross-cutting) are implemented in `prisma/schema.prisma` and its migrations. The other sections are the design for Phases 2–6.
 
 Database: PostgreSQL.
 
@@ -70,12 +69,14 @@ users ─┬─ employee_profiles (1:1, internal)
 ```
 users
   id                    uuid PK
-  email                 citext UNIQUE NOT NULL
-  username              citext UNIQUE NULL
+  email                 text UNIQUE NOT NULL      -- stored lower-case (CHECK)
+  username              text UNIQUE NULL          -- stored lower-case (CHECK)
   password_hash         text NULL                 -- NULL while invited
   user_type             text  CHECK IN ('internal','client')
   status                text  CHECK IN ('invited','active','deactivated')
   must_change_password  boolean NOT NULL DEFAULT false
+  failed_login_count    int NOT NULL DEFAULT 0    -- lockout after 5 failures
+  locked_until          timestamptz NULL
   last_login_at         timestamptz NULL
   created_by            uuid → users NULL
   deactivated_at        timestamptz NULL
@@ -131,39 +132,87 @@ Rules:
 - A client user can hold only the `client` role.
 - A building in `client_user_buildings` must belong to the user's customer (composite foreign key through `buildings (id, customer_id)`).
 
-## 5. Baseline tables [ASSUMED]
+## 5. Core business tables (Phases 2–3)
 
 ```
-customers   id, name, type, contact fields, archived_at, created_at, updated_at
+customers        id, name, customer_type, phone, email, address, city, notes,
+                 archived_at, created_by, created_at, updated_at
 
-buildings   id, customer_id → customers, name, address, city, contact fields,
-            archived_at, created_at, updated_at
-            UNIQUE (id, customer_id)             -- target of composite FKs
+customer_contacts   id, customer_id → customers, full_name, position, phone, email, is_primary
 
-projects    id, reference UNIQUE,
-            customer_id, building_id,
-              FK (building_id, customer_id) → buildings (id, customer_id)
-            name, description,
-            status text CHECK IN ('draft','planned','in_progress','on_hold',
-                                  'pending_final_approval','completed','cancelled'),
-            planned_start date, planned_end date,
-            completed_at timestamptz NULL,       -- set by completion approval only
-            created_by → users, archived_at, created_at, updated_at
+buildings        id, customer_id → customers, name, building_type, address, city,
+                 contact_name, contact_phone, archived_at, created_at, updated_at
+                 UNIQUE (id, customer_id)             -- target of composite FKs
 
-elevators   id, reference UNIQUE,
-            building_id → buildings, project_id → projects NULL,
-            type, brand, model, serial_number, capacity_kg, floors_served,
-            specifications jsonb,
-            installation_status text CHECK IN ('planned','in_installation','installed',
-                                               'in_service','out_of_service','decommissioned'),
-            commissioned_at, created_at, updated_at
-            UNIQUE (id, building_id)
+project_stages   id, key UNIQUE, label, sort_order, is_active     -- configurable lifecycle (PRJ-02)
+                 seeded: initial_request, quotation, contract_signed, technical_study,
+                 procurement, manufacturing, delivery, installation, testing_commissioning,
+                 final_handover, maintenance
 
-maintenance_contracts            id, reference, customer_id, start_date, end_date, status
+projects         id, reference UNIQUE, name, description,
+                 customer_id, building_id,
+                   FK (building_id, customer_id) → buildings (id, customer_id)
+                 manager_id → users NULL,
+                 stage_id → project_stages,           -- where the project is in its lifecycle
+                 status text CHECK IN ('draft','active','on_hold',
+                                       'pending_final_approval','completed','cancelled'),
+                 start_date date, expected_end_date date,
+                 contract_value numeric(14,3) NULL, currency text DEFAULT 'TND',
+                 completed_at timestamptz NULL,       -- set by completion approval only
+                 created_by → users, archived_at, created_at, updated_at
+
+project_stage_history ⛔   id, project_id, from_stage_id, to_stage_id, actor_id, note, created_at
+
+project_milestones   id, project_id → projects, title, due_date, completed_at, sort_order
+
+elevators        id, reference UNIQUE, serial_number,
+                 building_id → buildings, project_id → projects NULL,
+                 elevator_type, manufacturer, model,
+                 capacity_kg int, capacity_passengers int, floors_served int, speed_mps numeric(4,2),
+                 installation_date date, warranty_start date, warranty_end date,
+                 specifications jsonb,                -- extensible technical details only (ELV-04)
+                 status text CHECK IN ('planned','in_procurement','manufacturing','ready_for_delivery',
+                                       'installation_in_progress','operational',
+                                       'under_maintenance','out_of_service'),
+                 created_at, updated_at
+                 UNIQUE (id, building_id)
+
+elevator_status_history ⛔  id, elevator_id, from_status, to_status, actor_id, reason, created_at
+
+documents        id, file_id → files, category, title,
+                 project_id → projects NULL, elevator_id → elevators NULL, customer_id → customers NULL,
+                 uploaded_by → users, created_at     -- Module I; access follows the linked record
+
+maintenance_contracts            id, reference, customer_id, start_date, end_date, status, terms
 maintenance_contract_elevators   contract_id, elevator_id
 ```
 
-`projects.status` cannot be set to `completed` or `pending_final_approval` by a generic update. A trigger allows those values only inside the completion workflow (transaction-local flag set by the service).
+Notes:
+
+- `projects.status` is the administrative state; `stage_id` is the position in the configurable lifecycle. They are different facts. Financial totals are computed from invoices and payments, not stored on the project.
+- `projects.status` cannot be set to `completed` or `pending_final_approval` by a generic update. A trigger allows those values only inside the completion workflow (transaction-local flag set by the service).
+- On completion approval, elevators of the project in `installation_in_progress` become `operational`, with a history row.
+- "Delayed" is derived: `expected_end_date < today` and status not completed or cancelled.
+
+## 5b. Inventory and finance (Phase 6, outline)
+
+```
+suppliers            id, name, contact fields, archived_at
+inventory_items      id, sku UNIQUE, name, category, unit, reorder_level, default_supplier_id
+inventory_locations  id, name
+stock_movements ⛔   id, item_id, location_id, movement_type ('receipt','issue','transfer','adjustment'),
+                     quantity numeric(12,3), project_id NULL, intervention_id NULL,
+                     purchase_order_line_id NULL, reason, actor_id, created_at
+                     -- stock on hand = sum of movements; there is no editable quantity column
+purchase_orders, purchase_order_lines
+invoices             id, number UNIQUE, direction ('customer','supplier'), customer_id / supplier_id,
+                     project_id NULL, issue_date, due_date, status, currency, total numeric(14,3)
+invoice_lines        id, invoice_id, description, quantity, unit_price numeric(14,3), tax_rate
+payments ⛔          id, invoice_id, paid_on, amount numeric(14,3), currency, method, reference, recorded_by
+expenses             id, project_id NULL, category, amount numeric(14,3), currency, spent_on, supplier_id NULL
+```
+
+Amounts are exact decimals with three places (TND) and a currency column (decision D-013). Outstanding balance, revenue and profitability are queries over these rows. Invoice numbering and taxes wait for Q-03 in `ASSUMPTIONS.md`.
 
 ## 6. Files
 
@@ -453,7 +502,7 @@ system_settings
   key text PK, value jsonb, updated_by → users, updated_at
 ```
 
-Known limitation: the composite foreign keys assume a building does not change customer and an elevator does not change building. Ownership transfer is out of scope for v1 (see `REQUIREMENTS.md`, open question 4).
+Known limitation: the composite foreign keys assume a building does not change customer and an elevator does not change building (assumption A-03 in `ASSUMPTIONS.md`).
 
 ## 10. Transaction boundaries
 
@@ -467,7 +516,7 @@ Each line is one transaction. All listed writes succeed or none do.
 | Create task | `reference_counters`, `tasks`, `task_status_history`, `notifications` (if assigned), `audit_log` |
 | Any task transition | `tasks`, `task_status_history`, optional `task_comments` / `task_attachments`, `notifications`, `audit_log` |
 | Submit completion | `project_completion_submissions`, photos, documents, `projects.status`, `notifications`, `audit_log` |
-| Review completion | `project_completion_reviews`, submission `status`, `projects` (status, `completed_at`), `elevators.installation_status` (on approval), `notifications`, `audit_log` |
+| Review completion | `project_completion_reviews`, submission `status`, `projects` (status, `completed_at`), `elevators.status` (on approval), `notifications`, `audit_log` |
 | Submit maintenance request | `reference_counters`, `maintenance_requests`, attachments, `maintenance_events`, `notifications`, `audit_log` |
 | Approve / reject / request info | `maintenance_requests`, optional message, `maintenance_events`, `notifications`, `audit_log` |
 | Confirm appointment | `reference_counters`, `maintenance_interventions`, `maintenance_schedule_changes`, `maintenance_events`, `notifications`, `audit_log` |
@@ -499,7 +548,7 @@ Concurrent reviews of the same item are prevented by locking the submission or r
 
 1. Identity and access: `users`, `sessions`, `account_tokens`, `roles`, `permissions`, `role_permissions`, `user_role_assignments`, `employee_profiles`
 2. Cross-cutting: `files`, `notifications`, `audit_log`, `reference_counters`, `system_settings`
-3. Baseline: `customers`, `buildings`, `projects`, `elevators`
+3. Core business: `customers`, `customer_contacts`, `buildings`, `project_stages`, `projects`, `elevators`
 4. Client accounts: `client_users`, `client_user_buildings` (depend on `customers`, `buildings`)
 5. Project execution: assignments, tasks, completion tables
 6. Maintenance: requests, interventions, reports, events, views

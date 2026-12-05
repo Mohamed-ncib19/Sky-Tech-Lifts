@@ -1,0 +1,89 @@
+// Permission catalogue and default role matrix (docs/ARCHITECTURE.md §4.4, §4.5).
+// The database is seeded from this file; role_permissions is then the source of truth at runtime.
+
+export const PERMISSIONS = {
+  "system.settings.manage": "Change global system settings",
+  "role.manage": "Configure roles and their permissions",
+  "account.manage_admins": "Create and manage administrator accounts",
+  "account.manage_employees": "Create and manage employee accounts (chiefs, technicians, managers, finance)",
+  "account.manage_clients": "Create and manage client accounts",
+  "project.view_all": "View every project",
+  "project.create": "Create and edit projects",
+  "project.archive": "Archive (delete) projects",
+  "project.assign": "Assign and reassign people on any project",
+  "project.assign_own": "Manage assignments on projects one manages",
+  "task.manage": "Create and assign tasks on any project",
+  "task.manage_own_projects": "Create and assign tasks on projects one manages",
+  "task.execute": "Work on tasks assigned to oneself",
+  "task.review": "Approve or reject tasks on any project",
+  "task.review_own_projects": "Approve or reject tasks on projects one manages",
+  "completion.submit": "Submit final project completion with evidence",
+  "completion.review": "Review final project completion submissions",
+  "completion.configure_categories": "Configure required evidence categories",
+  "maintenance.request.submit": "Submit maintenance requests for one's own company",
+  "maintenance.request.submit_on_behalf": "Submit maintenance requests on behalf of a client",
+  "maintenance.request.review": "Approve, reject or query maintenance requests",
+  "maintenance.schedule": "Confirm and change maintenance appointments",
+  "maintenance.assign": "Assign interventions to chiefs or technicians",
+  "maintenance.execute": "Carry out assigned interventions and submit reports",
+  "maintenance.report.review": "Validate intervention reports",
+  "maintenance.view_all": "View all maintenance requests, interventions and history",
+  "portal.access": "Use the client portal",
+  "finance.view": "View financial records",
+  "finance.manage": "Manage financial records",
+  "audit.view": "View the audit log",
+} as const;
+
+export type PermissionKey = keyof typeof PERMISSIONS;
+export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as PermissionKey[];
+
+export const ROLES = {
+  super_admin: "Super Admin",
+  admin: "Admin",
+  project_manager: "Project Manager",
+  project_chief: "Project Chief",
+  technician: "Technician",
+  client: "Client",
+  finance: "Finance",
+} as const;
+
+export type RoleKey = keyof typeof ROLES;
+export const ROLE_KEYS = Object.keys(ROLES) as RoleKey[];
+
+const ADMIN_PERMISSIONS: PermissionKey[] = [
+  "account.manage_employees",
+  "account.manage_clients",
+  "project.view_all",
+  "project.create",
+  "project.archive",
+  "project.assign",
+  "task.manage",
+  "task.execute",
+  "task.review",
+  "completion.review",
+  "completion.configure_categories",
+  "maintenance.request.submit_on_behalf",
+  "maintenance.request.review",
+  "maintenance.schedule",
+  "maintenance.assign",
+  "maintenance.report.review",
+  "maintenance.view_all",
+  "audit.view",
+];
+
+export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, PermissionKey[]> = {
+  super_admin: [
+    ...ADMIN_PERMISSIONS,
+    "system.settings.manage",
+    "role.manage",
+    "account.manage_admins",
+    "finance.view",
+    "finance.manage",
+  ],
+  admin: ADMIN_PERMISSIONS,
+  project_manager: ["project.assign_own", "task.manage_own_projects", "task.execute", "task.review_own_projects"],
+  project_chief: ["task.execute", "completion.submit", "maintenance.execute"],
+  technician: ["task.execute", "maintenance.execute"],
+  client: ["portal.access", "maintenance.request.submit"],
+  finance: ["finance.view", "finance.manage"],
+};

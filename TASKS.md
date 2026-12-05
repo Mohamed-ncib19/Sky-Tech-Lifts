@@ -1,0 +1,147 @@
+# Tasks
+
+Single source of truth for implementation progress. Updated after every milestone.
+
+**Status:** `[ ]` not started · `[~]` in progress · `[x]` completed and verified · `[!]` blocked
+**Priority:** P0 must have for the phase gate · P1 should have · P2 can follow
+A task is `[x]` only when its verification has been run and passed. Generated code alone does not count.
+
+**Current phase:** 1 (foundation) — core complete, three items open. **Next:** P1-019, then Phase 2 from P2-001.
+
+Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TESTING_STRATEGY.md` §4.
+
+---
+
+## Phase 1 — Foundation
+
+| Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
+|---|---|---|---|---|---|---|
+| [x] | P1-001 | Repository and environment audit | P0 | – | Findings recorded in `PROJECT_OVERVIEW.md` | Document reviewed against `ls`, tool versions |
+| [x] | P1-002 | Stack selection and architecture | P0 | P1-001 | Options compared, decision recorded | `DECISIONS.md` D-001..D-014 |
+| [x] | P1-003 | Project initialization (Next.js, TypeScript, Tailwind, lint) | P0 | P1-002 | App builds types and lints clean | `pnpm typecheck`, `pnpm lint` |
+| [x] | P1-004 | Database: dev cluster, Prisma, migrations, test database | P0 | P1-003 | `pnpm db:start` + migrations give a working schema | Integration suite runs against real PostgreSQL |
+| [x] | P1-005 | Password hashing and token helpers | P0 | P1-003 | Salted scrypt; tokens stored hashed | `tests/unit/password.test.ts` |
+| [x] | P1-006 | Sign-in, sessions, sign-out, lockout | P0 | P1-004, P1-005 | Email or username; lock after 5 failures; session revocable | `tests/integration/auth.test.ts` |
+| [x] | P1-007 | Forced password change, invitation link, reset link | P0 | P1-006 | Single-use, expiring links; initial password must be replaced (CHF-02, CHF-03, CHF-08) | `auth.test.ts`, e2e tests 5 and 8 |
+| [x] | P1-008 | Roles, permissions, default matrix, seed | P0 | P1-004 | Seven roles; matrix in database; customised matrix survives re-seed (RBAC-01..09) | `policy.test.ts`, `access-control.test.ts` |
+| [x] | P1-009 | Access context and `can()` policy; area rules | P0 | P1-008 | Permission union over active roles; three areas separated | `areas.test.ts`, `access-control.test.ts` |
+| [x] | P1-010 | Employee accounts service (create, profile, roles, activate, deactivate, reset) | P0 | P1-008 | Only authorized admins; deactivation ends sessions at once (CHF-01..10, CHF-17) | `accounts.test.ts` |
+| [x] | P1-011 | Audit log, append-only | P0 | P1-004 | Every account change audited; update and delete rejected by the database (NFR-04, NFR-06) | `accounts.test.ts` "audit log" |
+| [x] | P1-012 | Reference number generator | P1 | P1-004 | Unique under 20 concurrent calls | `references.test.ts` |
+| [x] | P1-013 | Private file storage service and download route | P0 | P1-004 | Type from content; size cap; no access without the parent record (NFR-02) | `files.test.ts`, e2e test 2 |
+| [x] | P1-014 | Notification service (create in transaction, by permission, read state) | P0 | P1-008 | Exists only if the change committed; recipients by permission (NTF-01) | `notifications.test.ts` |
+| [x] | P1-015 | Application shell: sidebar, header, phone layout, three areas | P0 | P1-009 | Design per specification §6; role-based landing | e2e tests 1, 5, 6; screenshots reviewed |
+| [x] | P1-016 | Sign-in, change-password, invitation and reset screens | P0 | P1-007 | Clear errors; works on a phone | e2e tests 3, 5, 8, 9 |
+| [x] | P1-017 | Employees module screens (list, add, detail) | P0 | P1-010, P1-015 | Admin creates a chief; chief cannot open it | e2e tests 4, 6, 7 |
+| [x] | P1-018 | Notifications page and unread counter | P1 | P1-014, P1-015 | Opening a notification marks it read and follows its link | `notifications.test.ts`; page renders in e2e run |
+| [ ] | P1-019 | Dashboard foundation: KPI card, status badge, activity feed components on real data | P0 | P1-015 | Reusable components; no hardcoded numbers (Module A) | Component renders counts from the database in e2e |
+| [ ] | P1-020 | Role and permission configuration screen (Super Admin) | P1 | P1-008 | Matrix editable; changes audited (RBAC-02) | Integration + e2e test |
+| [ ] | P1-021 | Authorization suite that enumerates every server entry point | P1 | P1-017 | Suite fails when an entry point has no test | `tests/integration/authorization.test.ts` |
+| [ ] | P1-022 | Continuous integration (lint, types, unit, integration) | P2 | P1-004 | Pipeline green on push | CI run |
+| [x] | P1-023 | README with setup instructions | P0 | P1-004 | A new developer can run the app from the README | Commands in README executed in this session |
+
+**Phase 1 gate:** sign-in, role separation, immediate deactivation and private files proven by tests. **Met** (131 unit and integration tests, 9 end-to-end tests). P1-019..P1-022 remain open and do not block Phase 2.
+
+---
+
+## Phase 2 — Projects and people
+
+| Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
+|---|---|---|---|---|---|---|
+| [ ] | P2-001 | Customers and contact persons (Module D) | P0 | Phase 1 | Create, edit, list, archive; audited | Integration tests + e2e |
+| [ ] | P2-002 | Buildings linked to customers | P0 | P2-001 | A customer has many buildings | Integration tests |
+| [ ] | P2-003 | Projects: reference, customer, building, manager, dates, contract value, status (Module B) | P0 | P2-002, P1-012 | Create a project, see it in the list, open its detail | Integration tests + e2e (first vertical slice) |
+| [ ] | P2-004 | Configurable project stages and milestones | P0 | P2-003 | Stage list editable; a project moves through stages; history kept | Integration tests |
+| [ ] | P2-005 | Elevator records linked to project and building (minimal profile) | P0 | P2-003 | Several elevators per project; status shown | Integration tests |
+| [ ] | P2-006 | Project list with search and filters; header search | P1 | P2-003 | Filter by status, customer, manager | e2e |
+| [ ] | P2-007 | Project detail tabs: overview, elevators, tasks, team, documents, finance, activity | P0 | P2-003 | Tabs show real data; empty states where a module is not built | e2e |
+| [ ] | P2-008 | Project assignments: assign and reassign chief, manager, technicians, with history | P0 | P2-003, P1-010 | Reassignment keeps the old row; chief notified (CHF-05, CHF-06) | Integration tests |
+| [ ] | P2-009 | Project scope in every query (assigned projects only) | P0 | P2-008 | Chief B cannot read project of chief A: "not found" | Scope suite |
+| [ ] | P2-010 | Field dashboard: my projects, my tasks by state, overdue, deadlines, activity (CHF-11..13) | P0 | P2-008, P2-012 | Shows only the chief's own work | e2e Scenario A |
+| [ ] | P2-011 | Task state machine (pure functions) | P0 | – | Every allowed and refused transition covered | Unit tests |
+| [ ] | P2-012 | Tasks: create, assign, reassign, history, notification (TSK-01..05, TSK-14) | P0 | P2-011, P2-003 | Reference generated; assignee notified | Integration tests |
+| [ ] | P2-013 | Task execution: start, progress, notes, photos, block, complete (TSK-06, TSK-10) | P0 | P2-012, P1-013 | Notes and photos kept on the task | Integration tests + e2e |
+| [ ] | P2-014 | Task review: approve, reject with reason; reviewer ≠ assignee (TSK-07, TSK-08) | P0 | P2-013 | Database rejects self-review | Integration tests |
+| [ ] | P2-015 | Admin task views and statistics (TSK-11..13) | P1 | P2-012 | By project, by chief, overdue, blocked, upcoming | e2e |
+| [ ] | P2-016 | Daily job: deadline and overdue notifications without duplicates | P1 | P2-012 | Second run on the same day creates nothing | Integration tests |
+| [ ] | P2-017 | Chief work and performance history page (CHF-09) | P2 | P2-012 | Counts of projects, tasks, approvals, rejections | e2e |
+| [ ] | P2-018 | Admin dashboard KPIs: active projects, delayed projects, upcoming deadlines, recent activity | P1 | P2-003, P1-019 | Numbers match the database | Integration tests |
+| [ ] | P2-G | **Gate:** Scenario A and Scenario B pass end to end | P0 | all above | – | `tests/e2e/a-…`, `tests/e2e/b-…` |
+
+---
+
+## Phase 3 — Elevator installation
+
+| Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
+|---|---|---|---|---|---|---|
+| [ ] | P3-001 | Full elevator profile: type, manufacturer, capacity, floors, speed, warranty, extensible specifications (Module C) | P0 | P2-005 | Profile page; eight statuses | Integration tests + e2e |
+| [ ] | P3-002 | Milestones and progress tracking on projects | P1 | P2-004 | Progress indicator from milestones | Integration tests |
+| [ ] | P3-003 | Evidence categories: configuration, required flag, per-elevator flag (CMP-05) | P0 | Phase 2 | Admin edits categories | Integration tests |
+| [ ] | P3-004 | Completion submission tables and database guards (CMP-01, CMP-14, CMP-16) | P0 | P3-003 | One pending per project; frozen once submitted; reviewer ≠ submitter; completed status only through approval | Guard tests with raw SQL |
+| [ ] | P3-005 | "Submit Final Completion": form, photos by category, documents, preconditions (CMP-02..04, CMP-06, CMP-07) | P0 | P3-004, P1-013 | Refused while a required category or task is missing | Integration tests + e2e |
+| [ ] | P3-006 | Admin review: gallery, report, task history, four decisions (CMP-08..12) | P0 | P3-005 | Reason mandatory unless approving; effects applied in one transaction | Integration tests + e2e |
+| [ ] | P3-007 | Resubmission and submission history (CMP-13) | P0 | P3-006 | Earlier submissions stay viewable | e2e |
+| [ ] | P3-008 | Documents module: upload, categories, link to project or elevator (Module I) | P1 | P1-013 | Access follows the linked record | Integration tests |
+| [ ] | P3-G | **Gate:** Scenario C passes (reject → resubmit → approve) | P0 | all above | – | `tests/e2e/c-…` |
+
+---
+
+## Phase 4 — Client portal
+
+| Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
+|---|---|---|---|---|---|---|
+| [ ] | P4-001 | Client accounts linked to a customer and buildings (CLP-01..03) | P0 | P2-002 | Admin creates client users | Integration tests |
+| [ ] | P4-002 | Customer scope in every portal query (CLP-04, CLP-05) | P0 | P4-001 | Customer X cannot read anything of customer Y | Client isolation suite |
+| [ ] | P4-003 | Portal dashboard, buildings, elevators (CLP-06, CLP-07) | P0 | P4-002 | Phone-first, read-only | e2e |
+| [ ] | P4-004 | Maintenance request tables, events, messages | P0 | P4-001 | Reference generated; append-only events | Integration tests |
+| [ ] | P4-005 | Request form, confirmation screen, request list and detail (CLP-08..13) | P0 | P4-004 | Preferred date is not shown as an appointment | e2e |
+| [ ] | P4-G | **Gate:** Scenario D and client isolation suite pass | P0 | all above | – | `tests/e2e/d-…` |
+
+---
+
+## Phase 5 — Maintenance operations
+
+| Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
+|---|---|---|---|---|---|---|
+| [ ] | P5-001 | Request list with filters; request detail with history and contracts (MRQ-01..03) | P0 | Phase 4 | All ten filters work | e2e |
+| [ ] | P5-002 | Decisions: approve, reject, request information, internal notes (MRQ-04..06, MRQ-10) | P0 | P5-001 | Reason mandatory on rejection; client notified | Integration tests |
+| [ ] | P5-003 | Propose, confirm and change appointment (MRQ-07, MRQ-08, MRQ-11) | P0 | P5-002 | Preferred date never changes; schedule history kept | Integration tests |
+| [ ] | P5-004 | Assign and reassign intervention to a chief (MRQ-09, MRQ-12, MRQ-13) | P0 | P5-003 | Chief notified; appears on field dashboard | Integration tests + e2e |
+| [ ] | P5-005 | Intervention state machine; report tables and guards (MEX-09, MEX-10) | P0 | P5-004 | Report versions frozen; reviewer ≠ submitter | Unit + guard tests |
+| [ ] | P5-006 | Field execution: start, report, parts, photos, times (MEX-01..05) | P0 | P5-005 | Report submitted → pending validation | e2e |
+| [ ] | P5-007 | Admin validation, correction loop, follow-up visit (MEX-06..08) | P0 | P5-006 | Request closes when the last intervention is validated; client notified | Integration tests + e2e |
+| [ ] | P5-008 | Request timeline and elevator maintenance history, admin and client views (MHI-01..05) | P0 | P5-007 | Client view has no internal fields | e2e |
+| [ ] | P5-009 | Maintenance contracts and scheduled inspections (Module H) | P1 | Phase 4 | Contract linked to customer and elevators | Integration tests |
+| [ ] | P5-G | **Gate:** Scenarios E, F, G and the full chain D→G pass | P0 | all above | – | `tests/e2e/e-…`, `f-…`, `g-…`, `chain-…` |
+
+---
+
+## Phase 6 — Business management
+
+| Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
+|---|---|---|---|---|---|---|
+| [ ] | P6-001 | Suppliers (Module F) | P0 | Phase 1 | Create, edit, list | Integration tests |
+| [ ] | P6-002 | Inventory catalogue, locations, stock movements (no direct quantity edits) | P0 | P6-001 | Quantity always equals the sum of movements | Integration tests |
+| [ ] | P6-003 | Purchase records and stock alerts | P1 | P6-002 | Low-stock alert on the dashboard | Integration tests |
+| [ ] | P6-004 | Material allocation to projects; parts used in interventions linked to stock | P1 | P6-002, P5-006 | Consumption history per project and elevator | Integration tests |
+| [ ] | P6-005 | Customer invoices and payments, outstanding balances (Module G) | P0 | P2-003 | Exact decimals; TND default; totals reconcile | Unit + integration tests on calculations |
+| [ ] | P6-006 | Supplier invoices, project and operational expenses | P1 | P6-001 | Expenses attributed to projects | Integration tests |
+| [ ] | P6-007 | Project profitability and financial reports | P1 | P6-005, P6-006 | Figures match the transactions | Integration tests |
+| [ ] | P6-008 | Finance role isolation (RBAC-08) | P0 | P6-005 | Non-finance roles denied; finance denied technical administration | Authorization suite |
+| [ ] | P6-009 | Handover and after-sales workflow for completed projects | P1 | Phase 3 | Available only for completed projects | Integration tests |
+| [!] | P6-010 | Invoice numbering, taxes and legal layout | P0 | Q-03 in `ASSUMPTIONS.md` | Matches the company's rules | Blocked: needs the company's answer |
+
+---
+
+## Phase 7 — Advanced capabilities
+
+| Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
+|---|---|---|---|---|---|---|
+| [ ] | P7-001 | Email delivery of notifications; per-user preferences (NTF-05) | P1 | Phase 5 | Workflows unchanged | Integration tests |
+| [ ] | P7-002 | Reports and analytics; exportable reports (Module I) | P1 | Phase 6 | Export matches on-screen figures | Integration tests |
+| [ ] | P7-003 | Audit log viewer | P1 | P1-011 | Filter by entity and actor | e2e |
+| [ ] | P7-004 | Row-level security on client-reachable tables | P1 | Phase 4 | Isolation holds with application filters removed | RLS tests |
+| [ ] | P7-005 | S3-compatible file storage driver | P1 | P1-013 | Same tests pass on both drivers | `files.test.ts` on both |
+| [ ] | P7-006 | Production hardening: backups and restore rehearsal, security headers, rate limits, monitoring | P0 | all | Checklist in `ARCHITECTURE.md` §10 verified | Rehearsal record |
+| [ ] | P7-007 | Performance pass on lists; accessibility and phone polish | P1 | all | Lists paginated; keyboard and screen-reader checks | Manual checks + e2e |
+| [ ] | P7-G | **Gate:** full regression green; restore rehearsed | P0 | all | – | All suites |

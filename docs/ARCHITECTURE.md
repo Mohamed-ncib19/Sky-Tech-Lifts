@@ -1,7 +1,6 @@
 # Architecture
 
-> **Document status (2026-12-05):** Covers specification sections 12–23.
-> The technology stack is **[ASSUMED]** because sections 1–11 were not available. The workflow, access-control and data rules below do not depend on the stack.
+> **Status (2026-12-05):** Specification sections 1–23 integrated. §2, §3, §6 and §12 describe what is implemented; the workflows in §5 for Phases 2–5 are the design to build.
 
 ## 1. System shape
 
@@ -35,50 +34,53 @@ Browser (desktop / phone)
 
 A modular monolith is the right size: three experiences share the same records and the same transactions, and there is one team. Nothing here needs separate services.
 
-## 2. Technology [ASSUMED]
+## 2. Technology (decision D-001)
 
 | Concern | Choice | Reason |
 |---|---|---|
-| Application | Next.js (App Router), TypeScript | One codebase for three responsive UIs and the server |
-| Database | PostgreSQL | Transactions, partial unique indexes, triggers for append-only tables, row-level security available |
-| Data access | Prisma + hand-written SQL migrations where needed (triggers, partial indexes, views) | Typed queries; raw SQL for what the ORM cannot express |
-| Validation | Zod | Same schema on form and server |
-| Authentication | Database-backed sessions in httpOnly cookies | Deactivation must revoke access immediately (CHF-07) |
-| File storage | S3-compatible bucket; MinIO in local development | Private by default, signed URLs |
-| Background work | A scheduled job runner (deadline and overdue notifications) | Only two jobs in v1 |
-| Tests | Vitest, Playwright | See `TESTING_STRATEGY.md` |
-
-Versions are pinned at Phase 1 scaffolding and checked against current documentation at that point.
+| Application | Next.js 16.5 (App Router), React 19, TypeScript | One codebase for three responsive UIs and the server |
+| Database | PostgreSQL 16 | Transactions, partial unique indexes, triggers for append-only tables, row-level security available |
+| Data access | Prisma 7.10 with the `pg` driver adapter; hand-written SQL in migrations for checks, triggers, views | Typed queries; raw SQL for what the ORM cannot express |
+| Validation | Zod 4 | Same schema on form and server |
+| Authentication | Own implementation: scrypt password hashes, database-backed sessions in httpOnly cookies | Deactivation must revoke access immediately (D-003) |
+| File storage | `FileStorage` interface; local private directory now, S3-compatible driver for hosting | No Docker on the development machine (D-006) |
+| Styling | Tailwind CSS 4, IBM Plex Sans, tokens in `src/app/globals.css` | Specification §6 (D-010) |
+| Background work | A scheduled job runner (deadline and overdue notifications), added in Phase 2 | Only two jobs in v1 |
+| Tests | Vitest 5, Playwright 1.65 (Microsoft Edge) | See `TESTING_STRATEGY.md` |
+| Development database | Private PostgreSQL cluster in `.pgdata`, port 5433 (`scripts/db.mjs`) | D-008 |
 
 ## 3. Code layout
 
 ```
 src/
   app/
-    (auth)/login, invite/[token], reset/[token]
-    admin/        projects, tasks, chiefs, clients, completions,
-                  maintenance, elevators, settings
-    field/        dashboard, projects, tasks, interventions
-    portal/       dashboard, buildings, elevators, requests
-    api/files/[id]            authorized file download
+    (auth)/       login, change-password, invite/[token], reset/[token], actions.ts
+    admin/        dashboard, employees (later: projects, elevators, clients, tasks,
+                  completions, maintenance, inventory, suppliers, finance, documents,
+                  reports, settings)
+    field/        today (later: projects, tasks, interventions)
+    portal/       overview (later: buildings, elevators, requests)
+    api/files/[id]            access-checked file download
   server/
-    auth/         session.ts, password.ts, tokens.ts
-    policy/       permissions.ts, can.ts, scopes.ts
-    services/     accounts, projects, tasks, completions,
-                  maintenance-requests, interventions,
-                  notifications, files, references, audit
-    repositories/ one per aggregate; every function takes AccessContext
-    jobs/         task-deadlines.ts
-  domain/         state machines (pure functions), enums, schemas
-  ui/             shared components
-prisma/           schema.prisma, migrations/
-tests/            unit/, integration/, e2e/
+    auth/         password.ts, tokens.ts, session.ts
+    policy/       can.ts, context.ts (later: scopes.ts)
+    services/     accounts, auth, access-control, bootstrap, audit, notifications,
+                  files, references (later: one per module)
+    storage/      FileStorage interface and drivers
+    db.ts         Prisma client
+  domain/         permissions.ts, areas.ts (later: state machines as pure functions)
+  ui/             shell, forms, shared components
+  generated/      Prisma client (not committed)
+prisma/           schema.prisma, migrations/, seed.ts
+tests/            unit/, integration/, e2e/, helpers/
+scripts/          db.mjs, e2e-seed.ts
 ```
 
 Rules:
 
 - UI code never imports a repository. It calls a service.
 - A service never returns records the caller's scope excludes.
+- Every page and every server action calls `requireArea()` itself; a layout check alone is not a control.
 - State machines in `domain/` are pure functions (`next(state, action, context) → state | error`) so they are unit-tested without a database.
 
 ## 4. Access control
@@ -240,7 +242,7 @@ active ──deactivate──► deactivated ──activate──► active
 ### 5.4 Final project completion
 
 ```
-Project:   in_progress ──submit──► pending_final_approval ──approve──► completed
+Project:   active ──submit──► pending_final_approval ──approve──► completed
                 ▲                          │
                 └── reject / request photos / request corrections ─┘
 
@@ -254,7 +256,7 @@ Submission (immutable once created):
 **Submit** (chief, `completion.submit`, active chief assignment on the project):
 
 - Preconditions checked on the server:
-  - project is `in_progress`;
+  - project is `active`;
   - no other submission is `pending_review` (also a partial unique index);
   - every task with `required_for_completion = true` is `completed`;
   - every active required evidence category has ≥ 1 photo (per elevator when the category is flagged `per_elevator`);
@@ -263,8 +265,8 @@ Submission (immutable once created):
 
 **Review** (admin, `completion.review`, not the submitter):
 
-- `approved` → project `completed`, `completed_at` set; every elevator of the project `in_installation` → `installed`; chief notified. The project is now eligible for handover and after-sales (derived from `status = completed`; no separate flag).
-- any other decision → reason mandatory; project returns to `in_progress`; chief notified with the reason.
+- `approved` → project `completed`, `completed_at` set; every elevator of the project `installation_in_progress` → `operational`; chief notified. The project is now eligible for handover and after-sales (derived from `status = completed`; no separate flag).
+- any other decision → reason mandatory; project returns to `active`; chief notified with the reason.
 
 **Resubmit:** a new submission (`submission_no + 1`), pre-filled from the previous one. Photos can be carried over by referencing the same stored file. Earlier submissions and their reviews are never changed.
 
@@ -338,12 +340,12 @@ The internal validation loop is not exposed to clients.
 
 ## 6. Files
 
-- One `files` table holds metadata. Link tables attach a file to a task, a completion submission, a maintenance request or an intervention.
-- The bucket is private. No object has a public URL.
-- **Upload:** the server checks permission on the target record, validates size and type (by content, not only by extension), stores under a random key, records uploader, time, size, checksum and image dimensions.
-- **Download:** `GET /api/files/{id}` resolves which record the file is attached to, runs the same permission and scope check as for that record, then redirects to a signed URL valid for a few minutes.
+- One `files` table holds metadata. Link tables attach a file to a task, a completion submission, a maintenance request, an intervention or a document record.
+- Content is stored through the `FileStorage` interface under a random key. The local driver writes to a private directory outside the web root. Nothing has a public URL.
+- **Upload:** the service checks size (15 MB), decides the type from the first bytes of the content (JPEG, PNG, WebP, PDF; the file name is never trusted), and records uploader, time, size and checksum.
+- **Download:** `GET /api/files/{id}` requires a session, runs the access rules registered by the modules (access to a file derives from access to the record it is attached to), then streams the content with `nosniff` and `no-store` headers. Without access the answer is 404. With the S3-compatible driver the same route answers with a short-lived signed URL instead.
 - Files referenced by a submitted completion, report or request are never deleted.
-- Phones: images are resized in the browser before upload to keep uploads workable on slow connections; the stored original is the resized image plus captured-at time when available.
+- Phones: images are resized in the browser before upload (Phase 2) to keep uploads workable on slow connections.
 
 ## 7. Notifications
 
@@ -403,15 +405,18 @@ Human-readable references are generated inside the creating transaction from a l
 - Client-facing responses are built from explicit field lists, so internal columns cannot leak by default.
 - Role and permission changes, account changes and all approvals are in `audit_log`.
 
-## 11. Decisions that refine the specification
+## 11. Interface structure (specification §6)
 
-| Specification item | Decision | Why |
-|---|---|---|
-| `project_assignments` and `user_project_assignments` both listed | One table: `project_assignments` | Same fact; two tables would be two sources of truth |
-| `maintenance_history` as an entity | A view over validated interventions | Avoids a copy that can drift |
-| `maintenance_request_status_history` | `maintenance_events`, covering request and intervention steps | One ordered, append-only stream per request |
-| Request status vs intervention status | Request = decision, intervention = execution; client status is computed | No duplicated status to keep in sync |
-| Confirmed appointment date | Stored on the intervention only | Distinct from `preferred_date` by construction |
-| Rejected completion | Submission is immutable; resubmission is a new row | All historical submissions stay accessible |
-| Project "eligible for handover" | Derived from `status = completed` | No extra flag |
-| Notifications listed under Phase 7 | In-app notifications built in Phase 1 | Scenario B (Phase 2) already requires them |
+- **Shell:** navy sidebar (wide screens) and header with notifications and user menu; on phones a compact header and bottom tabs.
+- **Sidebar order for the administration area:** Dashboard, Projects, Elevators, Clients & Buildings, Employees, Inventory, Suppliers, Finance, Maintenance, Documents, Reports, Settings. An entry appears when its module exists and the user holds a permission for it.
+- **Page header:** title, breadcrumbs, main actions (`PageHeader`). Header search arrives with the first searchable module (projects).
+- **Dashboard:** built from reusable KPI cards, status badges and activity feeds that read from services, so every number comes from the database and respects the viewer's permissions.
+- **Tokens:** colours and type in `src/app/globals.css`; shared classes (`btn-primary`, `panel`, `field-input`, notices) are Tailwind utilities.
+
+## 12. Rendering and caching
+
+The framework's Cache Components and partial prefetching are disabled (decision D-007). Every route renders per request, and the session is looked up in the database on each request. A deactivated account, a revoked session or a changed permission therefore takes effect immediately.
+
+## 13. Decisions
+
+All decisions, including the refinements of the specification's candidate entities, are recorded in `DECISIONS.md`.

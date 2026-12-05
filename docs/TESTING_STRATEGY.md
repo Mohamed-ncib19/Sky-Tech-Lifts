@@ -1,7 +1,16 @@
 # Testing Strategy
 
-> **Document status (2026-12-05):** Covers specification sections 12–23, including the mandatory end-to-end scenarios A–G of §22.
-> Tool names follow the **[ASSUMED]** stack in `ARCHITECTURE.md` §2.
+> **Status (2026-12-05):** Specification sections 1–23 integrated. Implemented so far: unit and integration suites for Phase 1 and `tests/e2e/phase1-foundation.spec.ts`. Scenarios A–G are specified here and built with their phases.
+
+## Commands
+
+| Command | Runs |
+|---|---|
+| `pnpm test` | Unit + integration (integration needs `pnpm db:start`; uses database `elev_test`) |
+| `pnpm test:e2e` | Browser tests in Microsoft Edge against `elev_test`, own server on port 3100 |
+| `pnpm typecheck`, `pnpm lint` | Static checks |
+
+Method: test first. A behaviour is done when its test has been seen to fail and then to pass (specification §8, working rule 4).
 
 ## 1. Principle
 
@@ -86,6 +95,10 @@ Three suites.
 | Client restricted to building 1 opens X's building 2 | Not found |
 | Open any `/admin` or `/field` page or entry point | Refused |
 
+### 3.3b Critical business logic (specification §8)
+
+Unit and integration tests are mandatory for: project creation and updates, elevator relationships, financial calculations (exact decimals, totals, balances), inventory movements (stock equals the sum of movements), payment records, maintenance assignments.
+
 ### 3.4 Files
 
 - Upload refused for disallowed type, oversize file, or content that does not match its declared type.
@@ -136,8 +149,8 @@ Variant: admin rejects with a reason → Rejected → chief resumes → resubmit
 | 4 | Project moves to Pending Final Approval | Status shown to chief and admin; chief cannot set Completed by any route |
 | 5 | Admin reviews the evidence | Photos, report, task history and elevator records all visible |
 | 6 | Admin approves or rejects | Rejection without a reason is refused |
-| 7 | If approved, project is marked completed | Status Completed; approval date and approver shown; elevators marked installed |
-| 8 | If rejected, chief can correct and resubmit | Project back to In Progress; chief notified with reason; submission no. 2 created |
+| 7 | If approved, project is marked completed | Status Completed; approval date and approver shown; elevators marked operational |
+| 8 | If rejected, chief can correct and resubmit | Project back to Active; chief notified with reason; submission no. 2 created |
 | 9 | All historical submissions remain accessible | Submissions 1 and 2, their photos and decisions are viewable after approval |
 
 The spec runs the reject path first, then the approve path, on the same project.
@@ -230,7 +243,7 @@ One run from client request to client-visible history, with no seeded maintenanc
 | 3 | Scenario C; completion guards |
 | 4 | Scenario D; client isolation suite |
 | 5 | Scenarios E, F, G; full chain; notification tests |
-| 6 | Finance isolation; scenarios defined from sections 1–11 |
+| 6 | Finance isolation; stock = sum of movements; invoice, payment and balance calculations exact |
 | 7 | Everything above, plus row-level-security tests that repeat client isolation with the application filters deliberately removed |
 
 ## 8. Manual checks before release

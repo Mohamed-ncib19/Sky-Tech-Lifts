@@ -1,36 +1,93 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Elevator Operations
 
-## Getting Started
+Management platform for an elevator installation and maintenance company: projects, installation, final approval with photographic evidence, client maintenance requests, interventions and after-sales history.
 
-First, run the development server:
+Three areas share one database:
+
+| Area | For | Path |
+|---|---|---|
+| Administration | Super Admin, Admin, Project Manager, Finance | `/admin` |
+| Field work | Project Chief, Technician | `/field` |
+| Client portal | Client users | `/portal` |
+
+Progress is tracked in [`TASKS.md`](TASKS.md). Design documents are in [`docs/`](docs/).
+
+## Requirements
+
+- Node.js 24 and pnpm 10
+- PostgreSQL 16 binaries on `PATH` (`initdb`, `pg_ctl`, `psql`). Docker is not needed.
+- Microsoft Edge (only for the end-to-end tests)
+
+## First-time setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env
+pnpm db:start        # creates and starts a private database in .pgdata (port 5433)
+pnpm db:migrate      # applies the schema
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Create the first Super Admin (the password must be changed at first sign-in):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD='a-long-password' SEED_ADMIN_NAME='Your Name' pnpm db:seed
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+In PowerShell:
 
-## Learn More
+```powershell
+$env:SEED_ADMIN_EMAIL='you@example.com'; $env:SEED_ADMIN_PASSWORD='a-long-password'; $env:SEED_ADMIN_NAME='Your Name'; pnpm db:seed
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Run
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm db:start
+pnpm dev             # http://localhost:3000
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Commands
 
-## Deploy on Vercel
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Development server |
+| `pnpm build` / `pnpm start` | Production build and server |
+| `pnpm db:start` / `pnpm db:stop` | Start or stop the private development database |
+| `pnpm db:migrate` | Apply migrations to the development database |
+| `pnpm db:seed` | Sync roles and permissions; create the first Super Admin if none exists |
+| `pnpm test` | Unit and integration tests (integration uses the `elev_test` database) |
+| `pnpm test:e2e` | Browser tests against the test database (starts its own server on port 3100) |
+| `pnpm typecheck` | TypeScript check |
+| `pnpm lint` | ESLint |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Layout
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/app/          pages and server actions: (auth), admin, field, portal, api/files
+src/server/       services (business logic), policy (permissions), auth, storage, db
+src/domain/       permission catalogue, area rules, state machines (pure functions)
+src/ui/           shared components
+prisma/           schema, SQL migrations (including triggers and checks), seed
+tests/            unit, integration (real PostgreSQL), e2e (Playwright)
+scripts/db.mjs    private development database
+docs/             requirements, architecture, database design, plan, decisions
+```
+
+## Rules of the codebase
+
+- Pages and actions never query the database directly. They call a service.
+- Every service takes the caller's `AccessContext` and checks the permission itself.
+- A record outside the caller's scope is reported as "not found".
+- History tables are append-only; the database rejects updates and deletes.
+- Tests come first: a behaviour is done when its test has failed and then passed.
+
+## Environment
+
+`.env` is not committed. `.env.example` lists the variables:
+
+| Variable | Meaning |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `STORAGE_DIR` | Private directory for uploaded files |
+
+The development database accepts local connections without a password and is for development data only.

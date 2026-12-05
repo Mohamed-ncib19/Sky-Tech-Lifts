@@ -1,13 +1,13 @@
 # Execution Plan
 
-> **Document status (2026-12-05):** Roadmap from specification §23, adjusted for dependencies.
-> Phase 6 (business management) is scoped by sections 1–11, which were not available; its content is **[ASSUMED]**.
+> **Status (2026-12-05):** Specification sections 1–23 integrated. The seven phases of §23 govern (decision D-009). **Phase 1 gate is met**; three Phase 1 items remain open and do not block Phase 2. Live status: [`../TASKS.md`](../TASKS.md).
 
 ## How to read this
 
 - Seven phases. Each ends with a **gate**: named acceptance scenarios pass as automated tests.
 - A phase is not done until its gate is green. Later phases do not start on a red gate.
-- Work items are in `TASKS.md` with matching IDs (`P1-01` …).
+- Work items are in `../TASKS.md` with matching IDs (`P1-001` …), each with priority, dependencies, acceptance criteria and verification.
+- Each phase below lists objective, deliverables (features), dependencies, gate (acceptance and testing) and risks.
 - Estimates are working days for one full-time developer. They are rough planning figures, not commitments.
 
 ## Summary
@@ -19,7 +19,7 @@
 | 3 — Elevator installation | Elevator profiles, milestones, evidence categories, final completion and review | Scenario **C** | 6–8 days |
 | 4 — Client portal | Client accounts, portal dashboard, request submission | Scenario **D** | 4–6 days |
 | 5 — Maintenance operations | Admin review, scheduling, assignment, execution, reports, validation, history | Scenarios **E**, **F**, **G** | 8–11 days |
-| 6 — Business management | Inventory, suppliers, finance, invoices, payments | Defined by sections 1–11 | 10–15 days (unconfirmed scope) |
+| 6 — Business management | Inventory, suppliers, purchasing, finance, invoices, payments, profitability, handover | Stock and money reconcile; finance isolation | 10–15 days |
 | 7 — Advanced capabilities | External notification channels, reporting, analytics, row-level security, hardening | Full regression + security review | 6–9 days |
 
 Total for phases 1–5 (everything in sections 12–22): **30–41 working days**.
@@ -39,6 +39,8 @@ Phase 7 keeps: email and other external delivery, reporting, analytics, audit vi
 ---
 
 ## Phase 1 — Foundation
+
+**Status:** gate met on 2026-12-05. Open: dashboard KPI components (P1-019), role configuration screen (P1-020), entry-point enumeration (P1-021), CI (P1-022).
 
 **Goal:** a logged-in user lands in the right area and can do only what their role allows.
 
@@ -64,10 +66,12 @@ Deliverables:
 
 **Goal:** an admin sets up work and a chief executes tasks.
 
+**First vertical slice (specification §9 step 4):** create a customer and building, create a project for them, see it in the list, open its detail, add elevators, see status.
+
 Deliverables:
 
-1. Customers and buildings (create, edit, list)
-2. Projects with references, statuses, minimal elevator records
+1. Customers, contact persons and buildings (create, edit, list)
+2. Projects with references, configurable stages, statuses, minimal elevator records; project list, detail tabs, header search
 3. Project chief accounts with employee profiles (create by password or invite)
 4. Project assignment and reassignment with history
 5. Field dashboard: my projects, my tasks by state, overdue, upcoming deadlines, recent activity
@@ -85,7 +89,7 @@ Deliverables:
 Deliverables:
 
 1. Full elevator profiles and technical specifications
-2. Project milestones and progress tracking **[ASSUMED baseline]**
+2. Project milestones and progress tracking
 3. Evidence categories: admin configuration, required flag, per-elevator flag
 4. "Submit Final Completion": form, multi-photo upload by category, documents, server-side preconditions
 5. Admin completion review: gallery, report, task history, elevator records, four decisions
@@ -132,17 +136,28 @@ Deliverables:
 
 **Gate:** Scenarios **E**, **F** and **G** pass, and the full chain D → E → F → G runs as one test.
 
-## Phase 6 — Business management [ASSUMED scope]
+## Phase 6 — Business management
 
-Deliverables (to be confirmed against sections 1–11):
+**Goal:** stock and money are traceable and tie back to projects and interventions.
 
-1. Inventory and suppliers
-2. Link `maintenance_parts_used` to inventory items and stock movements
-3. Finance: invoices, payments
-4. Finance role screens, isolated from technical administration
-5. Handover and after-sales workflow for completed projects
+Deliverables:
 
-**Gate:** defined once sections 1–11 are available. Minimum: Finance cannot reach technical administration; non-finance roles cannot reach financial data.
+1. Suppliers; inventory catalogue and locations; stock movements as the only way quantities change
+2. Purchase records; low-stock alerts on the dashboard
+3. Material allocation to projects; parts used in interventions linked to stock
+4. Customer invoices and payments; outstanding balances; TND default, exact decimals
+5. Supplier invoices; project and operational expenses
+6. Project profitability and financial reports; financial KPIs on the dashboard
+7. Finance role screens, isolated from technical administration
+8. Handover and after-sales workflow for completed projects
+
+**Gate:**
+
+- Stock on hand always equals the sum of movements (property test).
+- Invoice totals, payments and outstanding balances reconcile to the last millime in tests.
+- Finance cannot reach technical administration; non-finance roles cannot reach financial data.
+
+**Blocked item:** invoice numbering, taxes and legal layout wait for the company (Q-03).
 
 ## Phase 7 — Advanced capabilities
 
@@ -174,7 +189,7 @@ Phase 4 needs customers, buildings and elevators (Phase 2 minimum) but not Phase
 
 | Risk | Mitigation |
 |---|---|
-| Sections 1–11 contradict an assumption here (stack, baseline entities) | Assumptions are marked; reconcile before Phase 1 scaffolding |
+| Business rules still unknown (operating model, taxes, contract pricing) | Listed in `ASSUMPTIONS.md`; built as configuration with documented defaults |
 | Authorization gaps as entry points multiply | The authorization suite enumerates entry points automatically and fails on any that is untested |
 | Photo upload from phones on poor connections | Client-side resize, per-file upload with retry, visible per-file progress; tested with network throttling |
 | Status duplication between request and intervention | Single computed overview view; no stored copy |
