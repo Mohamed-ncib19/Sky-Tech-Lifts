@@ -9,24 +9,39 @@ import { failure, optional, optionalDate, optionalNumber, text } from "../form-h
 
 // Every action re-checks the session; the services check the permission.
 
+// One submission creates the project and, when asked, its customer, building
+// and planned elevators. The service saves all of it in one transaction.
 export async function createProjectAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
+  const newCustomer = text(formData, "customerMode") === "new";
+  const newBuilding = newCustomer || text(formData, "buildingMode") === "new";
   let project;
   try {
     project = await createProject(session.ctx, {
       name: text(formData, "name"),
       description: optional(formData, "description"),
-      customerId: text(formData, "customerId"),
-      buildingId: text(formData, "buildingId"),
       startDate: optionalDate(formData, "startDate"),
       expectedEndDate: optionalDate(formData, "expectedEndDate"),
       contractValue: optional(formData, "contractValue"),
+      elevatorCount: optionalNumber(formData, "elevatorCount"),
+      ...(newCustomer
+        ? {
+            newCustomer: {
+              name: text(formData, "newCustomerName"),
+              customerType: optional(formData, "newCustomerType"),
+              city: optional(formData, "newCustomerCity"),
+            },
+          }
+        : { customerId: optional(formData, "customerId") }),
+      ...(newBuilding
+        ? { newBuilding: { name: text(formData, "newBuildingName") } }
+        : { buildingId: optional(formData, "buildingId") }),
     });
   } catch (error) {
     return failure(error);
   }
   revalidatePath("/admin/projects");
-  redirect(`/admin/projects/${project.id}`);
+  redirect(`/admin/projects/${project.id}?created=1`);
 }
 
 export async function addElevatorAction(projectId: string, _previous: FormState, formData: FormData): Promise<FormState> {

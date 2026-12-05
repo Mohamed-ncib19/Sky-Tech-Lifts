@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireArea } from "@/server/auth/session";
+import { can } from "@/server/policy/can";
 import { listCustomerBuildings } from "@/server/services/customers";
-import { EmptyState } from "@/ui/kpi";
+import { Card } from "@/ui/ds";
 import { ProjectForm } from "@/ui/record-forms";
-import { PageHeader } from "@/ui/shell";
+import { Page } from "@/ui/shell";
 import { orNotFound } from "../../form-helpers";
 import { createProjectAction } from "../actions";
 
@@ -20,25 +20,16 @@ export default async function NewProjectPage({ searchParams }: PageProps<"/admin
   const initialCustomerId = customers.find((c) => c.id === customer)?.id;
 
   return (
-    <>
-      <PageHeader title="New project" crumbs={[{ label: "Projects", href: "/admin/projects" }]} />
-      {customers.length === 0 ? (
-        <EmptyState title="Add a customer first">
-          A project belongs to a customer and one of its buildings.{" "}
-          <Link href="/admin/customers/new" className="font-semibold text-brand underline">
-            Add a customer
-          </Link>
-        </EmptyState>
-      ) : (
-        <div className="panel max-w-3xl px-5 py-5">
-          <ProjectForm
-            action={createProjectAction}
-            customers={customers}
-            currency={DEFAULT_CURRENCY}
-            initialCustomerId={initialCustomerId}
-          />
-        </div>
-      )}
-    </>
+    <Page title="New project" crumbs={[{ label: "Projects", href: "/admin/projects" }]}>
+      <Card maxWidth={760}>
+        <ProjectForm
+          action={createProjectAction}
+          customers={customers}
+          currency={DEFAULT_CURRENCY}
+          initialCustomerId={initialCustomerId}
+          canAddCustomer={can(session.ctx, "customer.manage")}
+        />
+      </Card>
+    </Page>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession, homePath } from "@/server/auth/session";
 import { AuthFrame } from "@/ui/auth-frame";
+import { Banner, Text } from "@/ui/ds";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -13,11 +14,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   return (
     <AuthFrame title="Sign in">
-      {ready ? <p className="notice-ok mb-4">Your password is set. Sign in with it now.</p> : null}
+      {ready ? <Banner status="success" title="Your password is set. Sign in with it now." /> : null}
       <LoginForm />
-      <p className="mt-6 text-sm text-steel-600">
+      <Text type="supporting" color="secondary">
         Forgot your password? Ask your administrator for a reset link.
-      </p>
+      </Text>
     </AuthFrame>
   );
 }

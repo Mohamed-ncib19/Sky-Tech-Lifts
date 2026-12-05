@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireArea } from "@/server/auth/session";
 import { listCustomers } from "@/server/services/customers";
+import { DataTable } from "@/ui/data-table";
+import { Button, Card, Link, Text, VStack } from "@/ui/ds";
 import { EmptyState } from "@/ui/kpi";
 import { CUSTOMER_TYPES } from "@/ui/record-forms";
-import { PageHeader } from "@/ui/shell";
+import { Page } from "@/ui/shell";
 import { orNotFound } from "../form-helpers";
 
 export const metadata: Metadata = { title: "Clients & Buildings" };
@@ -14,49 +15,49 @@ export default async function CustomersPage() {
   const customers = await orNotFound(listCustomers(session.ctx));
 
   return (
-    <>
-      <PageHeader title="Clients & Buildings">
-        <Link href="/admin/customers/new" className="btn-primary">
-          Add a customer
-        </Link>
-      </PageHeader>
+    <Page
+      title="Clients & Buildings"
+      actions={<Button label="Add a customer" href="/admin/customers/new" variant="primary" />}>
       {customers.length === 0 ? (
-        <EmptyState title="No customers yet">
-          Add the first customer, then its buildings. Projects and elevators are attached to a building.
-        </EmptyState>
+        <EmptyState
+          title="No customers yet"
+          description="Add a customer here, or create one together with its first project."
+          actionLabel="New project"
+          actionHref="/admin/projects/new"
+        />
       ) : (
-        <div className="panel overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-left">
-            <thead className="border-b border-steel-200 text-sm text-steel-600">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Customer</th>
-                <th scope="col" className="px-4 py-3 font-medium">Type</th>
-                <th scope="col" className="px-4 py-3 font-medium">City</th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">Buildings</th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">Projects</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-steel-200">
-              {customers.map((customer) => (
-                <tr key={customer.id}>
-                  <th scope="row" className="px-4 py-3 font-normal">
-                    <Link href={`/admin/customers/${customer.id}`} className="font-semibold text-brand underline">
-                      {customer.name}
-                    </Link>
-                    {customer.phone ? <span className="block text-sm text-steel-600">{customer.phone}</span> : null}
-                  </th>
-                  <td className="px-4 py-3">
-                    {customer.customerType ? (CUSTOMER_TYPES[customer.customerType] ?? customer.customerType) : "—"}
-                  </td>
-                  <td className="px-4 py-3">{customer.city ?? "—"}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{customer.buildingCount}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{customer.projectCount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card>
+          <DataTable
+            label="Customers"
+            columns={[
+              { key: "customer", header: "Customer" },
+              { key: "type", header: "Type" },
+              { key: "city", header: "City" },
+              { key: "buildings", header: "Buildings", align: "end" },
+              { key: "projects", header: "Projects", align: "end" },
+            ]}
+            rows={customers.map((customer) => ({
+              id: customer.id,
+              cells: {
+                customer: (
+                  <VStack gap={0}>
+                    <Link href={`/admin/customers/${customer.id}`}>{customer.name}</Link>
+                    {customer.phone ? (
+                      <Text type="supporting" color="secondary">
+                        {customer.phone}
+                      </Text>
+                    ) : null}
+                  </VStack>
+                ),
+                type: customer.customerType ? (CUSTOMER_TYPES[customer.customerType] ?? customer.customerType) : "—",
+                city: customer.city ?? "—",
+                buildings: customer.buildingCount,
+                projects: customer.projectCount,
+              },
+            }))}
+          />
+        </Card>
       )}
-    </>
+    </Page>
   );
 }

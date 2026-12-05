@@ -1,34 +1,20 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormError, SubmitButton } from "@/ui/form-bits";
+import { VStack } from "@/ui/ds";
+import { FormMessages, SubmitButton, TextField } from "@/ui/fields";
 import { loginAction } from "../actions";
 
 export function LoginForm() {
   const [state, action] = useActionState(loginAction, undefined);
   return (
-    <form action={action} className="space-y-4">
-      <FormError message={state?.error} />
-      <div>
-        <label htmlFor="identifier" className="field-label">
-          Email or username
-        </label>
-        <input id="identifier" name="identifier" className="field-input" autoComplete="username" required autoFocus />
-      </div>
-      <div>
-        <label htmlFor="password" className="field-label">
-          Password
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          className="field-input"
-          autoComplete="current-password"
-          required
-        />
-      </div>
-      <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
+    <form action={action}>
+      <VStack gap={4}>
+        <FormMessages state={state} />
+        <TextField name="identifier" label="Email or username" autoComplete="username" autoFocus />
+        <TextField name="password" label="Password" type="password" autoComplete="current-password" />
+        <SubmitButton label="Sign in" wide />
+      </VStack>
     </form>
   );
 }

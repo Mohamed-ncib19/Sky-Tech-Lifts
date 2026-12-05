@@ -1,5 +1,6 @@
 import { requireSession } from "@/server/auth/session";
 import { AuthFrame } from "@/ui/auth-frame";
+import { Button } from "@/ui/ds";
 import { logoutAction } from "../(auth)/actions";
 
 export default async function NoAccessPage() {
@@ -7,12 +8,9 @@ export default async function NoAccessPage() {
   return (
     <AuthFrame
       title="Your account has no role yet"
-      intro="An administrator needs to give your account a role before you can use the application."
-    >
+      intro="An administrator needs to give your account a role before you can use the application.">
       <form action={logoutAction}>
-        <button type="submit" className="btn-quiet">
-          Sign out
-        </button>
+        <Button type="submit" label="Sign out" />
       </form>
     </AuthFrame>
   );

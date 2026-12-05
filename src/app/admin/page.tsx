@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireArea } from "@/server/auth/session";
 import { can } from "@/server/policy/can";
 import { getAdminDashboard } from "@/server/services/dashboard";
+import { DataTable, type DataRow } from "@/ui/data-table";
+import { Grid, Link, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
 import { formatDate } from "@/ui/format";
-import { EmptyState, KpiCard } from "@/ui/kpi";
-import { PageHeader } from "@/ui/shell";
+import { EmptyState, KpiCard, Panel } from "@/ui/kpi";
+import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -19,122 +20,110 @@ type ProjectRow = {
   customer: { name: string };
 };
 
-function ProjectList({ projects, late }: { projects: ProjectRow[]; late?: boolean }) {
-  return (
-    <ul className="divide-y divide-steel-200 border-t border-steel-200">
-      {projects.map((project) => (
-        <li key={project.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3">
-          <span className="min-w-0">
-            <Link href={`/admin/projects/${project.id}`} className="font-semibold text-brand underline">
-              {project.name}
-            </Link>
-            <span className="block text-sm text-steel-600">
-              {project.reference}, {project.customer.name}
-            </span>
-          </span>
-          {late ? (
-            <span className="text-sm font-medium text-stop">Due {formatDate(project.expectedEndDate)}</span>
-          ) : (
-            <StatusBadge status={project.status} />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+function projectRows(projects: ProjectRow[], late: boolean): DataRow[] {
+  return projects.map((project) => ({
+    id: project.id,
+    cells: {
+      project: (
+        <VStack gap={0}>
+          <Link href={`/admin/projects/${project.id}`}>{project.name}</Link>
+          <Text type="supporting" color="secondary">
+            {project.reference}
+          </Text>
+        </VStack>
+      ),
+      customer: project.customer.name,
+      state: late ? `Due ${formatDate(project.expectedEndDate)}` : <StatusBadge status={project.status} />,
+    },
+  }));
 }
 
 export default async function AdminHomePage() {
   const session = await requireArea("admin");
   const { projects, elevators, recentProjects, delayedProjects, employees } = await getAdminDashboard(session.ctx);
+  const canCreate = can(session.ctx, "project.create");
 
   if (!projects && !employees) {
     return (
-      <>
-        <PageHeader title="Dashboard" />
-        <EmptyState title="Nothing needs your attention right now">
-          The figures for your role appear here once their module is available.
-        </EmptyState>
-      </>
+      <Page title="Dashboard">
+        <EmptyState
+          title="Nothing needs your attention right now"
+          description="The figures for your role appear here once their module is available."
+        />
+      </Page>
     );
   }
 
   return (
-    <>
-      <PageHeader title="Dashboard" />
+    <Page title="Dashboard">
       {projects && elevators ? (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Grid columns={{ minWidth: 180, max: 4, repeat: "fit" }} gap={4}>
           <KpiCard
             label="Active projects"
             value={projects.active}
-            href="/admin/projects"
             note={projects.delayed > 0 ? `${projects.delayed} delayed` : "None delayed"}
-            tone={projects.delayed > 0 ? "alert" : "plain"}
           />
           <KpiCard label="Completed projects" value={projects.completed} />
           <KpiCard label="Elevators" value={elevators.total} />
           <KpiCard label="Installations in progress" value={elevators.installing} />
-        </div>
+        </Grid>
       ) : null}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4}>
         {recentProjects ? (
-          <section className="panel" aria-labelledby="recent-heading">
-            <h2 id="recent-heading" className="px-5 pb-3 pt-5 text-lg">
-              Recent projects
-            </h2>
+          <Panel title="Recent projects" actions={<Link href="/admin/projects">All projects</Link>}>
             {recentProjects.length === 0 ? (
-              <p className="px-5 pb-5 text-steel-600">
-                No projects yet.{" "}
-                {can(session.ctx, "project.create") ? (
-                  <Link href="/admin/projects/new" className="font-semibold text-brand underline">
-                    Create the first project
-                  </Link>
-                ) : null}
-              </p>
+              <EmptyState
+                compact
+                title="No projects yet"
+                description="Create the first project. You can add its customer and building in the same step."
+                actionLabel={canCreate ? "New project" : undefined}
+                actionHref="/admin/projects/new"
+              />
             ) : (
-              <ProjectList projects={recentProjects} />
+              <DataTable
+                label="Recent projects"
+                density="compact"
+                columns={[
+                  { key: "project", header: "Project" },
+                  { key: "customer", header: "Customer" },
+                  { key: "state", header: "Status" },
+                ]}
+                rows={projectRows(recentProjects, false)}
+              />
             )}
-          </section>
+          </Panel>
         ) : null}
 
         {delayedProjects ? (
-          <section className="panel" aria-labelledby="delayed-heading">
-            <h2 id="delayed-heading" className="px-5 pb-3 pt-5 text-lg">
-              Delayed projects
-            </h2>
+          <Panel title="Delayed projects">
             {delayedProjects.length === 0 ? (
-              <p className="px-5 pb-5 text-steel-600">No open project is past its expected completion date.</p>
+              <Text color="secondary">No open project is past its expected completion date.</Text>
             ) : (
-              <ProjectList projects={delayedProjects} late />
+              <DataTable
+                label="Delayed projects"
+                density="compact"
+                columns={[
+                  { key: "project", header: "Project" },
+                  { key: "customer", header: "Customer" },
+                  { key: "state", header: "Due" },
+                ]}
+                rows={projectRows(delayedProjects, true)}
+              />
             )}
-          </section>
+          </Panel>
         ) : null}
 
         {employees ? (
-          <section className="panel px-5 py-5" aria-labelledby="people-heading">
-            <h2 id="people-heading" className="text-lg">
-              Employees
-            </h2>
-            <dl className="mt-3 space-y-1">
-              <div className="flex justify-between">
-                <dt>Active accounts</dt>
-                <dd className="font-semibold tabular-nums">{employees.active}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Invitations not yet accepted</dt>
-                <dd className="font-semibold tabular-nums">{employees.invited}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Deactivated accounts</dt>
-                <dd className="font-semibold tabular-nums">{employees.deactivated}</dd>
-              </div>
-            </dl>
-            <Link href="/admin/employees" className="mt-4 inline-block font-semibold text-brand underline">
-              Manage employees
-            </Link>
-          </section>
+          <Panel title="Employees" actions={<Link href="/admin/employees">Manage employees</Link>}>
+            <MetadataList>
+              <MetadataListItem label="Active accounts">{employees.active}</MetadataListItem>
+              <MetadataListItem label="Invitations not yet accepted">{employees.invited}</MetadataListItem>
+              <MetadataListItem label="Deactivated accounts">{employees.deactivated}</MetadataListItem>
+            </MetadataList>
+          </Panel>
         ) : null}
-      </div>
-    </>
+      </Grid>
+    </Page>
   );
 }

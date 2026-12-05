@@ -14,6 +14,11 @@ async function signIn(page: Page, identifier: string, password: string) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+// Astryx adds "Required" to the accessible name of a required field.
+function field(page: Page, label: string) {
+  return page.getByRole("textbox", { name: new RegExp(`^${label}( Required)?$`) });
+}
+
 async function newPage(browser: Browser) {
   const context = await browser.newContext();
   return context.newPage();
@@ -52,14 +57,14 @@ test("an administrator creates a project chief with an initial password", async 
   await page.getByRole("link", { name: "Employees" }).first().click();
   await page.getByRole("link", { name: "Add an employee" }).click();
   await page.getByLabel("Full name").fill("Nadia Chief");
-  await page.getByLabel("Email", { exact: true }).fill(CHIEF.email);
+  await field(page, "Email").fill(CHIEF.email);
   await page.getByLabel("Job title").fill("Project chief");
   await page.getByLabel(/Initial password: you set it/).check();
-  await page.getByLabel("Initial password", { exact: true }).fill(CHIEF.initialPassword);
+  await field(page, "Initial password").fill(CHIEF.initialPassword);
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page.getByRole("heading", { name: "Nadia Chief" })).toBeVisible();
-  await expect(page.getByText("Account created.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Account created.")).toBeVisible();
 
   await page.goto("/admin/employees");
   const row = page.getByRole("row", { name: /Nadia Chief/ });
@@ -105,7 +110,7 @@ test("deactivating an account ends its open session at once", async ({ browser }
   await adminPage.goto("/admin/employees");
   await adminPage.getByRole("link", { name: "Nadia Chief" }).click();
   await adminPage.getByRole("button", { name: "Deactivate account" }).click();
-  await expect(adminPage.getByText("Account deactivated.")).toBeVisible();
+  await expect(adminPage.getByRole("main").getByText("Account deactivated.")).toBeVisible();
 
   await chiefPage.reload();
   await expect(chiefPage).toHaveURL(/\/login$/);
@@ -115,7 +120,7 @@ test("deactivating an account ends its open session at once", async ({ browser }
 
   // Reactivation restores access.
   await adminPage.getByRole("button", { name: "Activate account" }).click();
-  await expect(adminPage.getByText("Account activated.")).toBeVisible();
+  await expect(adminPage.getByRole("main").getByText("Account activated.")).toBeVisible();
   await signIn(chiefPage, CHIEF.email, CHIEF.password);
   await expect(chiefPage).toHaveURL(/\/field$/);
 });
@@ -126,12 +131,12 @@ test("an invited technician sets a password through the one-time link", async ({
   await expect(adminPage).toHaveURL(/\/admin$/);
   await adminPage.goto("/admin/employees/new");
   await adminPage.getByLabel("Full name").fill("Sami Technician");
-  await adminPage.getByLabel("Email", { exact: true }).fill(INVITED.email);
+  await field(adminPage, "Email").fill(INVITED.email);
   await adminPage.getByLabel("Project Chief").uncheck();
   await adminPage.getByLabel("Technician").check();
   await adminPage.getByRole("button", { name: "Create account" }).click();
 
-  const link = (await adminPage.getByTestId("one-time-link").innerText()).trim();
+  const link = (await adminPage.getByLabel("One-time link").inputValue()).trim();
   expect(link).toMatch(/\/invite\/[\w-]+$/);
 
   const invitedPage = await newPage(browser);
@@ -154,8 +159,8 @@ test("an invited technician sets a password through the one-time link", async ({
 test("signing out ends the session", async ({ page }) => {
   await signIn(page, OWNER.identifier, OWNER.password);
   await expect(page).toHaveURL(/\/admin$/);
-  await page.locator("summary").click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Test User 1" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/login$/);

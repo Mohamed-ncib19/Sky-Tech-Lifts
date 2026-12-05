@@ -1,136 +1,126 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireArea } from "@/server/auth/session";
 import { can } from "@/server/policy/can";
 import { getProject } from "@/server/services/projects";
+import { DataTable } from "@/ui/data-table";
+import {
+  Banner,
+  Card,
+  Divider,
+  HStack,
+  Heading,
+  Link,
+  MetadataList,
+  MetadataListItem,
+  Step,
+  Stepper,
+  Text,
+} from "@/ui/ds";
 import { formatDate, formatMoney } from "@/ui/format";
+import { Panel } from "@/ui/kpi";
 import { ElevatorForm } from "@/ui/record-forms";
-import { PageHeader } from "@/ui/shell";
+import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { orNotFound } from "../../form-helpers";
 import { addElevatorAction } from "../actions";
 
 export const metadata: Metadata = { title: "Project" };
 
-export default async function ProjectPage({ params }: PageProps<"/admin/projects/[id]">) {
+export default async function ProjectPage({ params, searchParams }: PageProps<"/admin/projects/[id]">) {
   const session = await requireArea("admin");
   const { id } = await params;
+  const { created } = await searchParams;
   const project = await orNotFound(getProject(session.ctx, id));
   const seesCustomers = can(session.ctx, "customer.manage");
+  const stageIndex = Math.max(
+    0,
+    project.stages.findIndex((stage) => stage.key === project.stage.key),
+  );
+  const site = [project.building.address, project.building.city].filter(Boolean).join(", ");
 
   return (
-    <>
-      <PageHeader title={project.name} crumbs={[{ label: "Projects", href: "/admin/projects" }]} />
-      <p className="-mt-3 mb-6 flex flex-wrap items-center gap-3 text-steel-600">
-        <span className="font-medium text-graphite">{project.reference}</span>
+    <Page title={project.name} crumbs={[{ label: "Projects", href: "/admin/projects" }]}>
+      {created ? <Banner status="success" title={`Project ${project.reference} created.`} /> : null}
+      <HStack gap={3} vAlign="center" wrap="wrap">
+        <Text weight="semibold">{project.reference}</Text>
         <StatusBadge status={project.status} />
         {project.delayed ? <StatusBadge status="delayed" /> : null}
-        <span>Stage: {project.stage.label}</span>
-      </p>
+      </HStack>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="panel px-5 py-5" aria-labelledby="overview-heading">
-          <h2 id="overview-heading" className="text-lg">
-            Overview
-          </h2>
-          <dl className="mt-3 space-y-3">
-            <div>
-              <dt className="text-sm text-steel-600">Customer</dt>
-              <dd>
-                {seesCustomers ? (
-                  <Link href={`/admin/customers/${project.customer.id}`} className="font-semibold text-brand underline">
-                    {project.customer.name}
-                  </Link>
-                ) : (
-                  project.customer.name
-                )}
-                {project.customer.phone ? (
-                  <span className="block text-sm text-steel-600">{project.customer.phone}</span>
-                ) : null}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-steel-600">Building</dt>
-              <dd>
-                {project.building.name}
-                <span className="block text-sm text-steel-600">
-                  {[project.building.address, project.building.city].filter(Boolean).join(", ")}
-                </span>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-steel-600">Start date</dt>
-              <dd>{formatDate(project.startDate)}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-steel-600">Expected completion</dt>
-              <dd>{formatDate(project.expectedEndDate)}</dd>
-            </div>
+      <Card>
+        <Stepper activeStep={stageIndex} label="Project stages" density="compact">
+          {project.stages.map((stage, index) => (
+            <Step key={stage.key} step={index} label={stage.label} />
+          ))}
+        </Stepper>
+      </Card>
+
+      <Panel title="Overview">
+        <MetadataList columns={2}>
+            <MetadataListItem label="Customer">
+              {seesCustomers ? (
+                <Link href={`/admin/customers/${project.customer.id}`}>{project.customer.name}</Link>
+              ) : (
+                project.customer.name
+              )}
+            </MetadataListItem>
+            <MetadataListItem label="Building">{site ? `${project.building.name}, ${site}` : project.building.name}</MetadataListItem>
+            <MetadataListItem label="Stage">{project.stage.label}</MetadataListItem>
+            <MetadataListItem label="Start date">{formatDate(project.startDate)}</MetadataListItem>
+            <MetadataListItem label="Expected completion">{formatDate(project.expectedEndDate)}</MetadataListItem>
             {project.contractValue !== null ? (
-              <div>
-                <dt className="text-sm text-steel-600">Contract value</dt>
-                <dd className="tabular-nums">{formatMoney(project.contractValue, project.currency)}</dd>
-              </div>
+              <MetadataListItem label="Contract value">{formatMoney(project.contractValue, project.currency)}</MetadataListItem>
             ) : null}
-            {project.description ? (
-              <div>
-                <dt className="text-sm text-steel-600">Description</dt>
-                <dd className="whitespace-pre-line">{project.description}</dd>
-              </div>
-            ) : null}
-          </dl>
-        </section>
+            {project.description ? <MetadataListItem label="Description">{project.description}</MetadataListItem> : null}
+          </MetadataList>
+        </Panel>
 
-        <section className="panel lg:col-span-2" aria-labelledby="elevators-heading">
-          <h2 id="elevators-heading" className="px-5 pt-5 text-lg">
-            Elevators
-          </h2>
+        <Panel title="Elevators">
           {project.elevators.length === 0 ? (
-            <p className="px-5 py-4 text-steel-600">
+            <Text color="secondary">
               No elevators yet. {project.canEdit ? "Add each elevator of this project below." : ""}
-            </p>
+            </Text>
           ) : (
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[36rem] text-left">
-                <thead className="border-b border-steel-200 text-sm text-steel-600">
-                  <tr>
-                    <th scope="col" className="px-5 py-2 font-medium">Reference</th>
-                    <th scope="col" className="px-5 py-2 font-medium">Type</th>
-                    <th scope="col" className="px-5 py-2 font-medium">Manufacturer</th>
-                    <th scope="col" className="px-5 py-2 text-right font-medium">Capacity</th>
-                    <th scope="col" className="px-5 py-2 text-right font-medium">Floors</th>
-                    <th scope="col" className="px-5 py-2 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-steel-200">
-                  {project.elevators.map((elevator) => (
-                    <tr key={elevator.id}>
-                      <th scope="row" className="whitespace-nowrap px-5 py-3 font-semibold">{elevator.reference}</th>
-                      <td className="px-5 py-3">{elevator.elevatorType ?? "—"}</td>
-                      <td className="px-5 py-3">
-                        {[elevator.manufacturer, elevator.model].filter(Boolean).join(" ") || "—"}
-                      </td>
-                      <td className="px-5 py-3 text-right tabular-nums">
-                        {elevator.capacityKg ? `${elevator.capacityKg} kg` : "—"}
-                      </td>
-                      <td className="px-5 py-3 text-right tabular-nums">{elevator.floorsServed ?? "—"}</td>
-                      <td className="px-5 py-3">
-                        <StatusBadge status={elevator.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              label="Elevators of this project"
+              density="compact"
+              columns={[
+                { key: "reference", header: "Elevator", minWidth: 150 },
+                { key: "type", header: "Type and make", minWidth: 160, grow: 2 },
+                { key: "capacity", header: "Capacity", minWidth: 130 },
+                { key: "status", header: "Status", minWidth: 110 },
+              ]}
+              rows={project.elevators.map((elevator) => ({
+                id: elevator.id,
+                cells: {
+                  reference: (
+                    <Text weight="semibold" textWrap="nowrap">
+                      {elevator.reference}
+                    </Text>
+                  ),
+                  type: [elevator.elevatorType, elevator.manufacturer, elevator.model].filter(Boolean).join(", ") || "—",
+                  capacity:
+                    [
+                      elevator.capacityKg ? `${elevator.capacityKg} kg` : null,
+                      elevator.floorsServed ? `${elevator.floorsServed} floors` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "—",
+                  status: <StatusBadge status={elevator.status} />,
+                },
+              }))}
+            />
           )}
           {project.canEdit ? (
-            <div className="border-t border-steel-200 px-5 py-5">
-              <h3 className="mb-3 font-semibold">Add an elevator</h3>
+            <>
+              <Divider />
+              <Heading level={4} accessibilityLevel={3}>
+                Add an elevator
+              </Heading>
               <ElevatorForm action={addElevatorAction.bind(null, project.id)} />
-            </div>
+            </>
           ) : null}
-        </section>
-      </div>
-    </>
+      </Panel>
+    </Page>
   );
 }

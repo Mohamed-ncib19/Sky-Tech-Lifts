@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Build folder of the browser tests, and files written by `pnpm theme:build`.
+    ".next-e2e/**",
+    "src/themes/*/elev.*",
+    "src/themes/**/*.doc.mjs",
   ]),
 ]);
 

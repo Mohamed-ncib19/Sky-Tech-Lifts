@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireArea } from "@/server/auth/session";
 import { can } from "@/server/policy/can";
 import { getCustomer } from "@/server/services/customers";
+import { DataTable } from "@/ui/data-table";
+import { Button, Divider, Grid, Heading, Link, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
+import { Panel } from "@/ui/kpi";
 import { BuildingForm, CUSTOMER_TYPES } from "@/ui/record-forms";
-import { PageHeader } from "@/ui/shell";
+import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { orNotFound } from "../../form-helpers";
 import { addBuildingAction } from "../actions";
@@ -25,91 +27,80 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
   ];
 
   return (
-    <>
-      <PageHeader title={customer.name} crumbs={[{ label: "Clients & Buildings", href: "/admin/customers" }]}>
-        {can(session.ctx, "project.create") && customer.buildings.length > 0 ? (
-          <Link href={`/admin/projects/new?customer=${customer.id}`} className="btn-primary">
-            New project for this customer
-          </Link>
-        ) : null}
-      </PageHeader>
+    <Page
+      title={customer.name}
+      crumbs={[{ label: "Clients & Buildings", href: "/admin/customers" }]}
+      actions={
+        can(session.ctx, "project.create") ? (
+          <Button label="New project for this customer" href={`/admin/projects/new?customer=${customer.id}`} variant="primary" />
+        ) : null
+      }>
+      <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4} align="start">
+        <VStack gap={4}>
+          <Panel title="Details">
+            <MetadataList>
+              {details.map(([label, value]) => (
+                <MetadataListItem key={label} label={label}>
+                  {value ?? "—"}
+                </MetadataListItem>
+              ))}
+            </MetadataList>
+          </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="panel px-5 py-5" aria-labelledby="details-heading">
-          <h2 id="details-heading" className="text-lg">
-            Details
-          </h2>
-          <dl className="mt-3 space-y-2">
-            {details.map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-sm text-steel-600">{label}</dt>
-                <dd className="whitespace-pre-line">{value ?? "—"}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <div className="space-y-6 lg:col-span-2">
-          <section className="panel" aria-labelledby="buildings-heading">
-            <h2 id="buildings-heading" className="px-5 pt-5 text-lg">
-              Buildings
-            </h2>
-            {customer.buildings.length === 0 ? (
-              <p className="px-5 py-4 text-steel-600">No buildings yet. Add the first one below.</p>
-            ) : (
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full min-w-[28rem] text-left">
-                  <thead className="border-b border-steel-200 text-sm text-steel-600">
-                    <tr>
-                      <th scope="col" className="px-5 py-2 font-medium">Building</th>
-                      <th scope="col" className="px-5 py-2 font-medium">Address</th>
-                      <th scope="col" className="px-5 py-2 font-medium">On-site contact</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-steel-200">
-                    {customer.buildings.map((building) => (
-                      <tr key={building.id}>
-                        <th scope="row" className="px-5 py-3 font-semibold">{building.name}</th>
-                        <td className="px-5 py-3">{[building.address, building.city].filter(Boolean).join(", ") || "—"}</td>
-                        <td className="px-5 py-3">
-                          {[building.contactName, building.contactPhone].filter(Boolean).join(", ") || "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <div className="border-t border-steel-200 px-5 py-5">
-              <h3 className="mb-3 font-semibold">Add a building</h3>
-              <BuildingForm action={addBuildingAction.bind(null, customer.id)} />
-            </div>
-          </section>
-
-          <section className="panel px-5 py-5" aria-labelledby="projects-heading">
-            <h2 id="projects-heading" className="text-lg">
-              Projects
-            </h2>
+          <Panel title="Projects">
             {customer.projects.length === 0 ? (
-              <p className="mt-2 text-steel-600">No projects for this customer yet.</p>
+              <Text color="secondary">No projects for this customer yet.</Text>
             ) : (
-              <ul className="mt-2 divide-y divide-steel-200">
-                {customer.projects.map((project) => (
-                  <li key={project.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <Link href={`/admin/projects/${project.id}`} className="font-semibold text-brand underline">
-                      {project.name}
-                    </Link>
-                    <span className="flex items-center gap-3 text-sm text-steel-600">
-                      {project.reference}
-                      <StatusBadge status={project.status} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <DataTable
+                label="Projects of this customer"
+                density="compact"
+                columns={[
+                  { key: "project", header: "Project" },
+                  { key: "reference", header: "Reference" },
+                  { key: "status", header: "Status" },
+                ]}
+                rows={customer.projects.map((project) => ({
+                  id: project.id,
+                  cells: {
+                    project: <Link href={`/admin/projects/${project.id}`}>{project.name}</Link>,
+                    reference: project.reference,
+                    status: <StatusBadge status={project.status} />,
+                  },
+                }))}
+              />
             )}
-          </section>
-        </div>
-      </div>
-    </>
+          </Panel>
+        </VStack>
+
+        <Panel title="Buildings">
+          {customer.buildings.length === 0 ? (
+            <Text color="secondary">No buildings yet. Add the first one below.</Text>
+          ) : (
+            <DataTable
+              label="Buildings of this customer"
+              density="compact"
+              columns={[
+                { key: "building", header: "Building" },
+                { key: "address", header: "Address" },
+                { key: "contact", header: "On-site contact" },
+              ]}
+              rows={customer.buildings.map((building) => ({
+                id: building.id,
+                cells: {
+                  building: <Text weight="semibold">{building.name}</Text>,
+                  address: [building.address, building.city].filter(Boolean).join(", ") || "—",
+                  contact: [building.contactName, building.contactPhone].filter(Boolean).join(", ") || "—",
+                },
+              }))}
+            />
+          )}
+          <Divider />
+          <Heading level={4} accessibilityLevel={3}>
+            Add a building
+          </Heading>
+          <BuildingForm action={addBuildingAction.bind(null, customer.id)} />
+        </Panel>
+      </Grid>
+    </Page>
   );
 }

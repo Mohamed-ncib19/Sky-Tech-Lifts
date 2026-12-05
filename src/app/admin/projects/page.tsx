@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireArea } from "@/server/auth/session";
 import { can } from "@/server/policy/can";
 import { listProjects } from "@/server/services/projects";
+import { DataTable } from "@/ui/data-table";
+import { Button, Card, HStack, Link, Text, VStack } from "@/ui/ds";
 import { formatDate } from "@/ui/format";
 import { EmptyState } from "@/ui/kpi";
-import { PageHeader } from "@/ui/shell";
+import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -16,61 +17,65 @@ export default async function ProjectsPage() {
   const canCreate = can(session.ctx, "project.create");
 
   return (
-    <>
-      <PageHeader title="Projects">
-        {canCreate ? (
-          <Link href="/admin/projects/new" className="btn-primary">
-            New project
-          </Link>
-        ) : null}
-      </PageHeader>
+    <Page
+      title="Projects"
+      actions={canCreate ? <Button label="New project" href="/admin/projects/new" variant="primary" /> : null}>
       {projects.length === 0 ? (
-        <EmptyState title="No projects yet">
-          {canCreate
-            ? "A project needs a customer and a building. Create those first, then the project."
-            : "No project is visible to you."}
-        </EmptyState>
+        <EmptyState
+          title="No projects yet"
+          description={
+            canCreate
+              ? "Create the first project. Its customer, building and elevators can be added in the same step."
+              : "No project is visible to you."
+          }
+          actionLabel={canCreate ? "New project" : undefined}
+          actionHref="/admin/projects/new"
+        />
       ) : (
-        <div className="panel overflow-x-auto">
-          <table className="w-full min-w-[52rem] text-left">
-            <thead className="border-b border-steel-200 text-sm text-steel-600">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Project</th>
-                <th scope="col" className="px-4 py-3 font-medium">Customer</th>
-                <th scope="col" className="px-4 py-3 font-medium">Stage</th>
-                <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                <th scope="col" className="px-4 py-3 font-medium">Expected completion</th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">Elevators</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-steel-200">
-              {projects.map((project) => (
-                <tr key={project.id}>
-                  <th scope="row" className="px-4 py-3 font-normal">
-                    <Link href={`/admin/projects/${project.id}`} className="font-semibold text-brand underline">
-                      {project.name}
-                    </Link>
-                    <span className="block text-sm text-steel-600">{project.reference}</span>
-                  </th>
-                  <td className="px-4 py-3">
-                    {project.customerName}
-                    <span className="block text-sm text-steel-600">{project.buildingName}</span>
-                  </td>
-                  <td className="px-4 py-3">{project.stageLabel}</td>
-                  <td className="px-4 py-3">
-                    <span className="flex flex-wrap gap-1">
-                      <StatusBadge status={project.status} />
-                      {project.delayed ? <StatusBadge status="delayed" /> : null}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">{formatDate(project.expectedEndDate)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{project.elevatorCount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card>
+          <DataTable
+            label="Projects"
+            columns={[
+              { key: "project", header: "Project" },
+              { key: "customer", header: "Customer" },
+              { key: "stage", header: "Stage" },
+              { key: "status", header: "Status" },
+              { key: "due", header: "Expected completion" },
+              { key: "elevators", header: "Elevators", align: "end" },
+            ]}
+            rows={projects.map((project) => ({
+              id: project.id,
+              cells: {
+                project: (
+                  <VStack gap={0}>
+                    <Link href={`/admin/projects/${project.id}`}>{project.name}</Link>
+                    <Text type="supporting" color="secondary">
+                      {project.reference}
+                    </Text>
+                  </VStack>
+                ),
+                customer: (
+                  <VStack gap={0}>
+                    <Text>{project.customerName}</Text>
+                    <Text type="supporting" color="secondary">
+                      {project.buildingName}
+                    </Text>
+                  </VStack>
+                ),
+                stage: project.stageLabel,
+                status: (
+                  <HStack gap={1} wrap="wrap">
+                    <StatusBadge status={project.status} />
+                    {project.delayed ? <StatusBadge status="delayed" /> : null}
+                  </HStack>
+                ),
+                due: formatDate(project.expectedEndDate),
+                elevators: project.elevatorCount,
+              },
+            }))}
+          />
+        </Card>
       )}
-    </>
+    </Page>
   );
 }

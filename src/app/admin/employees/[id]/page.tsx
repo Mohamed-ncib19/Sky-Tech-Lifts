@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { NotFoundError } from "@/server/errors";
 import { requireArea } from "@/server/auth/session";
 import { getEmployee, grantableRoles } from "@/server/services/accounts";
 import { AccountStatusForm, OneButtonForm, ProfileForm, RolesForm, TemporaryPasswordForm } from "@/ui/account-forms";
-import { PageHeader } from "@/ui/shell";
+import { Banner, Divider, Grid, HStack, Text, VStack } from "@/ui/ds";
+import { Panel } from "@/ui/kpi";
+import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
+import { orNotFound } from "../../form-helpers";
 import {
   resetLinkAction,
   setActiveAction,
@@ -17,67 +17,53 @@ import {
 
 export const metadata: Metadata = { title: "Employee" };
 
-export default async function UserPage({ params, searchParams }: PageProps<"/admin/employees/[id]">) {
+export default async function EmployeePage({ params, searchParams }: PageProps<"/admin/employees/[id]">) {
   const session = await requireArea("admin");
   const { id } = await params;
   const { created } = await searchParams;
-
-  const employee = await getEmployee(session.ctx, id).catch((error) => {
-    if (error instanceof NotFoundError) notFound();
-    throw error;
-  });
+  const employee = await orNotFound(getEmployee(session.ctx, id));
   const isSelf = employee.id === session.user.id;
 
   return (
-    <>
-      <PageHeader title={employee.fullName}>
-        <Link href="/admin/employees" className="btn-quiet">
-          Back to employees
-        </Link>
-      </PageHeader>
-      {created ? <p className="notice-ok mb-4">Account created. They must change the initial password at first sign-in.</p> : null}
-      <p className="mb-6 flex flex-wrap items-center gap-3 text-steel-600">
+    <Page title={employee.fullName} crumbs={[{ label: "Employees", href: "/admin/employees" }]}>
+      {created ? (
+        <Banner status="success" title="Account created. They must change the initial password at first sign-in." />
+      ) : null}
+      <HStack gap={3} vAlign="center" wrap="wrap">
         <StatusBadge status={employee.status} />
-        <span>{employee.email}</span>
-        {employee.username ? <span>Username: {employee.username}</span> : null}
-      </p>
+        <Text color="secondary">{employee.email}</Text>
+        {employee.username ? <Text color="secondary">Username: {employee.username}</Text> : null}
+      </HStack>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="panel px-5 py-5" aria-labelledby="profile-heading">
-          <h2 id="profile-heading" className="mb-4 text-lg">Profile</h2>
+      <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4} align="start">
+        <Panel title="Profile">
           <ProfileForm action={updateProfileAction.bind(null, employee.id)} profile={employee} />
-        </section>
+        </Panel>
 
-        <div className="space-y-6">
+        <VStack gap={4}>
           {isSelf ? null : (
-            <section className="panel px-5 py-5" aria-labelledby="roles-heading">
-              <h2 id="roles-heading" className="mb-4 text-lg">Roles</h2>
+            <Panel title="Roles">
               <RolesForm
                 action={setRolesAction.bind(null, employee.id)}
                 grantable={grantableRoles(session.ctx)}
                 selected={employee.roles}
               />
-            </section>
+            </Panel>
           )}
 
-          <section className="panel space-y-5 px-5 py-5" aria-labelledby="access-heading">
-            <h2 id="access-heading" className="text-lg">Sign-in</h2>
-            <OneButtonForm
-              action={resetLinkAction.bind(null, employee.id)}
-              label="Create a password reset link"
-              pendingLabel="Creating…"
-            />
+          <Panel title="Sign-in">
+            <OneButtonForm action={resetLinkAction.bind(null, employee.id)} label="Create a password reset link" />
+            <Divider />
             <TemporaryPasswordForm action={temporaryPasswordAction.bind(null, employee.id)} />
-          </section>
+          </Panel>
 
           {isSelf ? null : (
-            <section className="panel px-5 py-5" aria-labelledby="status-heading">
-              <h2 id="status-heading" className="mb-2 text-lg">Account status</h2>
+            <Panel title="Account status">
               <AccountStatusForm action={setActiveAction.bind(null, employee.id)} status={employee.status} />
-            </section>
+            </Panel>
           )}
-        </div>
-      </div>
-    </>
+        </VStack>
+      </Grid>
+    </Page>
   );
 }

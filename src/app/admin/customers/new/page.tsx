@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireArea } from "@/server/auth/session";
 import { can } from "@/server/policy/can";
+import { Card } from "@/ui/ds";
 import { CustomerForm } from "@/ui/record-forms";
-import { PageHeader } from "@/ui/shell";
+import { Page } from "@/ui/shell";
 import { createCustomerAction } from "../actions";
 
 export const metadata: Metadata = { title: "Add a customer" };
@@ -12,11 +13,10 @@ export default async function NewCustomerPage() {
   const session = await requireArea("admin");
   if (!can(session.ctx, "customer.manage")) notFound();
   return (
-    <>
-      <PageHeader title="Add a customer" crumbs={[{ label: "Clients & Buildings", href: "/admin/customers" }]} />
-      <div className="panel max-w-3xl px-5 py-5">
+    <Page title="Add a customer" crumbs={[{ label: "Clients & Buildings", href: "/admin/customers" }]}>
+      <Card maxWidth={760}>
         <CustomerForm action={createCustomerAction} />
-      </div>
-    </>
+      </Card>
+    </Page>
   );
 }

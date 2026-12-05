@@ -1,0 +1,166 @@
+"use client";
+
+import { useEffect, useState, type ComponentProps } from "react";
+import { useFormStatus } from "react-dom";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { useAnnounce } from "@astryxdesign/core/hooks";
+import { Selector } from "@astryxdesign/core/Selector";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import type { FormState } from "./form-state";
+
+// Form fields for server-action forms. Each field keeps its own value and posts
+// it under `name`, so a form is written as a list of fields and nothing else.
+
+export function TextField(props: {
+  name: string;
+  label: string;
+  type?: "text" | "password" | "email" | "tel";
+  defaultValue?: string | null;
+  required?: boolean;
+  hint?: string;
+  inputMode?: "numeric" | "decimal";
+  autoComplete?: string;
+  autoFocus?: boolean;
+}) {
+  const [value, setValue] = useState(props.defaultValue ?? "");
+  return (
+    <TextInput
+      label={props.label}
+      htmlName={props.name}
+      type={props.type ?? "text"}
+      value={value}
+      onChange={setValue}
+      description={props.hint}
+      isRequired={props.required}
+      inputMode={props.inputMode}
+      autoComplete={props.autoComplete}
+      hasAutoFocus={props.autoFocus}
+      width="100%"
+    />
+  );
+}
+
+export function AreaField(props: { name: string; label: string; defaultValue?: string | null; rows?: number; hint?: string }) {
+  const [value, setValue] = useState(props.defaultValue ?? "");
+  return (
+    <TextArea
+      label={props.label}
+      htmlName={props.name}
+      value={value}
+      onChange={setValue}
+      rows={props.rows ?? 3}
+      description={props.hint}
+      width="100%"
+    />
+  );
+}
+
+export type Option = { value: string; label: string };
+
+// A choice from a list. Pass `value` and `onChange` when another field depends on it.
+export function SelectField(props: {
+  name: string;
+  label: string;
+  options: Option[];
+  defaultValue?: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  placeholder?: string;
+  hint?: string;
+  required?: boolean;
+  disabled?: boolean;
+}) {
+  const [own, setOwn] = useState(props.defaultValue ?? "");
+  const value = props.value ?? own;
+  return (
+    <Selector
+      label={props.label}
+      htmlName={props.name}
+      options={props.options}
+      value={value || undefined}
+      onChange={(next) => {
+        setOwn(next ?? "");
+        props.onChange?.(next ?? "");
+      }}
+      placeholder={props.placeholder ?? "Choose…"}
+      description={props.hint}
+      isRequired={props.required}
+      isDisabled={props.disabled}
+      hasSearch={props.options.length > 8}
+      width="100%"
+    />
+  );
+}
+
+type DateValue = ComponentProps<typeof DateInput>["value"];
+
+// A calendar day. Posts YYYY-MM-DD, or nothing when empty.
+export function DateField(props: { name: string; label: string; defaultValue?: string; hint?: string }) {
+  const [value, setValue] = useState<DateValue>(props.defaultValue as DateValue);
+  return (
+    <>
+      <DateInput
+        label={props.label}
+        value={value}
+        onChange={setValue}
+        description={props.hint}
+        format="date"
+        weekStartsOn="mon"
+        hasClear
+        width="100%"
+      />
+      <input type="hidden" name={props.name} value={value ?? ""} />
+    </>
+  );
+}
+
+// `wide` fills the form's width (sign-in card); otherwise the button keeps its own.
+export function SubmitButton({
+  label,
+  variant = "primary",
+  wide,
+}: {
+  label: string;
+  variant?: "primary" | "secondary" | "destructive";
+  wide?: boolean;
+}) {
+  const { pending } = useFormStatus();
+  const button = <Button type="submit" label={label} variant={variant} isLoading={pending} />;
+  return wide ? button : <HStack>{button}</HStack>;
+}
+
+// The answer of the last submission: what to fix, or what was done.
+export function FormMessages({ state }: { state: FormState }) {
+  // A problem interrupts (role alert); a confirmation is read out politely.
+  const announce = useAnnounce();
+  const ok = state?.ok;
+  useEffect(() => {
+    if (ok) announce(ok);
+  }, [ok, announce, state]);
+  if (!state?.error && !state?.ok && !state?.link) return null;
+  return (
+    <VStack gap={2}>
+      {state.error ? <Banner status="error" title={state.error} role="alert" /> : null}
+      {state.ok ? <Banner status="success" title={state.ok} /> : null}
+      {state.link ? (
+        <TextInput label="One-time link" value={state.link} isReadOnly description="Copy it and send it to the person." width="100%" />
+      ) : null}
+    </VStack>
+  );
+}
+
+// Changes each time a submission succeeds. Used as `key` on a group of fields
+// so they start empty again for the next entry.
+export function useResetKey(state: FormState): number {
+  const [seen, setSeen] = useState(state);
+  const [key, setKey] = useState(0);
+  if (state !== seen) {
+    setSeen(state);
+    if (state?.ok) setKey(key + 1);
+  }
+  return key;
+}

@@ -16,11 +16,15 @@
     "test:integration": "vitest run --project integration",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "theme:build": "astryx theme build src/themes/elev/elevTheme.ts"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.19",
+    "@astryxdesign/theme-neutral": "0.7.19",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@stylexjs/stylex": "^0.19.2",
     "dotenv": "^18.0.10",
     "next": "16.5.0",
     "pg": "^8.23.1",
@@ -30,6 +34,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.19",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: {
     command: `pnpm exec next dev -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
-    env: testEnv,
+    env: { ...testEnv, NEXT_DIST_DIR: ".next-e2e" },
     reuseExistingServer: false,
     timeout: 180_000,
   },

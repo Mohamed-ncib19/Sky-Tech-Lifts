@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prisma } from "@/server/db";
+import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
 import { writeAudit } from "./audit";
@@ -23,15 +23,20 @@ const customerSchema = z.object({
   notes: optionalText(2000),
 });
 
-const buildingSchema = z.object({
-  customerId: z.string().refine(isUuid, "Choose a customer."),
+const buildingFields = {
   name: z.string().trim().min(1, "The building name is required.").max(200),
   buildingType: optionalText(50),
   address: optionalText(300),
   city: optionalText(100),
   contactName: optionalText(200),
   contactPhone: optionalText(50),
-});
+};
+const buildingSchema = z.object({ customerId: z.string().refine(isUuid, "Choose a customer."), ...buildingFields });
+
+// Shapes other modules use when a customer or building is created as part of
+// their own operation (a project that brings its customer with it).
+export const newCustomerSchema = customerSchema;
+export const newBuildingSchema = z.object(buildingFields);
 
 export type CustomerInput = z.input<typeof customerSchema>;
 export type BuildingInput = z.input<typeof buildingSchema>;
@@ -40,38 +45,51 @@ function assertManagesCustomers(ctx: AccessContext) {
   if (!can(ctx, "customer.manage")) throw new ForbiddenError();
 }
 
+// The "In" variants run inside a transaction the caller already holds, so a
+// customer, its building and whatever needs them are saved together or not at all.
+export async function createCustomerIn(tx: Tx, ctx: AccessContext, data: z.output<typeof customerSchema>) {
+  assertManagesCustomers(ctx);
+  const customer = await tx.customer.create({ data: { ...data, createdById: ctx.userId } });
+  await writeAudit(tx, {
+    actorId: ctx.userId,
+    action: "customer.created",
+    entityType: "customer",
+    entityId: customer.id,
+    changes: { name: customer.name },
+  });
+  return customer;
+}
+
+export async function createBuildingIn(
+  tx: Tx,
+  ctx: AccessContext,
+  customerId: string,
+  data: z.output<typeof newBuildingSchema>,
+) {
+  assertManagesCustomers(ctx);
+  const customer = await tx.customer.findFirst({ where: { id: customerId, archivedAt: null } });
+  if (!customer) throw new NotFoundError();
+  const building = await tx.building.create({ data: { ...data, customerId } });
+  await writeAudit(tx, {
+    actorId: ctx.userId,
+    action: "building.created",
+    entityType: "building",
+    entityId: building.id,
+    changes: { name: building.name, customerId },
+  });
+  return building;
+}
+
 export async function createCustomer(ctx: AccessContext, input: CustomerInput) {
   assertManagesCustomers(ctx);
   const data = parseInput(customerSchema, input);
-  return prisma.$transaction(async (tx) => {
-    const customer = await tx.customer.create({ data: { ...data, createdById: ctx.userId } });
-    await writeAudit(tx, {
-      actorId: ctx.userId,
-      action: "customer.created",
-      entityType: "customer",
-      entityId: customer.id,
-      changes: { name: customer.name },
-    });
-    return customer;
-  });
+  return prisma.$transaction((tx) => createCustomerIn(tx, ctx, data));
 }
 
 export async function createBuilding(ctx: AccessContext, input: BuildingInput) {
   assertManagesCustomers(ctx);
-  const data = parseInput(buildingSchema, input);
-  return prisma.$transaction(async (tx) => {
-    const customer = await tx.customer.findFirst({ where: { id: data.customerId, archivedAt: null } });
-    if (!customer) throw new NotFoundError();
-    const building = await tx.building.create({ data });
-    await writeAudit(tx, {
-      actorId: ctx.userId,
-      action: "building.created",
-      entityType: "building",
-      entityId: building.id,
-      changes: { name: building.name, customerId: customer.id },
-    });
-    return building;
-  });
+  const { customerId, ...data } = parseInput(buildingSchema, input);
+  return prisma.$transaction((tx) => createBuildingIn(tx, ctx, customerId, data));
 }
 
 export async function listCustomers(ctx: AccessContext) {

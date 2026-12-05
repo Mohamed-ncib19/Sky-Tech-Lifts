@@ -1,39 +1,35 @@
-const GO = "bg-go-soft text-go";
-const WARN = "bg-warn-soft text-warn";
-const STOP = "bg-stop-soft text-stop";
-const INFO = "bg-brand-soft text-brand-dark";
-const QUIET = "bg-steel-100 text-steel-600";
+import { Token } from "./ds";
+
+type Color = "green" | "orange" | "red" | "blue" | "gray";
 
 // One place for the wording and colour of every status in the product.
-// Colour carries meaning only: green done or healthy, amber waiting, red problem.
-const STYLE: Record<string, { label: string; className: string }> = {
+// Colour carries meaning only: green done or healthy, orange waiting, red problem.
+const STYLE: Record<string, { label: string; color: Color }> = {
   // accounts
-  active: { label: "Active", className: GO },
-  invited: { label: "Invited", className: WARN },
-  deactivated: { label: "Deactivated", className: QUIET },
+  active: { label: "Active", color: "green" },
+  invited: { label: "Invited", color: "orange" },
+  deactivated: { label: "Deactivated", color: "gray" },
+  // notifications
+  unread: { label: "Unread", color: "blue" },
   // projects
-  draft: { label: "Draft", className: QUIET },
-  on_hold: { label: "On hold", className: WARN },
-  pending_final_approval: { label: "Pending final approval", className: WARN },
-  completed: { label: "Completed", className: INFO },
-  cancelled: { label: "Cancelled", className: QUIET },
-  delayed: { label: "Delayed", className: STOP },
+  draft: { label: "Draft", color: "gray" },
+  on_hold: { label: "On hold", color: "orange" },
+  pending_final_approval: { label: "Pending final approval", color: "orange" },
+  completed: { label: "Completed", color: "blue" },
+  cancelled: { label: "Cancelled", color: "gray" },
+  delayed: { label: "Delayed", color: "red" },
   // elevators
-  planned: { label: "Planned", className: QUIET },
-  in_procurement: { label: "In procurement", className: INFO },
-  manufacturing: { label: "Manufacturing", className: INFO },
-  ready_for_delivery: { label: "Ready for delivery", className: INFO },
-  installation_in_progress: { label: "Installation in progress", className: WARN },
-  operational: { label: "Operational", className: GO },
-  under_maintenance: { label: "Under maintenance", className: WARN },
-  out_of_service: { label: "Out of service", className: STOP },
+  planned: { label: "Planned", color: "gray" },
+  in_procurement: { label: "In procurement", color: "blue" },
+  manufacturing: { label: "Manufacturing", color: "blue" },
+  ready_for_delivery: { label: "Ready for delivery", color: "blue" },
+  installation_in_progress: { label: "Installation in progress", color: "orange" },
+  operational: { label: "Operational", color: "green" },
+  under_maintenance: { label: "Under maintenance", color: "orange" },
+  out_of_service: { label: "Out of service", color: "red" },
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  const style = STYLE[status] ?? { label: status, className: QUIET };
-  return (
-    <span className={`inline-block whitespace-nowrap rounded px-2 py-0.5 text-sm font-medium ${style.className}`}>
-      {style.label}
-    </span>
-  );
+  const style = STYLE[status] ?? { label: status, color: "gray" as const };
+  return <Token label={style.label} color={style.color} size="sm" />;
 }

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/server/db";
+import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
 import { writeAudit } from "./audit";
+import { createBuildingIn, createCustomerIn, newBuildingSchema, newCustomerSchema } from "./customers";
 import { nextReference } from "./references";
 import { isUuid, parseInput } from "./validation";
 
@@ -19,8 +20,13 @@ const projectSchema = z
   .object({
     name: z.string().trim().min(1, "The project name is required.").max(200),
     description: optionalText(4000),
-    customerId: z.string().refine(isUuid, "Choose a customer."),
-    buildingId: z.string().refine(isUuid, "Choose a building."),
+    // The customer and the building are either picked or created with the project.
+    customerId: z.string().refine(isUuid, "Choose a customer.").optional(),
+    newCustomer: newCustomerSchema.optional(),
+    buildingId: z.string().refine(isUuid, "Choose a building.").optional(),
+    newBuilding: newBuildingSchema.optional(),
+    // Planned elevators to create with the project; details are filled in later.
+    elevatorCount: z.number({ error: "The number of elevators must be a whole number." }).int().min(0).max(50).optional(),
     startDate: z.date().optional(),
     expectedEndDate: z.date().optional(),
     // Kept as text so no binary floating point touches money.
@@ -29,6 +35,10 @@ const projectSchema = z
       .trim()
       .regex(/^\d{1,11}(\.\d{1,3})?$/, "The contract value must be a positive amount with at most 3 decimals.")
       .optional(),
+  })
+  .refine((p) => Boolean(p.customerId) !== Boolean(p.newCustomer), { message: "Choose a customer or add a new one." })
+  .refine((p) => Boolean(p.buildingId) !== Boolean(p.newBuilding) && !(p.newCustomer && p.buildingId), {
+    message: "Choose a building or add a new one.",
   })
   .refine((p) => !p.startDate || !p.expectedEndDate || p.expectedEndDate >= p.startDate, {
     message: "The expected completion date cannot be before the start date.",
@@ -73,10 +83,13 @@ export const delayedProjectFilter = (): Prisma.ProjectWhereInput => ({
 
 export async function createProject(ctx: AccessContext, input: ProjectInput) {
   if (!can(ctx, "project.create")) throw new ForbiddenError();
-  const data = parseInput(projectSchema, input);
+  const { customerId, newCustomer, buildingId, newBuilding, elevatorCount, ...data } = parseInput(projectSchema, input);
   return prisma.$transaction(async (tx) => {
-    const building = await tx.building.findFirst({ where: { id: data.buildingId, archivedAt: null } });
-    if (!building || building.customerId !== data.customerId) {
+    const customer = newCustomer ? await createCustomerIn(tx, ctx, newCustomer) : { id: customerId! };
+    const building = newBuilding
+      ? await createBuildingIn(tx, ctx, customer.id, newBuilding)
+      : await tx.building.findFirst({ where: { id: buildingId, archivedAt: null } });
+    if (!building || building.customerId !== customer.id) {
       throw new ValidationError("building_not_of_customer", "This building does not belong to the chosen customer.");
     }
     const stage = await tx.projectStage.findFirst({ where: { isActive: true }, orderBy: { sortOrder: "asc" } });
@@ -85,6 +98,8 @@ export async function createProject(ctx: AccessContext, input: ProjectInput) {
     const project = await tx.project.create({
       data: {
         ...data,
+        customerId: customer.id,
+        buildingId: building.id,
         reference: await nextReference(tx, "PRJ", { width: 4 }),
         stageId: stage.id,
         status: "active",
@@ -98,6 +113,7 @@ export async function createProject(ctx: AccessContext, input: ProjectInput) {
       entityId: project.id,
       changes: { reference: project.reference, name: project.name, customerId: project.customerId },
     });
+    for (let i = 0; i < (elevatorCount ?? 0); i += 1) await insertElevator(tx, ctx, project, {});
     return project;
   });
 }
@@ -140,8 +156,14 @@ export async function getProject(ctx: AccessContext, projectId: string) {
     },
   });
   if (!p) throw new NotFoundError();
+  const stages = await prisma.projectStage.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: "asc" },
+    select: { key: true, label: true },
+  });
   return {
     id: p.id,
+    stages,
     reference: p.reference,
     name: p.name,
     description: p.description,
@@ -178,22 +200,31 @@ export async function addElevator(ctx: AccessContext, input: ElevatorInput) {
   return prisma.$transaction(async (tx) => {
     const project = await tx.project.findFirst({ where: { ...projectScope(ctx), id: projectId } });
     if (!project) throw new NotFoundError();
-    const elevator = await tx.elevator.create({
-      data: {
-        ...data,
-        reference: await nextReference(tx, "ELV", { width: 4 }),
-        projectId: project.id,
-        buildingId: project.buildingId,
-        status: "planned",
-      },
-    });
-    await writeAudit(tx, {
-      actorId: ctx.userId,
-      action: "elevator.created",
-      entityType: "elevator",
-      entityId: elevator.id,
-      changes: { reference: elevator.reference, projectId: project.id },
-    });
-    return elevator;
+    return insertElevator(tx, ctx, project, data);
   });
+}
+
+async function insertElevator(
+  tx: Tx,
+  ctx: AccessContext,
+  project: { id: string; buildingId: string },
+  data: Partial<Omit<z.output<typeof elevatorSchema>, "projectId">>,
+) {
+  const elevator = await tx.elevator.create({
+    data: {
+      ...data,
+      reference: await nextReference(tx, "ELV", { width: 4 }),
+      projectId: project.id,
+      buildingId: project.buildingId,
+      status: "planned",
+    },
+  });
+  await writeAudit(tx, {
+    actorId: ctx.userId,
+    action: "elevator.created",
+    entityType: "elevator",
+    entityId: elevator.id,
+    changes: { reference: elevator.reference, projectId: project.id },
+  });
+  return elevator;
 }
