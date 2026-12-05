@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireArea } from "@/modules/identity/session";
-import { addElevator, assignToProject, createProject, endProjectAssignment } from "@/modules/projects";
+import {
+  addElevator,
+  assignToProject,
+  createProject,
+  endProjectAssignment,
+  setElevatorStatus,
+} from "@/modules/projects";
 import type { FormState } from "@/ui/form-state";
 import { failure, optional, optionalDate, optionalNumber, text } from "../form-helpers";
 
@@ -88,4 +94,18 @@ export async function removeTeamMemberAction(projectId: string, assignmentId: st
   }
   revalidatePath(`/admin/projects/${projectId}`);
   return { ok: "Removed from the team. Their access to this project has ended." };
+}
+
+export async function setElevatorStatusAction(projectId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await setElevatorStatus(session.ctx, {
+      elevatorId: text(formData, "elevatorId"),
+      status: text(formData, "status") as never,
+    });
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/projects/${projectId}`);
+  return { ok: "Status saved." };
 }

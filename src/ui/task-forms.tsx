@@ -47,6 +47,11 @@ export function NewTaskForm({ action, people }: { action: FormAction; people: Op
             hint="The finished task waits for a manager's approval before it counts as completed."
             defaultChecked
           />
+          <CheckField
+            name="requiredForCompletion"
+            label="Must be done before the project is finished"
+            hint="The chief cannot submit the final completion while this task is open."
+          />
         </VStack>
         <SubmitButton label="Create task" variant="secondary" />
       </VStack>

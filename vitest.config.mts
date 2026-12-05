@@ -18,6 +18,9 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["tests/unit/**/*.test.ts"],
+          // Unit tests never query the database, but importing a module's public
+          // interface loads the database client, which needs an address to exist.
+          setupFiles: ["tests/helpers/env.ts"],
         },
       },
       {

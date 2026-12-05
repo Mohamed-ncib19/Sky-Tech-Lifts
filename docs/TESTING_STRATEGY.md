@@ -139,7 +139,7 @@ Each scenario is one Playwright spec. Each numbered step is a named test step wi
 
 Variant: admin rejects with a reason → Rejected → chief resumes → resubmits → approved; both rounds in the timeline.
 
-### Scenario C — Final elevator installation submission — `e2e/c-final-completion.spec.ts`
+### Scenario C — Final elevator installation submission — `e2e/scenario-c.spec.ts`
 
 | # | Step | Assertion |
 |---|---|---|

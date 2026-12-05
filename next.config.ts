@@ -8,9 +8,10 @@ import type { NextConfig } from "next";
 // `pnpm dev`: each build folder holds its own lock.
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  // Progress photos are posted with the form: up to 5 photos of a few megabytes
-  // each. The files module still caps every file at 15 MB and checks its type.
-  experimental: { serverActions: { bodySizeLimit: "40mb" } },
+  // Photos are posted with their form: a progress update carries up to 5, a
+  // final completion up to 20 (its form refuses more than 90 MB in total). The
+  // files module still caps every file at 15 MB and checks its type.
+  experimental: { serverActions: { bodySizeLimit: "100mb" } },
   turbopack: {
     rules: {
       "*.css": {

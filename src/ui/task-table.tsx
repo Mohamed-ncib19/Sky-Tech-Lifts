@@ -39,7 +39,7 @@ export function TaskTable({
             <VStack gap={0}>
               <Link href={`/${area}/tasks/${task.id}`}>{task.title}</Link>
               <Text type="supporting" color="secondary">
-                {task.reference}
+                {task.requiredForCompletion ? `${task.reference}, needed to finish the project` : task.reference}
               </Text>
             </VStack>
           ),

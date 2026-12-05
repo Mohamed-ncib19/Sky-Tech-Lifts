@@ -26,6 +26,16 @@ No business rule is invented silently. Each assumption below is a default that c
 | A-12 | Admin has no finance access by default and Finance has no technical administration; Super Admin has both. | §19 "Finance: no automatic access to unrelated technical administration". | Editable in the role matrix. |
 | A-13 | The working product name is "Elevator Operations". | No name given. | One constant: `src/ui/app-name.ts`. |
 | A-14 | The "dashboard visual reference" mentioned in §6 is not available in this project's files or conversation; the written description in §6 is used instead. | No image was provided. | Adjust styling once the reference is supplied. |
+| A-15 | Reassigning a task to the person who already has it is refused. | It would notify them again and add a meaningless history line. | One check in the task state machine. |
+| A-16 | A photo alone counts as a progress update on a task (its note reads "Photo added"). | §13 lists photos as a way to report progress. | Require a note in the progress schema. |
+| A-17 | Reporting a blocker on a task notifies nobody; it shows first on the administration "Tasks" page. | The specification lists no notification for it. | Add a notification in `blockTask`. |
+| A-18 | A task's due date cannot be before its start date. | Otherwise the task is late before it starts. | One rule in the task schema. |
+| A-19 | A final completion always needs at least one photo, whatever the categories say. | CMP-04: photographic evidence is mandatory. | One rule in `src/domain/completion.ts`. |
+| A-20 | A "one photo for each elevator" category asks for a single photo when the project has no elevator recorded. | Otherwise the requirement would vanish silently. | Same file. |
+| A-21 | Evidence categories start as the five examples of the specification; only "Finished installation" is required. See Q-02. | Fewest mandatory photos that still satisfy CMP-04; the rest is the company's choice. | Tick "Required" in Settings, Completion evidence. |
+| A-22 | On a resubmission the chief keeps all photos of the returned submission or none, then adds new ones. | Simplest form that covers "more photos requested" and "wrong photos". Kept photos are the same stored files. | Per-photo selection in the form. |
+| A-23 | A project enters "pending final approval" or "completed", and leaves "pending final approval", only through the completion workflow; the database refuses anything else. | CMP-01. Leaving "pending" otherwise would orphan the waiting submission. | Cancelling during review needs a workflow step. |
+| A-24 | An elevator's status is changed by people who may edit projects. Approving the completion moves the ones in "installation in progress" to "operational"; other statuses are left as they are. | CMP-11 "elevator installation status updated". | `completeProjectIn`. |
 
 ## Pending (needs the company)
 

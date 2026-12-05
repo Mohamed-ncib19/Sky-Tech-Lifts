@@ -14,11 +14,13 @@ export {
   returnFromFinalApprovalIn,
 } from "./completion";
 export {
+  ELEVATOR_STATUSES,
   addElevator,
   createProject,
   getProject,
   getProjectFigures,
   listProjects,
+  setElevatorStatus,
   type ElevatorInput,
   type ProjectInput,
 } from "./projects";

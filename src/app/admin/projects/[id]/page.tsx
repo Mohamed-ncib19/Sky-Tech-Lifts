@@ -8,6 +8,7 @@ import { createTaskAction } from "@/app/task-actions";
 import { DataTable } from "@/ui/data-table";
 import {
   Banner,
+  Button,
   Card,
   Divider,
   HStack,
@@ -28,7 +29,8 @@ import { orNotFound } from "../../form-helpers";
 import { ButtonForm } from "@/ui/fields";
 import { NewTaskForm, TeamForm } from "@/ui/task-forms";
 import { TaskTable } from "@/ui/task-table";
-import { addElevatorAction, addTeamMemberAction, removeTeamMemberAction } from "../actions";
+import { ElevatorStatusForm } from "@/ui/completion-forms";
+import { addElevatorAction, addTeamMemberAction, removeTeamMemberAction, setElevatorStatusAction } from "../actions";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -91,7 +93,26 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           </MetadataList>
         </Panel>
 
-        <Panel title="Tasks">
+        <Panel
+        title="Final completion"
+        actions={
+          <Button
+            label={project.status === "pending_final_approval" ? "Review final completion" : "Open final completion"}
+            href={`/admin/projects/${project.id}/completion`}
+            variant={project.status === "pending_final_approval" ? "primary" : "secondary"}
+            size="sm"
+          />
+        }>
+        <Text color="secondary">
+          {project.status === "pending_final_approval"
+            ? "The chief has submitted the completion report with photos. It waits for a decision."
+            : project.status === "completed"
+              ? "The completion was approved. The report, the photos and every earlier submission stay available."
+              : "The chief of the project submits the completion report with photos; an administrator then approves it."}
+        </Text>
+      </Panel>
+
+      <Panel title="Tasks">
         {tasks.length === 0 ? (
           <Text color="secondary">
             No tasks yet. {canManageTasks ? "Create the first one below: a title is enough." : ""}
@@ -196,6 +217,18 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               }))}
             />
           )}
+          {project.canEdit && project.elevators.length > 0 ? (
+            <>
+              <Divider />
+              <Heading level={4} accessibilityLevel={3}>
+                Change a status
+              </Heading>
+              <ElevatorStatusForm
+                action={setElevatorStatusAction.bind(null, project.id)}
+                elevators={project.elevators.map((elevator) => ({ value: elevator.id, label: elevator.reference }))}
+              />
+            </>
+          ) : null}
           {project.canEdit ? (
             <>
               <Divider />

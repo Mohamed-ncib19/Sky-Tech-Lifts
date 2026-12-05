@@ -11,9 +11,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
-  // The dev server compiles each page on first visit, which can take several seconds.
-  expect: { timeout: 20_000 },
-  timeout: 90_000,
+  // The dev server compiles each page and each form action on first use. On a
+  // busy machine that first use has taken more than 20 seconds.
+  expect: { timeout: 45_000 },
+  timeout: 150_000,
   globalSetup: "./tests/e2e/global-setup.ts",
   use: {
     baseURL: `http://localhost:${PORT}`,

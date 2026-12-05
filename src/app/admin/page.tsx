@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
+import { listCompletionsToReview } from "@/modules/completions";
 import { getAdminDashboard } from "@/modules/dashboard";
 import { DataTable, type DataRow } from "@/ui/data-table";
 import { Grid, Link, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
@@ -42,8 +43,9 @@ export default async function AdminHomePage() {
   const session = await requireArea("admin");
   const { projects, elevators, recentProjects, delayedProjects, employees } = await getAdminDashboard(session.ctx);
   const canCreate = can(session.ctx, "project.create");
+  const toReview = await listCompletionsToReview(session.ctx);
 
-  if (!projects && !employees) {
+  if (!projects && !employees && toReview.length === 0) {
     return (
       <Page title="Dashboard">
         <EmptyState
@@ -56,6 +58,34 @@ export default async function AdminHomePage() {
 
   return (
     <Page title="Dashboard">
+      {toReview.length > 0 ? (
+        <Panel title="Waiting for your final approval">
+          <DataTable
+            label="Final completions to review"
+            density="compact"
+            columns={[
+              { key: "project", header: "Project", minWidth: 200, grow: 2 },
+              { key: "by", header: "Submitted by", minWidth: 160 },
+              { key: "on", header: "Submitted on", minWidth: 130 },
+            ]}
+            rows={toReview.map((item) => ({
+              id: item.submissionId,
+              cells: {
+                project: (
+                  <VStack gap={0}>
+                    <Link href={`/admin/projects/${item.projectId}/completion`}>{item.projectName}</Link>
+                    <Text type="supporting" color="secondary">
+                      {item.projectReference}, submission no. {item.submissionNo}
+                    </Text>
+                  </VStack>
+                ),
+                by: item.submittedByName,
+                on: formatDate(item.submittedAt),
+              },
+            }))}
+          />
+        </Panel>
+      ) : null}
       {projects && elevators ? (
         <Grid columns={{ minWidth: 180, max: 4, repeat: "fit" }} gap={4}>
           <KpiCard

@@ -2,6 +2,41 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-05 — Final completion with photo evidence (Phase 3 gate)
+
+### Added
+- **Submit Final Completion (chief):** completion date, description, technical observations, photos filed by category, optional documents, and an explicit confirmation. Refused while a task marked "must be done before the project is finished" is open, while a required category has no photo, or without the confirmation. The project then shows **Pending final approval** and reviewers are notified.
+- **Review (administrator):** the report, a photo gallery, the project's tasks and elevators on one page. Four decisions: approve, reject, request more photos, request corrections. Any decision other than approval needs a reason. The person who submitted cannot review.
+- **On approval:** project completed, who approved and when recorded, elevators being installed go into service, chief notified. **Otherwise:** project back to active, chief notified with the reason.
+- **Resubmission:** a new numbered submission, starting from the earlier text, keeping the earlier photos if wanted. Earlier submissions and their decisions stay readable and cannot be changed.
+- **Settings, Completion evidence:** administrators name the photo categories and choose which are required, which ask for one photo per elevator, and which are in use.
+- **Tasks:** a task can be marked "must be done before the project is finished".
+- **Elevators:** an administrator changes an elevator's status on the project page.
+- **Dashboard:** "Waiting for your final approval" comes first when something waits.
+- **Database guards:** a project becomes pending or completed only through this workflow; a submission is frozen once created; photos only at creation; one waiting submission per project; the submitter is never the reviewer.
+- New module `completions` (five tables). Rules as pure functions in `src/domain/completion.ts`.
+
+### Changed
+- Upload limit for forms raised to 100 MB; the completion form refuses more than 90 MB in total before sending.
+- Browser tests wait up to 45 seconds for the first use of a page (the test server compiles on first use).
+- Unit tests now run on their own (`pnpm test:unit`): one of them loaded the database client and failed without the test settings.
+
+### Verified
+- 276 unit and integration tests pass (16 for the rules, 31 for the service and the database guards, 2 for elevator status, 1 for required tasks).
+- Scenario C passes in the browser: refused with an open required task, refused without the required photo, submitted, returned without and with a reason, resubmitted as no. 2 keeping photos, approved, elevator in service, both submissions still readable.
+- All 32 browser tests passed in one complete run. After that run one display condition changed (a redundant sentence on the completion page); the re-run reached 31 of 32 passing when the machine ran out of memory and the run was stopped. The last test was not re-run.
+- Type check and lint clean.
+
+### Not verified / known gaps
+- The new screens (completion form, review page, settings) were not looked at as screenshots: the capture was in the run that was stopped. Layout on a phone is unchecked.
+- Production build and `astryx doctor` were not run after this change.
+- Photos are shown at full size in the gallery (no reduced previews); a page with 20 large photos is heavy on a phone connection.
+- All photos travel in one request. On a weak connection a large submission can fail and must be sent again; nothing is saved in between.
+- Files stored for a submission that then fails to save stay in storage without a record (same gap as task photos; no cleanup job yet).
+- Elevator status changes made by the approval are not listed per elevator; the approval itself is in the audit log.
+- Which categories are mandatory is still the company's decision (Q-02): only "Finished installation" starts as required.
+- Not built: photo captions in the form, per-photo choice when resubmitting, elevator profile page, milestones, documents module.
+
 ## 2026-12-05 — Project teams and tasks (Phase 2 gate)
 
 ### Added

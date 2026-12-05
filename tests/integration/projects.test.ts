@@ -3,7 +3,7 @@ import { prisma } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { createBuilding, createCustomer, getCustomer, listCustomers } from "@/modules/customers";
 import { getAdminDashboard } from "@/modules/dashboard";
-import { addElevator, createProject, getProject, listProjects } from "@/modules/projects";
+import { addElevator, createProject, getProject, listProjects, setElevatorStatus } from "@/modules/projects";
 import { actor } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 
@@ -211,5 +211,35 @@ describe("admin dashboard", () => {
     const admin = await actor("admin");
     const dashboard = await getAdminDashboard(admin.ctx);
     expect(dashboard.employees).toMatchObject({ active: 1, invited: 0, deactivated: 0 });
+  });
+});
+
+describe("elevator status", () => {
+  async function liftOnProject() {
+    const admin = await actor("admin");
+    const project = await createProject(admin.ctx, { name: "Tower lifts", newCustomer: { name: "T" }, newBuilding: { name: "T" } });
+    const lift = await addElevator(admin.ctx, { projectId: project.id });
+    return { admin, project, lift };
+  }
+
+  it("an administrator moves an elevator through its statuses; the change is audited", async () => {
+    const { admin, project, lift } = await liftOnProject();
+
+    await setElevatorStatus(admin.ctx, { elevatorId: lift.id, status: "installation_in_progress" });
+
+    expect((await getProject(admin.ctx, project.id)).elevators[0].status).toBe("installation_in_progress");
+    const audit = await prisma.auditLog.findFirst({ where: { action: "elevator.status_changed", entityId: lift.id } });
+    expect(audit).toMatchObject({ actorId: admin.user.id, changes: { from: "planned", to: "installation_in_progress" } });
+  });
+
+  it("refuses an unknown status and people who may not edit projects", async () => {
+    const { admin, lift } = await liftOnProject();
+    const chief = await actor("project_chief");
+    await expect(setElevatorStatus(admin.ctx, { elevatorId: lift.id, status: "flying" as never })).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    await expect(setElevatorStatus(chief.ctx, { elevatorId: lift.id, status: "operational" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 });

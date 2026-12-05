@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getProjectCompletion } from "@/modules/completions";
 import { requireArea } from "@/modules/identity/session";
 import { getProject } from "@/modules/projects";
 import { listProjectTasks } from "@/modules/tasks";
 import { AppError } from "@/server/errors";
 import { DataTable } from "@/ui/data-table";
-import { HStack, MetadataList, MetadataListItem, Text } from "@/ui/ds";
+import { Button, HStack, MetadataList, MetadataListItem, Text } from "@/ui/ds";
 import { formatDate } from "@/ui/format";
 import { Panel } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
@@ -18,12 +19,17 @@ export const metadata: Metadata = { title: "Project" };
 export default async function FieldProjectPage({ params }: PageProps<"/field/projects/[id]">) {
   const session = await requireArea("field");
   const { id } = await params;
-  const [project, tasks] = await Promise.all([getProject(session.ctx, id), listProjectTasks(session.ctx, id)]).catch(
+  const [project, tasks, completion] = await Promise.all([
+    getProject(session.ctx, id),
+    listProjectTasks(session.ctx, id),
+    getProjectCompletion(session.ctx, id),
+  ]).catch(
     (error: unknown) => {
       if (error instanceof AppError) notFound();
       throw error;
     },
   );
+  const mayStartCompletion = completion.canSubmit && project.status === "active";
   const site = [project.building.address, project.building.city].filter(Boolean).join(", ");
 
   return (
@@ -41,6 +47,27 @@ export default async function FieldProjectPage({ params }: PageProps<"/field/pro
           <MetadataListItem label="Stage">{project.stage.label}</MetadataListItem>
           <MetadataListItem label="Expected completion">{formatDate(project.expectedEndDate)}</MetadataListItem>
         </MetadataList>
+      </Panel>
+
+      <Panel
+        title="Final completion"
+        actions={
+          <Button
+            label={mayStartCompletion ? "Submit final completion" : "Open final completion"}
+            href={`/field/projects/${project.id}/completion`}
+            variant={mayStartCompletion && completion.blockers.length === 0 ? "primary" : "secondary"}
+            size="sm"
+          />
+        }>
+        <Text color="secondary">
+          {project.status === "completed"
+            ? "The completion was approved. The report and the photos stay available."
+            : project.status === "pending_final_approval"
+              ? "The completion report is with an administrator for a decision."
+              : mayStartCompletion
+                ? (completion.blockers[0] ?? "When the installation is finished, send the completion report with photos.")
+                : "The chief of the project submits the completion report with photos."}
+        </Text>
       </Panel>
 
       <Panel title="Tasks">

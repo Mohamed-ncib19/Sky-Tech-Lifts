@@ -45,7 +45,14 @@ export function TextField(props: {
   );
 }
 
-export function AreaField(props: { name: string; label: string; defaultValue?: string | null; rows?: number; hint?: string }) {
+export function AreaField(props: {
+  name: string;
+  label: string;
+  defaultValue?: string | null;
+  rows?: number;
+  hint?: string;
+  required?: boolean;
+}) {
   const [value, setValue] = useState(props.defaultValue ?? "");
   return (
     <TextArea
@@ -55,6 +62,7 @@ export function AreaField(props: { name: string; label: string; defaultValue?: s
       onChange={setValue}
       rows={props.rows ?? 3}
       description={props.hint}
+      isRequired={props.required}
       width="100%"
     />
   );
@@ -119,7 +127,6 @@ export function DateField(props: { name: string; label: string; defaultValue?: s
   );
 }
 
-// `wide` fills the form's width (sign-in card); otherwise the button keeps its own.
 // A yes/no choice. Posts "on" when ticked, nothing otherwise.
 export function CheckField(props: { name: string; label: string; defaultChecked?: boolean; hint?: string }) {
   const [checked, setChecked] = useState(props.defaultChecked ?? false);
@@ -128,6 +135,7 @@ export function CheckField(props: { name: string; label: string; defaultChecked?
   );
 }
 
+// `wide` fills the form's width (sign-in card); otherwise the button keeps its own.
 export function SubmitButton({
   label,
   variant = "primary",

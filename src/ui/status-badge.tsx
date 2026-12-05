@@ -26,6 +26,15 @@ const STYLE: Record<string, { label: string; color: Color }> = {
   blocked: { label: "Blocked", color: "red" },
   rejected: { label: "Returned for correction", color: "red" },
   overdue: { label: "Overdue", color: "red" },
+  // final completion submissions
+  "completion.pending_review": { label: "Waiting for review", color: "orange" },
+  "completion.approved": { label: "Approved", color: "green" },
+  "completion.rejected": { label: "Rejected", color: "red" },
+  "completion.more_photos_requested": { label: "More photos requested", color: "orange" },
+  "completion.corrections_requested": { label: "Corrections requested", color: "orange" },
+  "evidence.required": { label: "Required", color: "blue" },
+  "evidence.optional": { label: "Optional", color: "gray" },
+  "evidence.off": { label: "Not in use", color: "gray" },
   // elevators
   planned: { label: "Planned", color: "gray" },
   in_procurement: { label: "In procurement", color: "blue" },

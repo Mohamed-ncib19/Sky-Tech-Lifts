@@ -6,7 +6,7 @@ Single source of truth for implementation progress. Updated after every mileston
 **Priority:** P0 must have for the phase gate · P1 should have · P2 can follow
 A task is `[x]` only when its verification has been run and passed. Generated code alone does not count.
 
-**Current phase:** 2 (projects and people) — gate passed: Scenario A and Scenario B run end to end in the browser. Open Phase 2 items are P1/P2 priority (search and filters, activity feed, task statistics, deadline job, elevators list). **Next:** Phase 3, P3-003 onwards (final completion with photo evidence, Scenario C).
+**Current phase:** 3 (delivery and evidence) — gate passed: Scenario C (submit, reject, resubmit, approve) runs end to end in the browser. Open in Phase 3: elevator profile page (P3-001), milestones (P3-002), documents module (P3-008). **Next:** Phase 4, client portal and maintenance requests (Scenario D).
 
 Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TESTING_STRATEGY.md` §4.
 
@@ -81,15 +81,15 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 
 | Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
 |---|---|---|---|---|---|---|
-| [ ] | P3-001 | Full elevator profile: type, manufacturer, capacity, floors, speed, warranty, extensible specifications (Module C) | P0 | P2-005 | Profile page; eight statuses | Integration tests + e2e |
+| [~] | P3-001 | Full elevator profile: type, manufacturer, capacity, floors, speed, warranty, extensible specifications (Module C) | P0 | P2-005 | Profile page; eight statuses | Integration tests + e2e  **Done:** status change by an administrator (eight statuses), audited. **Open:** full profile page, warranty, specifications, status history table. |
 | [ ] | P3-002 | Milestones and progress tracking on projects | P1 | P2-004 | Progress indicator from milestones | Integration tests |
-| [ ] | P3-003 | Evidence categories: configuration, required flag, per-elevator flag (CMP-05) | P0 | Phase 2 | Admin edits categories | Integration tests |
-| [ ] | P3-004 | Completion submission tables and database guards (CMP-01, CMP-14, CMP-16) | P0 | P3-003 | One pending per project; frozen once submitted; reviewer ≠ submitter; completed status only through approval | Guard tests with raw SQL |
-| [ ] | P3-005 | "Submit Final Completion": form, photos by category, documents, preconditions (CMP-02..04, CMP-06, CMP-07) | P0 | P3-004, P1-013 | Refused while a required category or task is missing | Integration tests + e2e |
-| [ ] | P3-006 | Admin review: gallery, report, task history, four decisions (CMP-08..12) | P0 | P3-005 | Reason mandatory unless approving; effects applied in one transaction | Integration tests + e2e |
-| [ ] | P3-007 | Resubmission and submission history (CMP-13) | P0 | P3-006 | Earlier submissions stay viewable | e2e |
+| [x] | P3-003 | Evidence categories: configuration, required flag, per-elevator flag (CMP-05) | P0 | Phase 2 | Admin edits categories | Integration tests  `/admin/settings/completion-evidence`; `tests/integration/completions.test.ts`. |
+| [x] | P3-004 | Completion submission tables and database guards (CMP-01, CMP-14, CMP-16) | P0 | P3-003 | One pending per project; frozen once submitted; reviewer ≠ submitter; completed status only through approval | Guard tests with raw SQL  Guards tested with direct database writes (6 tests). |
+| [x] | P3-005 | "Submit Final Completion": form, photos by category, documents, preconditions (CMP-02..04, CMP-06, CMP-07) | P0 | P3-004, P1-013 | Refused while a required category or task is missing | Integration tests + e2e  Integration tests + e2e C1–C4. |
+| [x] | P3-006 | Admin review: gallery, report, task history, four decisions (CMP-08..12) | P0 | P3-005 | Reason mandatory unless approving; effects applied in one transaction | Integration tests + e2e  Integration tests + e2e C5–C7. |
+| [x] | P3-007 | Resubmission and submission history (CMP-13) | P0 | P3-006 | Earlier submissions stay viewable | e2e  e2e C8–C9. |
 | [ ] | P3-008 | Documents module: upload, categories, link to project or elevator (Module I) | P1 | P1-013 | Access follows the linked record | Integration tests |
-| [ ] | P3-G | **Gate:** Scenario C passes (reject → resubmit → approve) | P0 | all above | – | `tests/e2e/c-…` |
+| [x] | P3-G | **Gate:** Scenario C passes (reject → resubmit → approve) | P0 | all above | – | `tests/e2e/c-…`  `tests/e2e/scenario-c.spec.ts` (6 tests). |
 
 ---
 

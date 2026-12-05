@@ -190,8 +190,8 @@ maintenance_contract_elevators   contract_id, elevator_id
 Notes:
 
 - `projects.status` is the administrative state; `stage_id` is the position in the configurable lifecycle. They are different facts. Financial totals are computed from invoices and payments, not stored on the project.
-- `projects.status` cannot be set to `completed` or `pending_final_approval` by a generic update. A trigger allows those values only inside the completion workflow (transaction-local flag set by the service).
-- On completion approval, elevators of the project in `installation_in_progress` become `operational`, with a history row.
+- `projects.status` cannot be set to `completed` or `pending_final_approval`, nor moved out of `pending_final_approval`, by a generic update or insert. The trigger `projects_completion_status_guard` allows it only inside the completion workflow, which announces itself with the transaction-local setting `app.completion_workflow` (set by `src/modules/projects/completion.ts`).
+- On completion approval, elevators of the project in `installation_in_progress` become `operational`. The event is in the audit log (`completion.approved`); a per-elevator status history table is not built yet (P3-001).
 - "Delayed" is derived: `expected_end_date < today` and status not completed or cancelled.
 
 ## 5b. Inventory and finance (Phase 6, outline)
@@ -324,7 +324,8 @@ project_completion_reviews ⛔
 
 Rules:
 
-- Only `status` on a submission may change, exactly once, from `pending_review` (trigger). All other columns, its photos and its documents are frozen at creation.
+- Only `status` on a submission may change, exactly once, from `pending_review` (trigger `project_completion_submissions_frozen`); a submission is never deleted. Photos and documents are append-only and are accepted only in the transaction that creates their submission (trigger `completion_evidence_at_creation`, which compares the submission row's `xmin` with the current transaction).
+- A review is accepted only while its submission is `pending_review`; the service writes the review first, then closes the submission.
 - Trigger on `project_completion_reviews`: `reviewer_id` ≠ the submission's `submitted_by`.
 - Who approved a project and when is read from the `approved` review row. It is not copied onto `projects`.
 - The same `file_id` may appear in photos of consecutive submissions (carry-over on resubmission).

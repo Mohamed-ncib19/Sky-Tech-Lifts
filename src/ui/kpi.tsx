@@ -39,9 +39,20 @@ export function KpiCard({
 }
 
 // A titled block of content. Tables and lists go in one panel each.
-export function Panel({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+// `isRegion` names the block for assistive technology when a page repeats the same kind of block.
+export function Panel({
+  title,
+  actions,
+  children,
+  isRegion,
+}: {
+  title: string;
+  actions?: ReactNode;
+  children: ReactNode;
+  isRegion?: boolean;
+}) {
   return (
-    <Card>
+    <Card role={isRegion ? "region" : undefined} aria-label={isRegion ? title : undefined}>
       <VStack gap={4}>
         <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
           <Heading level={3} accessibilityLevel={2}>

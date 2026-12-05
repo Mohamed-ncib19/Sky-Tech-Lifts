@@ -4,6 +4,7 @@ import { openFile } from "@/modules/files";
 // Loaded for its file access rule: a photo attached to a task opens for whoever
 // may see that task. Every module that attaches files is imported here.
 import "@/modules/tasks";
+import "@/modules/completions";
 
 // The only way file content leaves the server. Access is checked against the
 // record the file is attached to; a file the caller may not see answers 404.

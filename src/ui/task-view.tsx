@@ -129,6 +129,9 @@ export function TaskView({ task, area, people }: { task: Task; area: Area; peopl
             <MetadataListItem label="Due date">{formatDate(task.dueDate)}</MetadataListItem>
             <MetadataListItem label="Priority">{PRIORITY_LABEL[task.priority] ?? task.priority}</MetadataListItem>
             <MetadataListItem label="Approval">{task.requiresApproval ? "Needed when done" : "Not needed"}</MetadataListItem>
+            {task.requiredForCompletion ? (
+              <MetadataListItem label="Final completion">Must be done before the project is finished</MetadataListItem>
+            ) : null}
             <MetadataListItem label="Created by">{task.createdByName}</MetadataListItem>
             {task.description ? <MetadataListItem label="Description">{task.description}</MetadataListItem> : null}
           </MetadataList>

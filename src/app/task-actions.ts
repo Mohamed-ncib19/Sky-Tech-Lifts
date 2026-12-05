@@ -36,6 +36,7 @@ export async function createTaskAction(projectId: string, _previous: FormState, 
       dueDate: optionalDate(formData, "dueDate"),
       priority: (optional(formData, "priority") ?? "normal") as never,
       requiresApproval: formData.get("requiresApproval") === "on",
+      requiredForCompletion: formData.get("requiredForCompletion") === "on",
     });
   } catch (error) {
     return failure(error);

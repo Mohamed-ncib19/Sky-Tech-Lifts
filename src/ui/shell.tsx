@@ -16,6 +16,7 @@ const always = () => true;
 const managesAccounts = (ctx: AccessContext) => can(ctx, "account.manage_employees") || can(ctx, "account.manage_admins");
 const seesProjects = (ctx: AccessContext) => can(ctx, "project.view_all") || can(ctx, "project.assign_own");
 const managesCustomers = (ctx: AccessContext) => can(ctx, "customer.manage");
+const configures = (ctx: AccessContext) => can(ctx, "completion.configure_categories");
 const followsTasks = (ctx: AccessContext) =>
   can(ctx, "task.manage") || can(ctx, "task.review") || can(ctx, "task.manage_own_projects") || can(ctx, "task.review_own_projects");
 
@@ -28,6 +29,7 @@ const NAVIGATION: Record<Area, NavItem[]> = {
     { href: "/admin/tasks", label: "Tasks", visible: followsTasks },
     { href: "/admin/customers", label: "Clients & Buildings", visible: managesCustomers },
     { href: "/admin/employees", label: "Employees", visible: managesAccounts },
+    { href: "/admin/settings/completion-evidence", label: "Settings", visible: configures },
   ],
   field: [{ href: "/field", label: "Today", exact: true, visible: always }],
   portal: [{ href: "/portal", label: "Overview", exact: true, visible: always }],

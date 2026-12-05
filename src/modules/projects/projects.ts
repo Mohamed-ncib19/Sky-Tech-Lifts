@@ -277,3 +277,45 @@ export async function getProjectFigures(ctx: AccessContext) {
     delayedProjects,
   };
 }
+
+// ───────────── Elevator status ─────────────
+
+export const ELEVATOR_STATUSES = [
+  "planned",
+  "in_procurement",
+  "manufacturing",
+  "ready_for_delivery",
+  "installation_in_progress",
+  "operational",
+  "under_maintenance",
+  "out_of_service",
+] as const;
+
+const elevatorStatusSchema = z.object({
+  elevatorId: z.string().refine(isUuid, "Unknown elevator."),
+  status: z.enum(ELEVATOR_STATUSES, { error: "Choose a status." }),
+});
+
+// Where an elevator of a project stands, from planning to service. Approving the
+// final completion moves the ones being installed to "operational" by itself.
+export async function setElevatorStatus(ctx: AccessContext, input: z.input<typeof elevatorStatusSchema>) {
+  if (!can(ctx, "project.create")) throw new ForbiddenError();
+  const data = parseInput(elevatorStatusSchema, input);
+  return prisma.$transaction(async (tx) => {
+    const elevator = await tx.elevator.findFirst({
+      where: { id: data.elevatorId, project: projectScope(ctx) },
+      select: { id: true, status: true, reference: true, projectId: true },
+    });
+    if (!elevator) throw new NotFoundError();
+    if (elevator.status === data.status) return elevator;
+    await tx.elevator.update({ where: { id: elevator.id }, data: { status: data.status } });
+    await writeAudit(tx, {
+      actorId: ctx.userId,
+      action: "elevator.status_changed",
+      entityType: "elevator",
+      entityId: elevator.id,
+      changes: { from: elevator.status, to: data.status },
+    });
+    return { ...elevator, status: data.status };
+  });
+}
