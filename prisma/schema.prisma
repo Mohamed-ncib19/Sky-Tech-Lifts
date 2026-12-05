@@ -229,3 +229,120 @@ model SystemSetting {
 
   @@map("system_settings")
 }
+
+// ───────────── Customers, buildings, projects, elevators ─────────────
+
+model Customer {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  customerType String?   @map("customer_type")
+  phone        String?
+  email        String?
+  address      String?
+  city         String?
+  notes        String?
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz
+  createdById  String?   @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  buildings Building[]
+  projects  Project[]
+
+  @@map("customers")
+}
+
+model Building {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId   String    @map("customer_id") @db.Uuid
+  name         String
+  buildingType String?   @map("building_type")
+  address      String?
+  city         String?
+  contactName  String?   @map("contact_name")
+  contactPhone String?   @map("contact_phone")
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer  Customer   @relation(fields: [customerId], references: [id])
+  projects  Project[]
+  elevators Elevator[]
+
+  // Target of composite foreign keys: a record that names a building and a
+  // customer can only name a building of that customer.
+  @@unique([id, customerId])
+  @@index([customerId])
+  @@map("buildings")
+}
+
+model ProjectStage {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String  @unique
+  label     String
+  sortOrder Int     @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
+
+  projects Project[]
+
+  @@map("project_stages")
+}
+
+model Project {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference       String    @unique
+  name            String
+  description     String?
+  customerId      String    @map("customer_id") @db.Uuid
+  buildingId      String    @map("building_id") @db.Uuid
+  managerId       String?   @map("manager_id") @db.Uuid
+  stageId         String    @map("stage_id") @db.Uuid
+  status          String    @default("active")
+  startDate       DateTime? @map("start_date") @db.Date
+  expectedEndDate DateTime? @map("expected_end_date") @db.Date
+  contractValue   Decimal?  @map("contract_value") @db.Decimal(14, 3)
+  currency        String    @default("TND")
+  completedAt     DateTime? @map("completed_at") @db.Timestamptz
+  createdById     String?   @map("created_by") @db.Uuid
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer  Customer     @relation(fields: [customerId], references: [id])
+  building  Building     @relation(fields: [buildingId, customerId], references: [id, customerId])
+  stage     ProjectStage @relation(fields: [stageId], references: [id])
+  elevators Elevator[]
+
+  @@index([customerId])
+  @@index([status])
+  @@map("projects")
+}
+
+model Elevator {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference          String    @unique
+  serialNumber       String?   @map("serial_number")
+  buildingId         String    @map("building_id") @db.Uuid
+  projectId          String?   @map("project_id") @db.Uuid
+  elevatorType       String?   @map("elevator_type")
+  manufacturer       String?
+  model              String?
+  capacityKg         Int?      @map("capacity_kg")
+  capacityPassengers Int?      @map("capacity_passengers")
+  floorsServed       Int?      @map("floors_served")
+  speedMps           Decimal?  @map("speed_mps") @db.Decimal(4, 2)
+  installationDate   DateTime? @map("installation_date") @db.Date
+  warrantyStart      DateTime? @map("warranty_start") @db.Date
+  warrantyEnd        DateTime? @map("warranty_end") @db.Date
+  specifications     Json      @default("{}")
+  status             String    @default("planned")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  building Building @relation(fields: [buildingId], references: [id])
+  project  Project? @relation(fields: [projectId], references: [id])
+
+  @@index([projectId])
+  @@index([buildingId])
+  @@map("elevators")
+}

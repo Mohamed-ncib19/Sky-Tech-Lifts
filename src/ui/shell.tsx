@@ -15,11 +15,16 @@ type NavItem = { href: string; label: string; exact?: boolean; visible: (ctx: Ac
 const always = () => true;
 const managesAccounts = (ctx: AccessContext) => can(ctx, "account.manage_employees") || can(ctx, "account.manage_admins");
 
+const seesProjects = (ctx: AccessContext) => can(ctx, "project.view_all") || can(ctx, "project.assign_own");
+const managesCustomers = (ctx: AccessContext) => can(ctx, "customer.manage");
+
 // Sidebar order follows the specification (§6). A module is listed only once it
 // exists and only for people allowed to use it: there are no dead links.
 const NAVIGATION: Record<Area, NavItem[]> = {
   admin: [
     { href: "/admin", label: "Dashboard", exact: true, visible: always },
+    { href: "/admin/projects", label: "Projects", visible: seesProjects },
+    { href: "/admin/customers", label: "Clients & Buildings", visible: managesCustomers },
     { href: "/admin/employees", label: "Employees", visible: managesAccounts },
   ],
   field: [{ href: "/field", label: "Today", exact: true, visible: always }],

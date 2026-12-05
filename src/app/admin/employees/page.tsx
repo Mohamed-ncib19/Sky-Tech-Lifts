@@ -5,6 +5,7 @@ import { requireArea } from "@/server/auth/session";
 import { listEmployees } from "@/server/services/accounts";
 import { PageHeader } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
+import { orNotFound } from "../form-helpers";
 
 export const metadata: Metadata = { title: "Employees" };
 
@@ -12,7 +13,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeS
 
 export default async function UsersPage() {
   const session = await requireArea("admin");
-  const employees = await listEmployees(session.ctx);
+  const employees = await orNotFound(listEmployees(session.ctx));
 
   return (
     <>

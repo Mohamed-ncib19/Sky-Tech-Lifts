@@ -33,6 +33,8 @@ export class LocalFileStorage implements FileStorage {
 
 let storage: FileStorage | undefined;
 
+// The directory is chosen at run time and lies outside the application bundle,
+// so the bundler must not try to trace it.
 export function getStorage(): FileStorage {
-  return (storage ??= new LocalFileStorage(path.resolve(process.env.STORAGE_DIR ?? ".storage")));
+  return (storage ??= new LocalFileStorage(path.resolve(/* turbopackIgnore: true */ process.env.STORAGE_DIR ?? ".storage")));
 }

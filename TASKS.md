@@ -6,7 +6,7 @@ Single source of truth for implementation progress. Updated after every mileston
 **Priority:** P0 must have for the phase gate · P1 should have · P2 can follow
 A task is `[x]` only when its verification has been run and passed. Generated code alone does not count.
 
-**Current phase:** 1 (foundation) — core complete, three items open. **Next:** P1-019, then Phase 2 from P2-001.
+**Current phase:** 2 (projects and people) — first vertical slice done (customer → building → project → elevators → dashboard). **Next:** P2-008 (project assignments), then P2-011 (task state machine).
 
 Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TESTING_STRATEGY.md` §4.
 
@@ -34,13 +34,15 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 | [x] | P1-016 | Sign-in, change-password, invitation and reset screens | P0 | P1-007 | Clear errors; works on a phone | e2e tests 3, 5, 8, 9 |
 | [x] | P1-017 | Employees module screens (list, add, detail) | P0 | P1-010, P1-015 | Admin creates a chief; chief cannot open it | e2e tests 4, 6, 7 |
 | [x] | P1-018 | Notifications page and unread counter | P1 | P1-014, P1-015 | Opening a notification marks it read and follows its link | `notifications.test.ts`; page renders in e2e run |
-| [ ] | P1-019 | Dashboard foundation: KPI card, status badge, activity feed components on real data | P0 | P1-015 | Reusable components; no hardcoded numbers (Module A) | Component renders counts from the database in e2e |
+| [x] | P1-019 | Dashboard foundation: KPI card, status badge and project lists on real data | P0 | P1-015 | Reusable components; no hardcoded numbers; figures hidden without permission (DSH-01, DSH-05, DSH-06) | `projects.test.ts` "admin dashboard"; e2e "the dashboard shows figures counted from the database" |
 | [ ] | P1-020 | Role and permission configuration screen (Super Admin) | P1 | P1-008 | Matrix editable; changes audited (RBAC-02) | Integration + e2e test |
 | [ ] | P1-021 | Authorization suite that enumerates every server entry point | P1 | P1-017 | Suite fails when an entry point has no test | `tests/integration/authorization.test.ts` |
 | [ ] | P1-022 | Continuous integration (lint, types, unit, integration) | P2 | P1-004 | Pipeline green on push | CI run |
 | [x] | P1-023 | README with setup instructions | P0 | P1-004 | A new developer can run the app from the README | Commands in README executed in this session |
 
-**Phase 1 gate:** sign-in, role separation, immediate deactivation and private files proven by tests. **Met** (131 unit and integration tests, 9 end-to-end tests). P1-019..P1-022 remain open and do not block Phase 2.
+**Phase 1 gate:** sign-in, role separation, immediate deactivation and private files proven by tests. **Met.** P1-020..P1-022 remain open and do not block Phase 2.
+
+**Suite totals on 2026-12-05:** 153 unit and integration tests, 15 end-to-end tests, all passing; type check, lint and production build clean.
 
 ---
 
@@ -48,13 +50,13 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 
 | Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
 |---|---|---|---|---|---|---|
-| [ ] | P2-001 | Customers and contact persons (Module D) | P0 | Phase 1 | Create, edit, list, archive; audited | Integration tests + e2e |
-| [ ] | P2-002 | Buildings linked to customers | P0 | P2-001 | A customer has many buildings | Integration tests |
-| [ ] | P2-003 | Projects: reference, customer, building, manager, dates, contract value, status (Module B) | P0 | P2-002, P1-012 | Create a project, see it in the list, open its detail | Integration tests + e2e (first vertical slice) |
-| [ ] | P2-004 | Configurable project stages and milestones | P0 | P2-003 | Stage list editable; a project moves through stages; history kept | Integration tests |
-| [ ] | P2-005 | Elevator records linked to project and building (minimal profile) | P0 | P2-003 | Several elevators per project; status shown | Integration tests |
+| [~] | P2-001 | Customers and contact persons (Module D) | P0 | Phase 1 | Create, edit, list, archive; audited. **Done:** create, list, detail, audit. **Open:** edit, archive, contact persons | `projects.test.ts` "customers and buildings"; e2e phase 2 |
+| [x] | P2-002 | Buildings linked to customers | P0 | P2-001 | A customer has many buildings; a project cannot name a building of another customer (service check and composite foreign key) | `projects.test.ts`; e2e phase 2 |
+| [x] | P2-003 | Projects: reference, customer, building, dates, contract value, status (Module B) | P0 | P2-002, P1-012 | Create a project, see it in the list, open its detail; contract value hidden without the right; unassigned people see nothing (PRJ-05). Manager is set with assignments (P2-008) | `projects.test.ts` "projects"; e2e phase 2 |
+| [~] | P2-004 | Configurable project stages and milestones | P0 | P2-003 | Stage list editable; a project moves through stages; history kept. **Done:** stage table seeded with the 11 default stages; a new project starts at the first. **Open:** moving between stages, history, editing the list, milestones | Integration tests |
+| [x] | P2-005 | Elevator records linked to project and building (minimal profile) | P0 | P2-003 | Several elevators per project, each with its own reference; status shown; eight statuses enforced by the database (ELV-02, ELV-03) | `projects.test.ts` "elevators"; e2e phase 2 |
 | [ ] | P2-006 | Project list with search and filters; header search | P1 | P2-003 | Filter by status, customer, manager | e2e |
-| [ ] | P2-007 | Project detail tabs: overview, elevators, tasks, team, documents, finance, activity | P0 | P2-003 | Tabs show real data; empty states where a module is not built | e2e |
+| [~] | P2-007 | Project detail sections: overview, elevators, tasks, team, documents, finance, activity | P0 | P2-003 | Sections show real data. **Done:** overview, elevators. **Open:** the others, each with its module | e2e phase 2 |
 | [ ] | P2-008 | Project assignments: assign and reassign chief, manager, technicians, with history | P0 | P2-003, P1-010 | Reassignment keeps the old row; chief notified (CHF-05, CHF-06) | Integration tests |
 | [ ] | P2-009 | Project scope in every query (assigned projects only) | P0 | P2-008 | Chief B cannot read project of chief A: "not found" | Scope suite |
 | [ ] | P2-010 | Field dashboard: my projects, my tasks by state, overdue, deadlines, activity (CHF-11..13) | P0 | P2-008, P2-012 | Shows only the chief's own work | e2e Scenario A |
@@ -65,7 +67,9 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 | [ ] | P2-015 | Admin task views and statistics (TSK-11..13) | P1 | P2-012 | By project, by chief, overdue, blocked, upcoming | e2e |
 | [ ] | P2-016 | Daily job: deadline and overdue notifications without duplicates | P1 | P2-012 | Second run on the same day creates nothing | Integration tests |
 | [ ] | P2-017 | Chief work and performance history page (CHF-09) | P2 | P2-012 | Counts of projects, tasks, approvals, rejections | e2e |
-| [ ] | P2-018 | Admin dashboard KPIs: active projects, delayed projects, upcoming deadlines, recent activity | P1 | P2-003, P1-019 | Numbers match the database | Integration tests |
+| [~] | P2-018 | Admin dashboard KPIs: active projects, delayed projects, upcoming deadlines, recent activity | P1 | P2-003, P1-019 | Numbers match the database. **Done:** active, delayed, completed projects; elevators; installations in progress; recent and delayed lists. **Open:** upcoming deadlines, activity feed | `projects.test.ts` "admin dashboard" |
+| [ ] | P2-019 | Activity feed (dashboard and project detail) read from the audit log | P1 | P2-003 | Shows who did what, newest first, within the viewer's scope | Integration tests + e2e |
+| [ ] | P2-020 | Elevators list page across projects (sidebar entry "Elevators") | P1 | P2-005 | Filter by status and building | e2e |
 | [ ] | P2-G | **Gate:** Scenario A and Scenario B pass end to end | P0 | all above | – | `tests/e2e/a-…`, `tests/e2e/b-…` |
 
 ---

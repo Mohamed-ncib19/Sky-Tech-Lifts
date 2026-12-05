@@ -2,6 +2,30 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-05 — Phase 2, first vertical slice
+
+### Added
+- Customers and buildings: add a customer, add its buildings, list and detail pages ("Clients & Buildings").
+- Projects: create with an automatic reference (`PRJ-2026-0001`), customer, building, dates and contract value; list with stage, status and a "Delayed" marker; detail page.
+- Elevators: add elevators to a project, each with its own reference (`ELV-2026-0001`) and one of the eight statuses.
+- Default project lifecycle: eleven configurable stages seeded by migration.
+- Dashboard: reusable KPI cards (active, delayed and completed projects, elevators, installations in progress), recent projects, delayed projects, employee counts. Every figure is counted from the database and hidden from roles without the permission.
+- Permission `customer.manage`; the seed now grants a permission that is new to the catalogue to the roles whose defaults include it, without touching a customised matrix.
+- Money shown from exact decimal text (`485 000.500 TND`); contract value hidden from people without project-management or finance rights.
+
+### Verified
+- 153 unit and integration tests and 15 end-to-end browser tests pass.
+- Type check, lint and production build clean. The built application was started against the development database: sign-in page 200, protected page redirects to sign-in, file route 404 without a session.
+- `pnpm db:seed` executed against the development database.
+
+### Fixed
+- A page whose data the viewer may not see now answers "not found" instead of an error page (employees list for non-administrators).
+- Production build no longer traces the whole project because of the storage directory.
+
+### Known gaps in this slice
+- Customers: no edit, archive or contact persons yet. Projects: no edit, stage change, manager or team yet (next tasks).
+- Until project assignments exist, a person without "view every project" sees only projects they manage, which today means none.
+
 ## 2026-12-05 — Phase 1 foundation
 
 ### Added

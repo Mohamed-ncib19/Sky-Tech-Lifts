@@ -69,3 +69,23 @@ describe("loadAccessContext", () => {
     expect(ctx.permissions.has("completion.submit")).toBe(true);
   });
 });
+
+describe("a permission added to the catalogue later", () => {
+  it("is granted to the roles whose default matrix includes it, without touching other grants", async () => {
+    // Simulate an installation made before "customer.manage" existed.
+    const permission = await prisma.permission.findUniqueOrThrow({ where: { key: "customer.manage" } });
+    await prisma.rolePermission.deleteMany({ where: { permissionId: permission.id } });
+    await prisma.permission.delete({ where: { id: permission.id } });
+    // ...on which finance had been given an extra permission by a Super Admin.
+    const finance = await prisma.role.findUniqueOrThrow({ where: { key: "finance" } });
+    const auditView = await prisma.permission.findUniqueOrThrow({ where: { key: "audit.view" } });
+    await prisma.rolePermission.create({ data: { roleId: finance.id, permissionId: auditView.id } });
+
+    await syncAccessControl(prisma);
+
+    expect(await permissionKeysOf("admin")).toContain("customer.manage");
+    expect(await permissionKeysOf("project_chief")).not.toContain("customer.manage");
+    expect(await permissionKeysOf("finance")).toEqual(["audit.view", "finance.manage", "finance.view"]);
+    await seedAccessControl();
+  });
+});

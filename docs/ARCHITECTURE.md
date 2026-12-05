@@ -168,6 +168,7 @@ Notes:
 ```
 system.settings.manage      role.manage
 account.manage_admins       account.manage_employees     account.manage_clients
+customer.manage
 project.view_all            project.create               project.archive
 project.assign              project.assign_own
 task.manage                 task.manage_own_projects     task.execute

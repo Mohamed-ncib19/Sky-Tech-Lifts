@@ -2,7 +2,7 @@ import { prisma } from "@/server/db";
 import { syncAccessControl } from "@/server/services/access-control";
 
 // Reference data that survives a reset (seeded once per test file).
-const KEEP = ["_prisma_migrations", "roles", "permissions", "role_permissions"];
+const KEEP = ["_prisma_migrations", "roles", "permissions", "role_permissions", "project_stages"];
 
 // Empties every business table. Runs with triggers disabled so append-only
 // tables can be cleared here, and only here.

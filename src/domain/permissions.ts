@@ -7,6 +7,7 @@ export const PERMISSIONS = {
   "account.manage_admins": "Create and manage administrator accounts",
   "account.manage_employees": "Create and manage employee accounts (chiefs, technicians, managers, finance)",
   "account.manage_clients": "Create and manage client accounts",
+  "customer.manage": "Create and edit customers and their buildings",
   "project.view_all": "View every project",
   "project.create": "Create and edit projects",
   "project.archive": "Archive (delete) projects",
@@ -53,6 +54,7 @@ export const ROLE_KEYS = Object.keys(ROLES) as RoleKey[];
 const ADMIN_PERMISSIONS: PermissionKey[] = [
   "account.manage_employees",
   "account.manage_clients",
+  "customer.manage",
   "project.view_all",
   "project.create",
   "project.archive",
