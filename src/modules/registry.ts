@@ -71,9 +71,9 @@ export const MODULES = {
     entries: [],
   },
   dashboard: {
-    purpose: "Figures of the administration dashboard, composed from other modules",
+    purpose: "Figures and the 'needs you' list of the administration dashboard, composed from other modules",
     tables: [],
-    dependsOn: ["projects", "identity"],
+    dependsOn: ["projects", "identity", "tasks", "completions"],
     entries: [],
   },
 } as const;

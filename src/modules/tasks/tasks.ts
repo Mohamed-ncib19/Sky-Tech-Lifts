@@ -6,6 +6,7 @@ import {
   type TaskActor,
   type TaskStatus,
 } from "@/domain/task-state";
+import type { PermissionKey } from "@/domain/permissions";
 import type { Prisma } from "@/generated/prisma/client";
 import { registerFileAccessRule, storeFile } from "@/modules/files";
 import { findAssignableUser, listActiveUserIdsWithPermission } from "@/modules/identity";
@@ -438,6 +439,64 @@ export async function listTasks(ctx: AccessContext, filter: { status?: TaskStatu
     include: listRow,
   });
   return tasks.map(toRow);
+}
+
+// Tasks waiting for a decision the caller is allowed to take (dashboard,
+// "needs you"): work to approve, blocked work and tasks nobody holds. Holders
+// of the general permission get every project; holders of the "own projects"
+// permission get the projects they manage. A person never reviews their own task.
+export async function listTasksNeedingAttention(ctx: AccessContext) {
+  const managed: Prisma.ProjectWhereInput = {
+    ...projectScope(ctx),
+    assignments: { some: { userId: ctx.userId, assignmentRole: "manager", endedAt: null } },
+  };
+  const within = (general: PermissionKey, own: PermissionKey): Prisma.ProjectWhereInput | null =>
+    can(ctx, general) ? projectScope(ctx) : can(ctx, own) ? managed : null;
+  const reviewable = within("task.review", "task.review_own_projects");
+  const manageable = within("task.manage", "task.manage_own_projects");
+
+  const [toReview, blocked, unassigned] = await Promise.all([
+    reviewable
+      ? prisma.task.findMany({
+          where: { status: "pending_approval", project: reviewable, NOT: { assigneeId: ctx.userId } },
+          orderBy: byDeadline,
+          include: listRow,
+        })
+      : [],
+    manageable
+      ? prisma.task.findMany({
+          where: { status: "blocked", project: manageable },
+          orderBy: byDeadline,
+          include: { ...listRow, history: { where: { toStatus: "blocked" }, orderBy: { createdAt: "desc" }, take: 1, select: { note: true } } },
+        })
+      : [],
+    manageable
+      ? prisma.task.findMany({
+          where: { assigneeId: null, status: { not: "completed" }, project: manageable },
+          orderBy: byDeadline,
+          include: listRow,
+        })
+      : [],
+  ]);
+  return {
+    toReview: toReview.map(toRow),
+    blocked: blocked.map((task) => ({ ...toRow(task), blockedReason: task.history[0]?.note ?? null })),
+    unassigned: unassigned.map(toRow),
+  };
+}
+
+// How many tasks each project has, among the tasks the caller may see
+// (project list: progress of each project).
+export async function summarizeTasksByProject(ctx: AccessContext) {
+  const groups = await prisma.task.groupBy({ by: ["projectId", "status"], where: taskScope(ctx), _count: { _all: true } });
+  const summary: Record<string, { total: number; completed: number; open: number }> = {};
+  for (const group of groups) {
+    const entry = (summary[group.projectId] ??= { total: 0, completed: 0, open: 0 });
+    entry.total += group._count._all;
+    if (group.status === "completed") entry.completed += group._count._all;
+    else entry.open += group._count._all;
+  }
+  return summary;
 }
 
 // Whether the caller may create and assign tasks on a project they already see.

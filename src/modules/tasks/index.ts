@@ -11,11 +11,13 @@ export {
   listOpenRequiredTasks,
   listProjectTasks,
   listTasks,
+  listTasksNeedingAttention,
   mayManageTasks,
   rejectTask,
   reportTaskProgress,
   resumeTask,
   startTask,
+  summarizeTasksByProject,
   unblockTask,
   type TaskInput,
 } from "./tasks";

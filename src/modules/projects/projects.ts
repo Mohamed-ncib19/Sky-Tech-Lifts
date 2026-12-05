@@ -128,11 +128,17 @@ export async function listProjects(ctx: AccessContext) {
       customer: { select: { name: true } },
       building: { select: { name: true } },
       stage: { select: { label: true } },
+      assignments: {
+        where: { assignmentRole: "chief", endedAt: null },
+        take: 1,
+        select: { user: { select: { employeeProfile: { select: { fullName: true } } } } },
+      },
       _count: { select: { elevators: true } },
     },
   });
   const today = startOfToday();
   return rows.map((p) => ({
+    chiefName: p.assignments[0]?.user.employeeProfile?.fullName ?? null,
     id: p.id,
     reference: p.reference,
     name: p.name,
@@ -276,6 +282,42 @@ export async function getProjectFigures(ctx: AccessContext) {
     recentProjects,
     delayedProjects,
   };
+}
+
+// Projects waiting for a decision the caller is allowed to take (dashboard,
+// "needs you"): open projects nobody leads, and open projects past their
+// expected completion date. For holders of `project.assign` every project;
+// for holders of `project.assign_own` the projects they manage.
+export async function listProjectsNeedingAttention(ctx: AccessContext) {
+  const scope: Prisma.ProjectWhereInput | null = can(ctx, "project.assign")
+    ? projectScope(ctx)
+    : can(ctx, "project.assign_own")
+      ? { ...projectScope(ctx), assignments: { some: { userId: ctx.userId, assignmentRole: "manager", endedAt: null } } }
+      : null;
+  if (!scope) return { withoutChief: [], late: [] };
+  const row = { id: true, name: true, reference: true, expectedEndDate: true, customer: { select: { name: true } } } as const;
+  const [withoutChief, late] = await Promise.all([
+    prisma.project.findMany({
+      where: {
+        AND: [scope, { status: { in: ["draft", "active", "on_hold"] } }, { assignments: { none: { assignmentRole: "chief", endedAt: null } } }],
+      },
+      orderBy: [{ expectedEndDate: { sort: "asc", nulls: "last" } }, { reference: "asc" }],
+      select: row,
+    }),
+    prisma.project.findMany({
+      where: { AND: [scope, delayedProjectFilter()] },
+      orderBy: [{ expectedEndDate: "asc" }, { reference: "asc" }],
+      select: row,
+    }),
+  ]);
+  const toItem = (p: (typeof late)[number]) => ({
+    id: p.id,
+    name: p.name,
+    reference: p.reference,
+    customerName: p.customer.name,
+    expectedEndDate: p.expectedEndDate,
+  });
+  return { withoutChief: withoutChief.map(toItem), late: late.map(toItem) };
 }
 
 // ───────────── Elevator status ─────────────

@@ -20,6 +20,7 @@ export {
   getProject,
   getProjectFigures,
   listProjects,
+  listProjectsNeedingAttention,
   setElevatorStatus,
   type ElevatorInput,
   type ProjectInput,
