@@ -2,6 +2,19 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Project list: search and filters (P2-006)
+
+### Added
+- The project list has a search (project name, reference, customer) and filters by status, customer and the person who manages or leads the project. They live in the address, so a narrowed list can be bookmarked.
+- The filter is always added to what the viewer may see, never in place of it.
+
+### Verified
+- 6 service tests (`project-list.test.ts`); in a browser, run alone: `tests/e2e/project-list.spec.ts`, 1 of 1.
+- The filtered reads are in the statement-count and index tests.
+
+### Not done
+- The search by words reads every visible project (no text index); fine at hundreds of projects, to revisit with list paging (P7-007). The header search across projects, tasks and customers is X-006.
+
 ## 2026-12-06 — Project stages: moves, history, the list itself (P2-004)
 
 ### Added

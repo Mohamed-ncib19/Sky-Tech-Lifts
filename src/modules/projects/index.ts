@@ -20,11 +20,13 @@ export {
   getElevator,
   getProject,
   getProjectFigures,
+  listProjectFilterOptions,
   listProjects,
   listProjectsNeedingAttention,
   setElevatorStatus,
   type ElevatorInput,
   type ProjectInput,
+  type ProjectListFilter,
 } from "./projects";
 export {
   addProjectStage,

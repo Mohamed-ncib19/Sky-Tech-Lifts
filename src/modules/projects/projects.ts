@@ -1,3 +1,4 @@
+import { PROJECT_STATUS_KEYS } from "@/domain/project";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma, type Tx } from "@/server/db";
@@ -122,9 +123,40 @@ export async function createProject(ctx: AccessContext, input: ProjectInput) {
   });
 }
 
-export async function listProjects(ctx: AccessContext) {
+const optionalId = z.string().refine(isUuid, "Unknown filter value.").optional();
+const listFilterSchema = z.object({
+  // Words looked for in the name, the reference and the customer's name.
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((value) => value || undefined),
+  status: z.enum(PROJECT_STATUS_KEYS).optional(),
+  customerId: optionalId,
+  // A person who manages or leads the project now.
+  personId: optionalId,
+});
+export type ProjectListFilter = z.input<typeof listFilterSchema>;
+
+const LEADS = ["manager", "chief"];
+
+// The projects the caller may see, newest first, narrowed by the filter. The
+// filter is added to the caller's scope, never in place of it.
+export async function listProjects(ctx: AccessContext, rawFilter: ProjectListFilter = {}) {
+  const filter = parseInput(listFilterSchema, rawFilter);
+  // "%", "_" and "\" mean something in a database pattern: here they are plain text.
+  const words = filter.q ? ({ contains: filter.q.replace(/[\\%_]/g, (char) => `\\${char}`), mode: "insensitive" } as const) : undefined;
   const rows = await prisma.project.findMany({
-    where: projectScope(ctx),
+    where: {
+      AND: [
+        projectScope(ctx),
+        words ? { OR: [{ name: words }, { reference: words }, { customer: { name: words } }] } : {},
+        filter.personId ? { assignments: { some: { userId: filter.personId, endedAt: null, assignmentRole: { in: LEADS } } } } : {},
+      ],
+      status: filter.status,
+      customerId: filter.customerId,
+    },
     orderBy: [{ createdAt: "desc" }, { reference: "desc" }],
     include: {
       customer: { select: { name: true } },
@@ -152,6 +184,24 @@ export async function listProjects(ctx: AccessContext) {
     elevatorCount: p._count.elevators,
     delayed: OPEN_STATUSES.includes(p.status) && p.expectedEndDate !== null && p.expectedEndDate < today,
   }));
+}
+
+// What the list can be narrowed by: the customers of the caller's projects and
+// the people who manage or lead them now.
+export async function listProjectFilterOptions(ctx: AccessContext) {
+  const [customers, people] = await Promise.all([
+    prisma.project.findMany({ where: projectScope(ctx), distinct: ["customerId"], select: { customer: { select: { id: true, name: true } } } }),
+    prisma.projectAssignment.findMany({
+      where: { endedAt: null, assignmentRole: { in: LEADS }, project: projectScope(ctx) },
+      distinct: ["userId"],
+      select: { userId: true, user: { select: { employeeProfile: { select: { fullName: true } } } } },
+    }),
+  ]);
+  const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
+  return {
+    customers: customers.map((row) => row.customer).sort(byName),
+    people: people.map((row) => ({ id: row.userId, name: row.user.employeeProfile?.fullName ?? "Unknown" })).sort(byName),
+  };
 }
 
 export async function getProject(ctx: AccessContext, projectId: string) {

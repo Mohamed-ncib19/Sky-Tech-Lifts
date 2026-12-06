@@ -246,6 +246,7 @@ Integration (`tests/integration/live.test.ts`): an announcement leaves the datab
 | MNT-01 (contracts, planned inspections), MRQ-03 (related contracts) | `tests/unit/maintenance-contract.test.ts`, `tests/integration/maintenance-contracts.test.ts`, `tests/e2e/scenario-h.spec.ts` (self-contained, 4 tests) |
 | CUS-01 (edit, contact persons, archive) | `tests/unit/customer.test.ts`, `tests/integration/customers.test.ts`, `tests/e2e/customers.spec.ts` (self-contained, 3 tests) |
 | PRJ-02 (stage moves, history, configurable list) | `tests/integration/project-stages.test.ts`, `tests/e2e/project-stages.spec.ts` (self-contained, 3 tests) |
+| Project list search and filters (P2-006) | `tests/integration/project-list.test.ts`, `tests/e2e/project-list.spec.ts` (self-contained, 1 test) |
 | RBAC-01..10 | Role matrix; scope suite; client isolation suite |
 | NTF-01..06 | Notification tests; scenario steps |
 | DAT-01..04, NFR-01..08 | Integration and guard tests |
