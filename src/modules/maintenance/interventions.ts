@@ -17,7 +17,8 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors"
 import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
-import { nameOf, person, startOfToday, timeOf, timeValue, whenText } from "./shared";
+import { myReportOf } from "./reports";
+import { mine, nameOf, person, startOfToday, timeOf, timeValue, whenText } from "./shared";
 
 // Maintenance visits ("interventions"): the appointment and who carries it out
 // (MRQ-07..09, MRQ-11..13). The visit is created when the appointment is
@@ -329,12 +330,6 @@ export async function listMaintenanceAssignees(ctx: AccessContext) {
   return people.filter((entry) => allowed.includes(entry.id)).map(({ id: userId, fullName, jobTitle }) => ({ id: userId, fullName, jobTitle }));
 }
 
-// The visits a person carries out: theirs only. The filter is part of the query.
-const mine = (ctx: AccessContext): Prisma.MaintenanceInterventionWhereInput => ({
-  status: { not: "cancelled" },
-  assignments: { some: { assigneeId: ctx.userId, endedAt: null } },
-});
-
 const visitSelect = {
   id: true,
   reference: true,
@@ -401,6 +396,8 @@ export async function getMyIntervention(ctx: AccessContext, interventionId: stri
     where: { id: interventionId, ...mine(ctx) },
     select: {
       ...visitSelect,
+      startedAt: true,
+      endedAt: true,
       assignments: { where: { endedAt: null }, select: { internalNotes: true, assignedAt: true, assignedBy: person } },
       request: {
         select: {
@@ -417,6 +414,10 @@ export async function getMyIntervention(ctx: AccessContext, interventionId: stri
   const assignment = row.assignments[0];
   return {
     ...visitFor(row),
+    startedAt: row.startedAt,
+    endedAt: row.endedAt,
+    // The report in hand, its photographs and the versions already sent (MEX-03, MEX-09).
+    ...(await myReportOf(row.id)),
     preferredDate: row.request.preferredDate,
     internalNotes: assignment?.internalNotes ?? null,
     assignedAt: assignment?.assignedAt ?? null,

@@ -24,6 +24,7 @@ import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
 import { OPEN_INTERVENTION_STATUSES } from "@/domain/maintenance-intervention";
+import { completedVisitsForClient, visitsWithReports } from "./reports";
 import { dayFormat, nameOf, person, startOfToday, timeOf, timeValue, type Person } from "./shared";
 
 // Maintenance requests (CLP-08..13, MRQ-01): what a client asks for, and what
@@ -465,6 +466,8 @@ export async function getPortalRequest(ctx: AccessContext, requestId: string) {
     attachments: attachmentsOf(row),
     events: await eventsOf(row.id, true),
     messages: await messagesOf(row.id, "client", true),
+    // The completed visits, as far as a client reads them.
+    visits: await completedVisitsForClient(row.id),
   };
 }
 
@@ -513,6 +516,8 @@ export async function getMaintenanceRequest(ctx: AccessContext, requestId: strin
     internalNotes: await messagesOf(row.id, "internal"),
     visit: visitOf(row),
     schedule: await scheduleOf(row.id),
+    // Every visit of the request with the reports sent for it.
+    visits: await visitsWithReports(row.id),
   };
 }
 

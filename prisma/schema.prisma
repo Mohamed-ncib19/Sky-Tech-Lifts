@@ -31,45 +31,48 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  createdBy       User?  @relation("UserCreatedBy", fields: [createdById], references: [id])
-  deactivatedBy   User?  @relation("UserDeactivatedBy", fields: [deactivatedById], references: [id])
-  createdUsers    User[] @relation("UserCreatedBy")
+  createdBy        User?  @relation("UserCreatedBy", fields: [createdById], references: [id])
+  deactivatedBy    User?  @relation("UserDeactivatedBy", fields: [deactivatedById], references: [id])
+  createdUsers     User[] @relation("UserCreatedBy")
   deactivatedUsers User[] @relation("UserDeactivatedBy")
 
-  sessions        Session[]
-  tokens          AccountToken[]     @relation("TokenUser")
-  issuedTokens    AccountToken[]     @relation("TokenCreatedBy")
-  roleAssignments UserRoleAssignment[] @relation("RoleAssignmentUser")
-  rolesAssigned   UserRoleAssignment[] @relation("RoleAssignmentAssignedBy")
-  rolesRevoked    UserRoleAssignment[] @relation("RoleAssignmentRevokedBy")
-  employeeProfile EmployeeProfile?
-  clientUser      ClientUser?
-  notifications   Notification[]
-  maintenanceRequests    MaintenanceRequest[]           @relation("MaintenanceRequestSubmittedBy")
+  sessions               Session[]
+  tokens                 AccountToken[]                  @relation("TokenUser")
+  issuedTokens           AccountToken[]                  @relation("TokenCreatedBy")
+  roleAssignments        UserRoleAssignment[]            @relation("RoleAssignmentUser")
+  rolesAssigned          UserRoleAssignment[]            @relation("RoleAssignmentAssignedBy")
+  rolesRevoked           UserRoleAssignment[]            @relation("RoleAssignmentRevokedBy")
+  employeeProfile        EmployeeProfile?
+  clientUser             ClientUser?
+  notifications          Notification[]
+  maintenanceRequests    MaintenanceRequest[]            @relation("MaintenanceRequestSubmittedBy")
   maintenanceAttachments MaintenanceRequestAttachment[]
   maintenanceMessages    MaintenanceRequestMessage[]
   maintenanceEvents      MaintenanceEvent[]
-  interventionsCreated   MaintenanceIntervention[]      @relation("InterventionCreatedBy")
-  maintenanceAssignments MaintenanceAssignment[]        @relation("MaintenanceAssignee")
-  maintenanceAssigned    MaintenanceAssignment[]        @relation("MaintenanceAssignedBy")
-  maintenanceUnassigned  MaintenanceAssignment[]        @relation("MaintenanceAssignmentEndedBy")
+  interventionsCreated   MaintenanceIntervention[]       @relation("InterventionCreatedBy")
+  maintenanceAssignments MaintenanceAssignment[]         @relation("MaintenanceAssignee")
+  maintenanceAssigned    MaintenanceAssignment[]         @relation("MaintenanceAssignedBy")
+  maintenanceUnassigned  MaintenanceAssignment[]         @relation("MaintenanceAssignmentEndedBy")
   scheduleChanges        MaintenanceScheduleChange[]
-  auditEntries    AuditLog[]
-  uploadedFiles   File[]
-  settingsUpdated SystemSetting[]
+  reportsSubmitted       MaintenanceInterventionReport[]
+  reportReviews          MaintenanceReportReview[]
+  interventionPhotos     MaintenanceInterventionPhoto[]
+  auditEntries           AuditLog[]
+  uploadedFiles          File[]
+  settingsUpdated        SystemSetting[]
 
-  projectAssignments      ProjectAssignment[] @relation("ProjectAssignmentUser")
-  projectAssignmentsMade  ProjectAssignment[] @relation("ProjectAssignmentAssignedBy")
-  projectAssignmentsEnded ProjectAssignment[] @relation("ProjectAssignmentEndedBy")
-  assignedTasks           Task[]              @relation("TaskAssignee")
-  createdTasks            Task[]              @relation("TaskCreatedBy")
+  projectAssignments      ProjectAssignment[]           @relation("ProjectAssignmentUser")
+  projectAssignmentsMade  ProjectAssignment[]           @relation("ProjectAssignmentAssignedBy")
+  projectAssignmentsEnded ProjectAssignment[]           @relation("ProjectAssignmentEndedBy")
+  assignedTasks           Task[]                        @relation("TaskAssignee")
+  createdTasks            Task[]                        @relation("TaskCreatedBy")
   completionSubmissions   ProjectCompletionSubmission[] @relation("CompletionSubmittedBy")
   completionReviews       ProjectCompletionReview[]     @relation("CompletionReviewedBy")
   taskComments            TaskComment[]
   taskAttachments         TaskAttachment[]
-  taskActions             TaskStatusHistory[] @relation("TaskHistoryActor")
-  taskHistoryFrom         TaskStatusHistory[] @relation("TaskHistoryFromAssignee")
-  taskHistoryTo           TaskStatusHistory[] @relation("TaskHistoryToAssignee")
+  taskActions             TaskStatusHistory[]           @relation("TaskHistoryActor")
+  taskHistoryFrom         TaskStatusHistory[]           @relation("TaskHistoryFromAssignee")
+  taskHistoryTo           TaskStatusHistory[]           @relation("TaskHistoryToAssignee")
 
   @@map("users")
 }
@@ -228,11 +231,12 @@ model File {
   uploadedById String    @map("uploaded_by") @db.Uuid
   uploadedAt   DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz
 
-  uploadedBy          User                        @relation(fields: [uploadedById], references: [id])
-  taskAttachments     TaskAttachment[]
-  completionPhotos    ProjectCompletionPhoto[]
-  completionDocuments ProjectCompletionDocument[]
+  uploadedBy             User                           @relation(fields: [uploadedById], references: [id])
+  taskAttachments        TaskAttachment[]
+  completionPhotos       ProjectCompletionPhoto[]
+  completionDocuments    ProjectCompletionDocument[]
   maintenanceAttachments MaintenanceRequestAttachment[]
+  interventionPhotos     MaintenanceInterventionPhoto[]
 
   @@map("files")
 }
@@ -310,9 +314,9 @@ model Customer {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  buildings   Building[]
-  projects    Project[]
-  clientUsers ClientUser[]
+  buildings           Building[]
+  projects            Project[]
+  clientUsers         ClientUser[]
   maintenanceRequests MaintenanceRequest[]
 
   @@map("customers")
@@ -331,10 +335,10 @@ model Building {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  customer  Customer   @relation(fields: [customerId], references: [id])
-  projects  Project[]
-  elevators Elevator[]
-  clientUsers ClientUserBuilding[]
+  customer            Customer             @relation(fields: [customerId], references: [id])
+  projects            Project[]
+  elevators           Elevator[]
+  clientUsers         ClientUserBuilding[]
   maintenanceRequests MaintenanceRequest[]
 
   // Target of composite foreign keys: a record that names a building and a
@@ -375,12 +379,12 @@ model Project {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  customer  Customer     @relation(fields: [customerId], references: [id])
-  building  Building     @relation(fields: [buildingId, customerId], references: [id, customerId])
-  stage       ProjectStage @relation(fields: [stageId], references: [id])
-  elevators   Elevator[]
-  assignments ProjectAssignment[]
-  tasks       Task[]
+  customer              Customer                      @relation(fields: [customerId], references: [id])
+  building              Building                      @relation(fields: [buildingId, customerId], references: [id, customerId])
+  stage                 ProjectStage                  @relation(fields: [stageId], references: [id])
+  elevators             Elevator[]
+  assignments           ProjectAssignment[]
+  tasks                 Task[]
   completionSubmissions ProjectCompletionSubmission[]
 
   @@index([customerId])
@@ -409,10 +413,10 @@ model Elevator {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  building Building @relation(fields: [buildingId], references: [id])
-  project  Project? @relation(fields: [projectId], references: [id])
-  tasks    Task[]
-  completionPhotos ProjectCompletionPhoto[]
+  building            Building                 @relation(fields: [buildingId], references: [id])
+  project             Project?                 @relation(fields: [projectId], references: [id])
+  tasks               Task[]
+  completionPhotos    ProjectCompletionPhoto[]
   maintenanceRequests MaintenanceRequest[]
 
   // Target of composite foreign keys: a record that names an elevator and a
@@ -665,9 +669,9 @@ model MaintenanceRequest {
   elevator    Elevator @relation(fields: [elevatorId, buildingId], references: [id, buildingId])
   submittedBy User     @relation("MaintenanceRequestSubmittedBy", fields: [submittedById], references: [id])
 
-  attachments MaintenanceRequestAttachment[]
-  messages    MaintenanceRequestMessage[]
-  events      MaintenanceEvent[]
+  attachments     MaintenanceRequestAttachment[]
+  messages        MaintenanceRequestMessage[]
+  events          MaintenanceEvent[]
   interventions   MaintenanceIntervention[]
   scheduleChanges MaintenanceScheduleChange[]
 
@@ -712,14 +716,14 @@ model MaintenanceRequestMessage {
 
 // Append-only: one stream of what happened to a request (and later its visits).
 model MaintenanceEvent {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestId     String   @map("request_id") @db.Uuid
-  interventionId String? @map("intervention_id") @db.Uuid
-  eventType     String   @map("event_type")
-  actorId       String?  @map("actor_id") @db.Uuid
-  clientVisible Boolean  @map("client_visible")
-  payload       Json     @default("{}")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId      String   @map("request_id") @db.Uuid
+  interventionId String?  @map("intervention_id") @db.Uuid
+  eventType      String   @map("event_type")
+  actorId        String?  @map("actor_id") @db.Uuid
+  clientVisible  Boolean  @map("client_visible")
+  payload        Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   request      MaintenanceRequest       @relation(fields: [requestId], references: [id])
   intervention MaintenanceIntervention? @relation(fields: [interventionId], references: [id])
@@ -756,6 +760,9 @@ model MaintenanceIntervention {
   assignments     MaintenanceAssignment[]
   scheduleChanges MaintenanceScheduleChange[]
   events          MaintenanceEvent[]
+  reports         MaintenanceInterventionReport[]
+  photos          MaintenanceInterventionPhoto[]
+  followUpOf      MaintenanceReportReview[]
 
   @@index([requestId])
   @@index([status, scheduledDate])
@@ -804,4 +811,91 @@ model MaintenanceScheduleChange {
 
   @@index([requestId, createdAt])
   @@map("maintenance_schedule_changes")
+}
+
+// The report of a visit. One row per version: a corrected report is a new
+// version and the earlier ones stay as they were sent (MEX-09). Editable only
+// while it is a draft; frozen by trigger once sent.
+model MaintenanceInterventionReport {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  interventionId    String    @map("intervention_id") @db.Uuid
+  versionNo         Int       @map("version_no")
+  status            String    @default("draft")
+  workPerformed     String?   @map("work_performed")
+  technicalFindings String?   @map("technical_findings")
+  recommendations   String?
+  completionStatus  String?   @map("completion_status")
+  submittedById     String?   @map("submitted_by") @db.Uuid
+  submittedAt       DateTime? @map("submitted_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  intervention MaintenanceIntervention        @relation(fields: [interventionId], references: [id])
+  submittedBy  User?                          @relation(fields: [submittedById], references: [id])
+  review       MaintenanceReportReview?
+  parts        MaintenancePartUsed[]
+  photos       MaintenanceInterventionPhoto[]
+
+  @@unique([interventionId, versionNo])
+  @@map("maintenance_intervention_reports")
+}
+
+// Append-only: the decision on one version of a report (MEX-06). The reviewer
+// is never the person who sent the report (trigger, MEX-10).
+model MaintenanceReportReview {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reportId               String   @unique @map("report_id") @db.Uuid
+  reviewerId             String   @map("reviewer_id") @db.Uuid
+  decision               String
+  reason                 String?
+  followUpInterventionId String?  @map("follow_up_intervention_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  report   MaintenanceInterventionReport @relation(fields: [reportId], references: [id])
+  reviewer User                          @relation(fields: [reviewerId], references: [id])
+  followUp MaintenanceIntervention?      @relation(fields: [followUpInterventionId], references: [id])
+
+  @@map("maintenance_report_reviews")
+}
+
+// A photograph of a visit. It belongs to the visit while the report is a
+// draft; sending the report sets report_id, after which the row is frozen.
+model MaintenanceInterventionPhoto {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  interventionId String   @map("intervention_id") @db.Uuid
+  reportId       String?  @map("report_id") @db.Uuid
+  fileId         String   @map("file_id") @db.Uuid
+  phase          String
+  caption        String?
+  clientVisible  Boolean  @default(true) @map("client_visible")
+  uploadedById   String   @map("uploaded_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  intervention MaintenanceIntervention        @relation(fields: [interventionId], references: [id])
+  report       MaintenanceInterventionReport? @relation(fields: [reportId], references: [id])
+  file         File                           @relation(fields: [fileId], references: [id])
+  uploadedBy   User                           @relation(fields: [uploadedById], references: [id])
+
+  @@index([interventionId])
+  @@index([fileId])
+  @@map("maintenance_intervention_photos")
+}
+
+// A part replaced or consumed, listed on one version of a report. Linked to
+// the inventory in Phase 6.
+model MaintenancePartUsed {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reportId        String   @map("report_id") @db.Uuid
+  inventoryItemId String?  @map("inventory_item_id") @db.Uuid
+  partName        String   @map("part_name")
+  partNumber      String?  @map("part_number")
+  quantity        Decimal  @db.Decimal(10, 2)
+  unit            String?
+  note            String?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  report MaintenanceInterventionReport @relation(fields: [reportId], references: [id])
+
+  @@index([reportId])
+  @@map("maintenance_parts_used")
 }

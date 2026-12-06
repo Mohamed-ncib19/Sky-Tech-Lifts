@@ -1,13 +1,15 @@
 import { dueLabel } from "@/domain/task-order";
 import { REQUEST_CATEGORIES, REQUEST_URGENCIES } from "@/domain/maintenance-request";
 import { listCompletionsToReview } from "@/modules/completions";
-import { listMaintenanceToPlan, listRequestsToReview } from "@/modules/maintenance";
+import { REPORT_OUTCOMES } from "@/domain/maintenance-report";
+import { listMaintenanceToPlan, listReportsToValidate, listRequestsToReview } from "@/modules/maintenance";
 import { listProjectsNeedingAttention } from "@/modules/projects";
 import { listTasksNeedingAttention } from "@/modules/tasks";
 import type { AccessContext } from "@/server/policy/can";
 
 export type AttentionKind =
   | "maintenance_request"
+  | "maintenance_report"
   | "maintenance_to_schedule"
   | "maintenance_to_assign"
   | "completion_review"
@@ -40,8 +42,9 @@ const startOfToday = () => new Date(new Date().toISOString().slice(0, 10));
 // nobody holds, then late projects. This module owns no data: each group
 // comes from the module that owns it, already limited to the caller's rights.
 export async function getAttention(ctx: AccessContext): Promise<AttentionItem[]> {
-  const [requests, toPlan, completions, tasks, projects] = await Promise.all([
+  const [requests, reports, toPlan, completions, tasks, projects] = await Promise.all([
     listRequestsToReview(ctx),
+    listReportsToValidate(ctx),
     listMaintenanceToPlan(ctx),
     listCompletionsToReview(ctx),
     listTasksNeedingAttention(ctx),
@@ -58,6 +61,14 @@ export async function getAttention(ctx: AccessContext): Promise<AttentionItem[]>
       detail: `${REQUEST_URGENCIES[r.urgency]} urgency. ${r.customerName}, ${r.buildingName}. ${REQUEST_CATEGORIES[r.category]}, asked for ${dayFormat.format(r.preferredDate)}.`,
       action: "Review",
       href: `/admin/maintenance/${r.id}`,
+    })),
+    ...reports.map((r) => ({
+      kind: "maintenance_report" as const,
+      key: `report:${r.interventionId}:${r.versionNo}`,
+      title: `Validate the report: ${r.reference}`,
+      detail: `${r.customerName}, ${r.buildingName}. ${REPORT_OUTCOMES[r.outcome]}. Sent by ${who(r.submittedByName)}.`,
+      action: "Validate",
+      href: `/admin/maintenance/${r.requestId}`,
     })),
     ...toPlan.toSchedule.map((r) => ({
       kind: "maintenance_to_schedule" as const,

@@ -1,5 +1,14 @@
 // Public interface of the maintenance module.
 export {
+  addInterventionPhotos,
+  listReportsToValidate,
+  removeInterventionPhoto,
+  reviewReport,
+  saveReport,
+  startIntervention,
+  submitReport,
+} from "./reports";
+export {
   assignIntervention,
   confirmAppointment,
   getMyIntervention,

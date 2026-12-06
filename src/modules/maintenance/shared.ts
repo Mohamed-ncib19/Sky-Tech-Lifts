@@ -1,5 +1,14 @@
 // Small helpers shared by the files of the maintenance module.
 
+import type { Prisma } from "@/generated/prisma/client";
+import type { AccessContext } from "@/server/policy/can";
+
+// The visits a person carries out: theirs only. The filter is part of the query.
+export const mine = (ctx: AccessContext): Prisma.MaintenanceInterventionWhereInput => ({
+  status: { not: "cancelled" },
+  assignments: { some: { assigneeId: ctx.userId, endedAt: null } },
+});
+
 export const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 export const startOfToday = () => new Date(new Date().toISOString().slice(0, 10));
 
