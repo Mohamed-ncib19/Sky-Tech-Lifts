@@ -4,11 +4,15 @@ import { getAdminDashboard, getAttention } from "@/modules/dashboard";
 import { createClientUser, listEmployees, loadAccessContext } from "@/modules/identity";
 import {
   confirmAppointment,
+  createContract,
   decideMaintenanceRequest,
+  getContract,
   getMaintenanceRequest,
   getMyIntervention,
   getPortalOverview,
   getPortalRequest,
+  listContracts,
+  listElevatorContracts,
   listElevatorMaintenance,
   listMaintenanceAssignees,
   listMaintenanceFilterOptions,
@@ -19,6 +23,7 @@ import {
   listPortalRequests,
   listReportsToValidate,
   listRequestsToReview,
+  planInspection,
   reviewReport,
   startIntervention,
   submitMaintenanceRequest,
@@ -63,6 +68,7 @@ type World = {
   firstElevatorId: string;
   deepRequestId: string;
   deepVisitId: string;
+  bigContractId: string;
   myVisitId: string;
   units: number;
 };
@@ -97,7 +103,9 @@ export async function startWorld() {
   });
   const client = (await loadAccessContext(prisma, user.id))!;
   const firstElevatorId = (await listPortalBuildings(client))[0].elevators[0].id;
-  world = { admin, chief, client, customerId: customer.id, firstProjectId: project.id, firstElevatorId, deepRequestId: "", deepVisitId: "", myVisitId: "", units: 0 };
+  world = { admin, chief, client, customerId: customer.id, firstProjectId: project.id, firstElevatorId, deepRequestId: "", deepVisitId: "", bigContractId: "", myVisitId: "", units: 0 };
+  // One contract under which an inspection is planned with every unit.
+  world.bigContractId = (await createContract(admin.ctx, { customerId: customer.id, elevatorIds: [firstElevatorId], startDate: day(-30) })).id;
 
   // One request whose report goes back and forth: its versions grow with the world.
   const deep = await ask(firstElevatorId, "Deep request.");
@@ -138,14 +146,20 @@ export async function growWorld(count: number) {
     await send(done.id, `Work done ${n}.`);
     await reviewReport(admin.ctx, { interventionId: done.id, decision: "approve" });
 
+    await createContract(admin.ctx, { customerId, elevatorIds: [elevatorId, firstElevatorId], startDate: day(-n), endDate: day(365) });
+    await planInspection(admin.ctx, { contractId: world.bigContractId, elevatorId: firstElevatorId, date: day(n), category: "inspection" });
+
     await send(world.deepVisitId, `Deep work, round ${n}.`);
     await reviewReport(admin.ctx, { interventionId: world.deepVisitId, decision: "reject", reason: `Round ${n}: say more.` });
   }
 }
 
 export function reads(): Record<string, () => Promise<unknown>> {
-  const { admin, chief, client, customerId, firstProjectId, firstElevatorId, deepRequestId, myVisitId } = world;
+  const { admin, chief, client, customerId, firstProjectId, firstElevatorId, deepRequestId, myVisitId, bigContractId } = world;
   return {
+    "admin: contracts": () => listContracts(admin.ctx),
+    "admin: one contract with many planned visits": () => getContract(admin.ctx, bigContractId),
+    "admin: contracts of an elevator": () => listElevatorContracts(admin.ctx, firstElevatorId),
     "admin: maintenance list": () => listMaintenanceRequests(admin.ctx),
     "admin: maintenance list, filtered": () => listMaintenanceRequests(admin.ctx, { state: "assigned", customerId }),
     "admin: maintenance filter options": () => listMaintenanceFilterOptions(admin.ctx),

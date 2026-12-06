@@ -7,13 +7,15 @@
 // listed here is treated as concerned. A new screen is therefore correct from
 // the start, and is listed here to make it cheaper.
 
-const MAINTENANCE = ["maintenance_request", "maintenance_intervention"];
+// A request shows the contracts that cover its elevator; a contract shows the visits planned under it.
+const MAINTENANCE = ["maintenance_request", "maintenance_intervention", "maintenance_contract"];
 const PROJECT_WORK = ["project", "task", "elevator", "project_completion_submission", "completion_evidence_category"];
 
 // The kinds of record each screen shows, by the start of its address. The
 // longest matching start wins.
 const SCREENS: [prefix: string, kinds: readonly string[]][] = [
   ["/admin/maintenance", MAINTENANCE],
+  ["/admin/contracts", [...MAINTENANCE, "customer", "elevator"]],
   ["/admin/elevators", [...MAINTENANCE, "elevator"]],
   ["/admin/projects", PROJECT_WORK],
   ["/admin/tasks", ["task", "project"]],

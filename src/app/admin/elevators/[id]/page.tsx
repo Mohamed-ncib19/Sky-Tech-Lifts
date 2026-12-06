@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { REPORT_OUTCOMES } from "@/domain/maintenance-report";
 import { REQUEST_CATEGORIES } from "@/domain/maintenance-request";
 import { requireArea } from "@/modules/identity/session";
-import { listElevatorMaintenance } from "@/modules/maintenance";
+import { listElevatorContracts, listElevatorMaintenance } from "@/modules/maintenance";
 import { getElevator } from "@/modules/projects";
 import { can } from "@/server/policy/can";
 import { HStack, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
@@ -22,7 +22,9 @@ export default async function ElevatorPage({ params }: PageProps<"/admin/elevato
   const { id } = await params;
   const elevator = await orNotFound(getElevator(session.ctx, id));
   const seesMaintenance = can(session.ctx, "maintenance.view_all") || can(session.ctx, "maintenance.request.review");
-  const history = seesMaintenance ? await listElevatorMaintenance(session.ctx, elevator.id) : [];
+  const [history, contracts] = seesMaintenance
+    ? await Promise.all([listElevatorMaintenance(session.ctx, elevator.id), listElevatorContracts(session.ctx, elevator.id)])
+    : [[], []];
   const capacity = [
     elevator.capacityKg ? `${elevator.capacityKg} kg` : null,
     elevator.capacityPassengers ? `${elevator.capacityPassengers} passengers` : null,
@@ -53,6 +55,27 @@ export default async function ElevatorPage({ params }: PageProps<"/admin/elevato
           <MetadataListItem label="Warranty until">{elevator.warrantyEnd ? formatDate(elevator.warrantyEnd) : "Not recorded"}</MetadataListItem>
         </MetadataList>
       </Panel>
+
+      {contracts.length > 0 ? (
+        <Panel title="Maintenance contracts" isRegion>
+          <RecordRows
+            label="Maintenance contracts"
+            rows={contracts.map((contract) => ({
+              id: contract.id,
+              href: `/admin/contracts/${contract.id}`,
+              title: contract.reference,
+              detail: (
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <StatusBadge status={`contract.${contract.state}`} />
+                  <Text type="supporting" color="secondary">
+                    {formatDate(contract.startDate)} to {contract.endDate ? formatDate(contract.endDate) : "no end"}
+                  </Text>
+                </HStack>
+              ),
+            }))}
+          />
+        </Panel>
+      ) : null}
 
       {seesMaintenance ? (
         <Panel title="Maintenance history" isRegion>

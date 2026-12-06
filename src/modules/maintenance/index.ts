@@ -1,4 +1,13 @@
 // Public interface of the maintenance module.
+export {
+  createContract,
+  endContract,
+  getContract,
+  listContractElevators,
+  listContracts,
+  listElevatorContracts,
+  planInspection,
+} from "./contracts";
 export { listElevatorMaintenance, listPortalElevatorMaintenance } from "./history";
 export {
   addInterventionPhotos,

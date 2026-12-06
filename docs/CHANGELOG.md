@@ -2,6 +2,25 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Maintenance contracts and planned inspections (Phase 5, fifth part)
+
+### Added
+- Contracts (`/admin/contracts`): a contract names a customer, the elevators it covers, its first and last day and its terms. It is recorded in two steps (customer, then elevators and dates), listed with its state (not started, active, expired, ended early) and can be ended early with a reason. It is never deleted.
+- Planning a visit under a contract: the administrator chooses the elevator, the day and, if wanted, who carries it out. This creates a request that is already approved, with its appointment; the customer's portal users are told, and the visit is then carried out, reported and validated like any other.
+- The request page and the elevator page show the contracts that cover the elevator (MRQ-03).
+- Permission `maintenance.contract.manage` (administrators).
+
+### Changed
+- Notifications to "the client" about a visit now go to the customer's portal users when the company planned the visit itself.
+
+### Verified
+- 10 unit tests (`maintenance-contract.test.ts`) and 15 service tests (`maintenance-contracts.test.ts`), including the database guards; 458 unit and integration tests in all.
+- In a browser, run alone: `tests/e2e/scenario-h.spec.ts`, 4 of 4.
+- The contract reads are in the statement-count and index tests.
+
+### Not done
+- Contracts carry no price and plan nothing by themselves (Q-04). A contract cannot be edited. Clients do not see contracts.
+
 ## 2026-12-06 — Performance review for production
 
 ### Changed

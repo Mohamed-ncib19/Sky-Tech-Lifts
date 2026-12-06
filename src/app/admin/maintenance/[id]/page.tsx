@@ -237,7 +237,9 @@ export default async function MaintenanceRequestPage({ params }: PageProps<"/adm
             ) : null}
             <MetadataList>
               <MetadataListItem label="Appointment">{when(visit.scheduledDate, visit.scheduledTime)}</MetadataListItem>
-              <MetadataListItem label="Client asked for">{when(request.preferredDate, request.preferredTime)}</MetadataListItem>
+              {request.plannedByCompany ? null : (
+                <MetadataListItem label="Client asked for">{when(request.preferredDate, request.preferredTime)}</MetadataListItem>
+              )}
               <MetadataListItem label="Carried out by">{visit.assigneeName ?? "Nobody yet"}</MetadataListItem>
               <MetadataListItem label="Priority">{INTERVENTION_PRIORITIES[visit.priority as InterventionPriority] ?? visit.priority}</MetadataListItem>
               <MetadataListItem label="Instructions">{visit.instructions ?? "None"}</MetadataListItem>
@@ -343,6 +345,27 @@ export default async function MaintenanceRequestPage({ params }: PageProps<"/adm
             </Panel>
           );
         })}
+
+        {request.contracts.length > 0 ? (
+          <Panel title="Maintenance contracts of this elevator" isRegion regionLabel="Maintenance contracts">
+            <RecordRows
+              label="Maintenance contracts"
+              rows={request.contracts.map((contract) => ({
+                id: contract.id,
+                href: `/admin/contracts/${contract.id}`,
+                title: contract.reference,
+                detail: (
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <StatusBadge status={`contract.${contract.state}`} />
+                    <Text type="supporting" color="secondary">
+                      {formatDate(contract.startDate)} to {contract.endDate ? formatDate(contract.endDate) : "no end"}
+                    </Text>
+                  </HStack>
+                ),
+              }))}
+            />
+          </Panel>
+        ) : null}
       </RequestView>
     </Page>
   );

@@ -104,7 +104,7 @@ export default async function MaintenancePage({ searchParams }: PageProps<"/admi
                   <VStack gap={0}>
                     <Text>{formatDate(request.preferredDate)}</Text>
                     <Text type="supporting" color="secondary">
-                      sent {formatDate(request.createdAt)}
+                      {request.plannedByCompany ? "planned by us" : `sent ${formatDate(request.createdAt)}`}
                     </Text>
                   </VStack>
                 ),

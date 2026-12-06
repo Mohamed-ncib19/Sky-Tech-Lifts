@@ -19,6 +19,7 @@ import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
 import { earlierVisitsOn } from "./history";
 import { myReportOf } from "./reports";
+import { clientRecipientsOf } from "./recipients";
 import { mine, nameOf, person, startOfToday, timeOf, timeValue, whenText } from "./shared";
 
 // Maintenance visits ("interventions"): the appointment and who carries it out
@@ -85,59 +86,86 @@ export async function confirmAppointment(ctx: AccessContext, rawInput: z.input<t
     });
     if (!check.ok) throw refused(check);
 
-    const reference = await nextReference(tx, "INT", { width: 4 });
-    const visit = await tx.maintenanceIntervention.create({
-      data: {
-        reference,
-        requestId: request.id,
-        scheduledDate: input.date,
-        scheduledTime: timeValue(time),
-        instructions: input.instructions || null,
-        priority: input.priority,
-        createdById: ctx.userId,
-      },
-      select: { id: true, reference: true, status: true },
-    });
-    await tx.maintenanceScheduleChange.create({
-      data: {
-        requestId: request.id,
-        interventionId: visit.id,
-        changeType: "confirmed",
-        newDate: input.date,
-        newTime: timeValue(time),
-        actorId: ctx.userId,
-      },
-    });
-    await tx.maintenanceEvent.create({
-      data: {
-        requestId: request.id,
-        interventionId: visit.id,
-        eventType: "appointment_confirmed",
-        actorId: ctx.userId,
-        clientVisible: true,
-        payload: { date: input.date.toISOString().slice(0, 10), time },
-      },
-    });
-    await writeAudit(tx, {
-      actorId: ctx.userId,
-      action: "maintenance_intervention.scheduled",
-      entityType: "maintenance_intervention",
-      entityId: visit.id,
-      changes: { reference, requestId: request.id, date: input.date.toISOString().slice(0, 10), time },
-    });
-    // NTF-04: the client is told the appointment.
-    await notify(tx, {
-      recipientIds: [request.submittedById],
-      type: "maintenance_request.appointment_confirmed",
-      title: `Appointment confirmed: ${request.reference}`,
-      body: `${whenText(input.date, time)}.`,
-      linkPath: `/portal/requests/${request.id}`,
-    });
+    return scheduleIn(tx, ctx, request, { ...input, time });
+  });
+}
 
+// Creates the visit of a request with its appointment: the schedule history,
+// the event the client reads, and the assignment when a person is named.
+// Shared by confirming a client's request and by planning an inspection
+// (contracts.ts), which announces the visit to the client in its own words.
+export async function scheduleIn(
+  tx: Tx,
+  ctx: AccessContext,
+  request: { id: string; reference: string },
+  input: {
+    date: Date;
+    time: string | null;
+    instructions?: string;
+    priority: InterventionPriority;
+    assigneeId?: string;
+    internalNotes?: string;
+    announce?: boolean;
+  },
+) {
+  const time = input.time;
+  const reference = await nextReference(tx, "INT", { width: 4 });
+  const visit = await tx.maintenanceIntervention.create({
+    data: {
+      reference,
+      requestId: request.id,
+      scheduledDate: input.date,
+      scheduledTime: timeValue(time),
+      instructions: input.instructions || null,
+      priority: input.priority,
+      createdById: ctx.userId,
+    },
+    select: { id: true, reference: true, status: true },
+  });
+  // Given together with the date, the visit is assigned in the same step.
+  const finish = async () => {
     if (!input.assigneeId) return visit;
     await assignIn(tx, ctx, visit.id, input.assigneeId, input.internalNotes);
     return { ...visit, status: "assigned" };
+  };
+  await tx.maintenanceScheduleChange.create({
+    data: {
+      requestId: request.id,
+      interventionId: visit.id,
+      changeType: "confirmed",
+      newDate: input.date,
+      newTime: timeValue(time),
+      actorId: ctx.userId,
+    },
   });
+  await tx.maintenanceEvent.create({
+    data: {
+      requestId: request.id,
+      interventionId: visit.id,
+      eventType: "appointment_confirmed",
+      actorId: ctx.userId,
+      clientVisible: true,
+      payload: { date: input.date.toISOString().slice(0, 10), time },
+    },
+  });
+  await writeAudit(tx, {
+    actorId: ctx.userId,
+    action: "maintenance_intervention.scheduled",
+    entityType: "maintenance_intervention",
+    entityId: visit.id,
+    changes: { reference, requestId: request.id, date: input.date.toISOString().slice(0, 10), time },
+  });
+  // NTF-04: the client is told the appointment.
+  if (input.announce === false) return finish();
+  await notify(tx, {
+    recipientIds: await clientRecipientsOf(tx, request.id),
+    type: "maintenance_request.appointment_confirmed",
+    title: `Appointment confirmed: ${request.reference}`,
+    body: `${whenText(input.date, time)}.`,
+    linkPath: `/portal/requests/${request.id}`,
+  });
+
+  return finish();
 }
 
 // ── Assigning ──
@@ -306,7 +334,7 @@ export async function rescheduleIntervention(ctx: AccessContext, rawInput: z.inp
     });
     const body = `New date: ${whenText(input.date, time)}. ${reason}`;
     await notify(tx, {
-      recipientIds: [visit.request.submittedById],
+      recipientIds: await clientRecipientsOf(tx, visit.request.id),
       type: "maintenance_request.appointment_rescheduled",
       title: `Appointment moved: ${visit.request.reference}`,
       body,

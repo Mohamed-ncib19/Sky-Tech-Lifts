@@ -76,6 +76,9 @@ model User {
   taskHistoryFrom         TaskStatusHistory[]           @relation("TaskHistoryFromAssignee")
   taskHistoryTo           TaskStatusHistory[]           @relation("TaskHistoryToAssignee")
 
+  maintenanceContractsCreated MaintenanceContract[] @relation("MaintenanceContractCreatedBy")
+  maintenanceContractsEnded   MaintenanceContract[] @relation("MaintenanceContractEndedBy")
+
   // The lists of employees and of people who can be given work.
   @@index([userType, status])
   @@map("users")
@@ -325,6 +328,8 @@ model Customer {
   clientUsers         ClientUser[]
   maintenanceRequests MaintenanceRequest[]
 
+  maintenanceContracts MaintenanceContract[]
+
   @@map("customers")
 }
 
@@ -427,6 +432,8 @@ model Elevator {
 
   // Target of composite foreign keys: a record that names an elevator and a
   // building can only name an elevator of that building.
+  maintenanceContracts MaintenanceContractElevator[]
+
   @@unique([id, buildingId])
   @@index([projectId])
   @@index([buildingId])
@@ -669,9 +676,12 @@ model MaintenanceRequest {
   preferredTime   DateTime? @map("preferred_time") @db.Time(0)
   status          String    @default("pending_admin_review")
   rejectionReason String?   @map("rejection_reason")
+  // Set when the company planned the visit itself under a contract (source "contract").
+  contractId      String?   @map("contract_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
+  contract    MaintenanceContract? @relation(fields: [contractId], references: [id])
   customer    Customer @relation(fields: [customerId], references: [id])
   building    Building @relation(fields: [buildingId, customerId], references: [id, customerId])
   elevator    Elevator @relation(fields: [elevatorId, buildingId], references: [id, buildingId])
@@ -688,6 +698,8 @@ model MaintenanceRequest {
   @@index([status, createdAt])
   // The filter by building and the buildings a client may see.
   @@index([buildingId])
+  // The inspections planned under a contract.
+  @@index([contractId])
   // The central list: the newest requests first, read from the top.
   @@index([createdAt(sort: Desc), reference(sort: Desc)])
   @@map("maintenance_requests")
@@ -913,4 +925,47 @@ model MaintenancePartUsed {
 
   @@index([reportId])
   @@map("maintenance_parts_used")
+}
+
+// ───────────── Maintenance contracts (Module H) ─────────────
+
+// A customer's maintenance contract: the elevators it covers and its dates.
+// It carries no price (docs/ASSUMPTIONS.md Q-04). Never deleted; ended early
+// with a reason.
+model MaintenanceContract {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference   String    @unique
+  customerId  String    @map("customer_id") @db.Uuid
+  startDate   DateTime  @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  terms       String?
+  endedAt     DateTime? @map("ended_at") @db.Timestamptz
+  endedById   String?   @map("ended_by") @db.Uuid
+  endReason   String?   @map("end_reason")
+  createdById String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer  Customer                      @relation(fields: [customerId], references: [id])
+  createdBy User                          @relation("MaintenanceContractCreatedBy", fields: [createdById], references: [id])
+  endedBy   User?                         @relation("MaintenanceContractEndedBy", fields: [endedById], references: [id])
+  elevators MaintenanceContractElevator[]
+  requests  MaintenanceRequest[]
+
+  @@index([customerId])
+  @@map("maintenance_contracts")
+}
+
+// The elevators a contract covers. The database checks that each belongs to
+// the contract's customer.
+model MaintenanceContractElevator {
+  contractId String @map("contract_id") @db.Uuid
+  elevatorId String @map("elevator_id") @db.Uuid
+
+  contract MaintenanceContract @relation(fields: [contractId], references: [id])
+  elevator Elevator            @relation(fields: [elevatorId], references: [id])
+
+  @@id([contractId, elevatorId])
+  @@index([elevatorId])
+  @@map("maintenance_contract_elevators")
 }

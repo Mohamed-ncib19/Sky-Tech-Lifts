@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { findBuildingIn, findCustomerIn } from "@/modules/customers";
 import { writeAudit } from "@/server/audit";
-import { prisma } from "@/server/db";
+import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
 import { isUuid, parseInput } from "@/server/validation";
@@ -104,6 +104,16 @@ export async function createClientUser(ctx: AccessContext, rawInput: ClientUserI
     // Shown once to the admin; only its hash is stored.
     invitationToken: invitation?.raw,
   };
+}
+
+// The active portal users of a customer who may see one of its buildings.
+// For telling the customer about something the company did on that building.
+export async function listClientUserIdsForBuilding(db: Tx | typeof prisma, customerId: string, buildingId: string): Promise<string[]> {
+  const rows = await db.clientUser.findMany({
+    where: { customerId, user: { status: "active" }, OR: [{ allBuildings: true }, { buildings: { some: { buildingId } } }] },
+    select: { userId: true },
+  });
+  return rows.map((row) => row.userId);
 }
 
 // The client users of one customer, by name.

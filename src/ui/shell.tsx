@@ -30,6 +30,7 @@ const NAVIGATION: Record<Area, NavItem[]> = {
     { href: "/admin/projects", label: "Projects", icon: "projects", visible: seesProjects },
     { href: "/admin/tasks", label: "Tasks", icon: "tasks", visible: followsTasks },
     { href: "/admin/maintenance", label: "Maintenance", icon: "maintenance", visible: followsMaintenance },
+    { href: "/admin/contracts", label: "Contracts", icon: "contracts", visible: followsMaintenance },
     { href: "/admin/customers", label: "Clients & Buildings", icon: "customers", visible: managesCustomers },
     { href: "/admin/employees", label: "Employees", icon: "employees", visible: managesAccounts },
     { href: "/admin/settings/completion-evidence", label: "Settings", icon: "settings", visible: configures },

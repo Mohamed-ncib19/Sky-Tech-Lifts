@@ -24,6 +24,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors"
 import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
+import { clientRecipientsOf } from "./recipients";
 import { mine, nameOf, person, startOfToday, timeOf, timeValue, whenText } from "./shared";
 
 // Carrying out a visit and validating its report (MEX-02..10). The person who
@@ -433,7 +434,7 @@ export async function reviewReport(ctx: AccessContext, rawInput: z.input<typeof 
           },
         });
         await notify(tx, {
-          recipientIds: [visit.request.submittedById],
+          recipientIds: await clientRecipientsOf(tx, visit.request.id),
           type: "maintenance_request.follow_up_planned",
           title: `Another visit is planned: ${visit.request.reference}`,
           body: `${whenText(input.followUpDate, followUpTime)}.`,
@@ -444,7 +445,7 @@ export async function reviewReport(ctx: AccessContext, rawInput: z.input<typeof 
         const closed = await tx.maintenanceRequest.updateMany({ where: { id: visit.request.id, status: "approved" }, data: { status: "closed" } });
         if (closed.count === 0) throw new ValidationError("request_not_open", "This request is no longer open.");
         await notify(tx, {
-          recipientIds: [visit.request.submittedById],
+          recipientIds: await clientRecipientsOf(tx, visit.request.id),
           type: "maintenance_request.completed",
           title: `Maintenance completed: ${visit.request.reference}`,
           body: `${visit.request.building.name}. ${result}.`,

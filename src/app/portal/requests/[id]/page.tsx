@@ -59,7 +59,11 @@ export default async function PortalRequestPage({ params, searchParams }: PagePr
           <Banner
             status="success"
             title={`Appointment confirmed: ${request.appointment.time ? `${formatDate(request.appointment.date)} at ${request.appointment.time}` : formatDate(request.appointment.date)}`}
-            description={`You asked for ${asked}. The date above is the confirmed appointment.`}
+            description={
+              request.plannedByCompany
+                ? "We planned this visit under your maintenance contract."
+                : `You asked for ${asked}. The date above is the confirmed appointment.`
+            }
           />
         ) : null}
         {status === "in_progress" ? (

@@ -11,6 +11,7 @@ import {
   CircleSlash,
   ClipboardCheck,
   ClipboardList,
+  FileSignature,
   FolderKanban,
   LayoutDashboard,
   type LucideIcon,
@@ -42,6 +43,7 @@ export const ICONS = {
   done: CircleCheck,
   blocked: CircleSlash,
   maintenance: Wrench,
+  contracts: FileSignature,
   buildings: Building2,
 } satisfies Record<string, LucideIcon>;
 

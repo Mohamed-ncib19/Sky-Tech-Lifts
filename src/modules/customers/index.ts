@@ -10,6 +10,7 @@ export {
   createCustomer,
   createCustomerIn,
   findBuildingIn,
+  listElevatorsOfCustomerIn,
   findCustomerIn,
   getCustomer,
   listCustomerBuildings,

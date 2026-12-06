@@ -25,6 +25,7 @@ import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
 import { OPEN_INTERVENTION_STATUSES } from "@/domain/maintenance-intervention";
 import { REQUEST_LIST_STATE_KEYS, type RequestListState } from "@/domain/maintenance-request";
+import { contractsCovering } from "./contracts";
 import { assignmentsOf } from "./history";
 import { completedVisitsForClient, visitsWithReports } from "./reports";
 import { dayFormat, nameOf, person, startOfToday, timeOf, timeValue, type Person } from "./shared";
@@ -303,6 +304,7 @@ const listSelect = {
   category: true,
   urgency: true,
   status: true,
+  source: true,
   preferredDate: true,
   preferredTime: true,
   createdAt: true,
@@ -335,6 +337,9 @@ const placeOf = (row: ListRow) => ({
   reference: row.reference,
   category: row.category as RequestCategory,
   urgency: row.urgency as RequestUrgency,
+  // "client": asked by the client. "contract": planned by the company itself.
+  source: row.source,
+  plannedByCompany: row.source !== "client",
   preferredDate: row.preferredDate,
   preferredTime: timeOf(row.preferredTime),
   createdAt: row.createdAt,
@@ -378,6 +383,8 @@ const visitOf = (row: ListRow) => {
 // appointment (CLP-10); who carries out the visit is not part of this.
 const forClient = (row: ListRow) => ({
   ...placeOf(row),
+  // A visit the company planned itself: the employee who planned it is not named.
+  submittedByName: row.source === "client" ? nameOf(row.submittedBy) : null,
   status: clientStatus({ request: row.status, intervention: row.interventions[0]?.status }),
   appointment: appointmentOf(row),
 });
@@ -577,6 +584,8 @@ export async function getMaintenanceRequest(ctx: AccessContext, requestId: strin
     visits: await visitsWithReports(row.id),
     // Who was given the visits, by whom and until when (MHI-01).
     assignments: await assignmentsOf(row.id),
+    // The maintenance contracts that cover the elevator (MRQ-03).
+    contracts: await contractsCovering(row.elevator.id),
   };
 }
 

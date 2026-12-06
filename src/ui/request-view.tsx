@@ -12,6 +12,7 @@ const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeSty
 // What each step of a request is called on screen.
 const EVENT_LABEL: Record<string, string> = {
   request_submitted: "Request submitted",
+  inspection_planned: "Visit planned by the company",
   request_approved: "Request approved",
   request_rejected: "Request rejected",
   info_requested: "More information asked",
@@ -42,6 +43,8 @@ export type RequestDetail = {
   elevatorReference: string;
   elevatorType: string | null;
   submittedByName: string | null;
+  // The company planned this visit itself (under a contract): nobody asked for it.
+  plannedByCompany?: boolean;
   attachments: { fileId: string; name: string; mimeType: string }[];
   events: { id: string; type: string; at: Date; actorName: string | null; note?: string | null }[];
   // The confirmed appointment, when there is one. A fact of its own next to the preferred date.
@@ -95,11 +98,14 @@ export function RequestView({
     ["Building", request.buildingName],
     ["Elevator", [request.elevatorReference, request.elevatorType].filter(Boolean).join(", ")],
     ["Category", REQUEST_CATEGORIES[request.category]],
-    ["Preferred date", preferred],
+    ...(request.plannedByCompany ? [] : ([["Preferred date", preferred]] as [string, string][])),
     ...(request.appointment
       ? ([["Appointment", request.appointment.time ? `${formatDate(request.appointment.date)} at ${request.appointment.time}` : formatDate(request.appointment.date)]] as [string, string][])
       : []),
-    ["Submitted", `${dateTime.format(request.createdAt)}${request.submittedByName ? ` by ${request.submittedByName}` : ""}`],
+    [
+      request.plannedByCompany ? "Planned" : "Submitted",
+      `${dateTime.format(request.createdAt)}${request.submittedByName ? ` by ${request.submittedByName}` : request.plannedByCompany ? " by our team" : ""}`,
+    ],
   ];
 
   return (
@@ -111,7 +117,7 @@ export function RequestView({
       {children}
       <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4} align="start">
         <VStack gap={4}>
-          <Panel title="What was asked" isRegion>
+          <Panel title={request.plannedByCompany ? "What is planned" : "What was asked"} isRegion regionLabel="What was asked">
             <Text>{request.description}</Text>
             <MetadataList>
               {details.map(([label, value]) => (

@@ -29,6 +29,7 @@ export const PERMISSIONS = {
   "maintenance.execute": "Carry out assigned interventions and submit reports",
   "maintenance.report.review": "Validate intervention reports",
   "maintenance.view_all": "View all maintenance requests, interventions and history",
+  "maintenance.contract.manage": "Create and end maintenance contracts",
   "portal.access": "Use the client portal",
   "finance.view": "View financial records",
   "finance.manage": "Manage financial records",
@@ -70,6 +71,7 @@ const ADMIN_PERMISSIONS: PermissionKey[] = [
   "maintenance.assign",
   "maintenance.report.review",
   "maintenance.view_all",
+  "maintenance.contract.manage",
   "audit.view",
 ];
 

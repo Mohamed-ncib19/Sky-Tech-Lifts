@@ -227,6 +227,20 @@ export function findPortalElevator(db: Tx | typeof prisma, ctx: AccessContext, e
   });
 }
 
+// The elevators that stand in the buildings of one customer, by building then
+// reference. For other modules that attach something to a customer's elevators
+// (a maintenance contract); the caller has already been checked.
+export async function listElevatorsOfCustomerIn(db: Tx | typeof prisma, customerId: string) {
+  const buildings = await db.building.findMany({
+    where: { customerId },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, elevators: { orderBy: { reference: "asc" }, select: { id: true, reference: true, elevatorType: true } } },
+  });
+  return buildings.flatMap((building) =>
+    building.elevators.map((elevator) => ({ ...elevator, buildingId: building.id, buildingName: building.name })),
+  );
+}
+
 // Customers with their buildings, for the "new project" form.
 export async function listCustomerBuildings(ctx: AccessContext) {
   if (!can(ctx, "project.create")) throw new ForbiddenError();
