@@ -23,6 +23,8 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors"
 import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
+import { OPEN_INTERVENTION_STATUSES } from "@/domain/maintenance-intervention";
+import { dayFormat, nameOf, person, startOfToday, timeOf, timeValue, type Person } from "./shared";
 
 // Maintenance requests (CLP-08..13, MRQ-01): what a client asks for, and what
 // the administration sees of it. The request owns the question "do we accept
@@ -32,8 +34,6 @@ import { isUuid, parseInput } from "@/server/validation";
 // A technical limit, not a business rule (docs/ASSUMPTIONS.md A-26).
 const MAX_ATTACHMENTS = 10;
 
-const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-const startOfToday = () => new Date(new Date().toISOString().slice(0, 10));
 
 const validTime = (value: string | undefined) => {
   try {
@@ -67,7 +67,9 @@ const seesAllRequests = (ctx: AccessContext) =>
 // all of them; anybody else gets none.
 function requestScope(ctx: AccessContext): Prisma.MaintenanceRequestWhereInput {
   if (ctx.userType === "client") return { building: clientBuildingScope(ctx) };
-  return seesAllRequests(ctx) ? {} : { id: { in: [] } };
+  if (seesAllRequests(ctx)) return {};
+  // The person who carries out a visit sees the request it answers.
+  return { interventions: { some: { assignments: { some: { assigneeId: ctx.userId, endedAt: null } } } } };
 }
 
 function assertSeesAllRequests(ctx: AccessContext) {
@@ -111,7 +113,7 @@ export async function submitMaintenanceRequest(ctx: AccessContext, rawInput: Sub
         urgency: input.urgency,
         description: input.description,
         preferredDate: input.preferredDate,
-        preferredTime: preferredTime ? new Date(`1970-01-01T${preferredTime}:00Z`) : null,
+        preferredTime: timeValue(preferredTime),
         attachments: { create: files.map((file) => ({ fileId: file.id, uploadedById: ctx.userId })) },
         events: { create: { eventType: "request_submitted", actorId: ctx.userId, clientVisible: true } },
       },
@@ -291,10 +293,6 @@ export async function addInternalNote(ctx: AccessContext, rawInput: z.input<type
 
 // ── Reading ──
 
-const person = { select: { employeeProfile: { select: { fullName: true } }, clientUser: { select: { fullName: true } } } } as const;
-type Person = { employeeProfile: { fullName: string } | null; clientUser: { fullName: string } | null } | null;
-const nameOf = (user: Person) => user?.employeeProfile?.fullName ?? user?.clientUser?.fullName ?? null;
-const timeOf = (value: Date | null) => (value ? value.toISOString().slice(11, 16) : null);
 
 const listSelect = {
   id: true,
@@ -309,6 +307,22 @@ const listSelect = {
   building: { select: { id: true, name: true } },
   elevator: { select: { id: true, reference: true, elevatorType: true } },
   submittedBy: person,
+  // The latest visit: the appointment and who carries it out.
+  interventions: {
+    where: { status: { not: "cancelled" } },
+    orderBy: { createdAt: "desc" },
+    take: 1,
+    select: {
+      id: true,
+      reference: true,
+      status: true,
+      scheduledDate: true,
+      scheduledTime: true,
+      instructions: true,
+      priority: true,
+      assignments: { where: { endedAt: null }, select: { assigneeId: true, internalNotes: true, assignee: person } },
+    },
+  },
 } satisfies Prisma.MaintenanceRequestSelect;
 
 type ListRow = Prisma.MaintenanceRequestGetPayload<{ select: typeof listSelect }>;
@@ -331,12 +345,38 @@ const placeOf = (row: ListRow) => ({
   submittedByName: nameOf(row.submittedBy),
 });
 
-// What a client is shown. There is no visit before Phase 5, so no appointment:
-// the preferred date is a wish and is never presented as one (CLP-10).
+// The confirmed appointment, a fact of its own next to the preferred date (MRQ-11).
+const appointmentOf = (row: ListRow) => {
+  const visit = row.interventions[0];
+  return visit ? { date: visit.scheduledDate, time: timeOf(visit.scheduledTime) } : null;
+};
+
+// The visit as the administration sees it, with who carries it out.
+const visitOf = (row: ListRow) => {
+  const visit = row.interventions[0];
+  if (!visit) return null;
+  const assignment = visit.assignments[0];
+  return {
+    id: visit.id,
+    reference: visit.reference,
+    status: visit.status,
+    scheduledDate: visit.scheduledDate,
+    scheduledTime: timeOf(visit.scheduledTime),
+    instructions: visit.instructions,
+    priority: visit.priority,
+    assigneeId: assignment?.assigneeId ?? null,
+    assigneeName: assignment ? nameOf(assignment.assignee) : null,
+    internalNotes: assignment?.internalNotes ?? null,
+  };
+};
+
+// What a client is shown: the status in their words and the appointment once
+// one is confirmed. The preferred date is a wish and is never presented as an
+// appointment (CLP-10); who carries out the visit is not part of this.
 const forClient = (row: ListRow) => ({
   ...placeOf(row),
-  status: clientStatus({ request: row.status }),
-  appointment: null as Date | null,
+  status: clientStatus({ request: row.status, intervention: row.interventions[0]?.status }),
+  appointment: appointmentOf(row),
 });
 
 const newestFirst = [{ createdAt: "desc" }, { reference: "desc" }] satisfies Prisma.MaintenanceRequestOrderByWithRelationInput[];
@@ -444,7 +484,7 @@ const INSTALLED = new Set(["operational", "under_maintenance", "out_of_service"]
 export async function listMaintenanceRequests(ctx: AccessContext) {
   assertSeesAllRequests(ctx);
   const rows = await prisma.maintenanceRequest.findMany({ orderBy: newestFirst, select: listSelect });
-  return rows.map((row) => ({ ...placeOf(row), status: row.status }));
+  return rows.map((row) => ({ ...placeOf(row), status: row.status, visit: visitOf(row) }));
 }
 
 export async function getMaintenanceRequest(ctx: AccessContext, requestId: string) {
@@ -461,7 +501,39 @@ export async function getMaintenanceRequest(ctx: AccessContext, requestId: strin
     events: await eventsOf(row.id, false),
     messages: await messagesOf(row.id, "client"),
     internalNotes: await messagesOf(row.id, "internal"),
+    visit: visitOf(row),
+    schedule: await scheduleOf(row.id),
   };
+}
+
+// Every appointment that was confirmed or moved, oldest first (MHI-04).
+async function scheduleOf(requestId: string) {
+  const rows = await prisma.maintenanceScheduleChange.findMany({
+    where: { requestId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      changeType: true,
+      previousDate: true,
+      previousTime: true,
+      newDate: true,
+      newTime: true,
+      reason: true,
+      createdAt: true,
+      actor: person,
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    type: row.changeType,
+    previousDate: row.previousDate,
+    previousTime: timeOf(row.previousTime),
+    newDate: row.newDate,
+    newTime: timeOf(row.newTime),
+    reason: row.reason,
+    at: row.createdAt,
+    actorName: nameOf(row.actor),
+  }));
 }
 
 const URGENCY_RANK: Record<string, number> = { emergency: 0, high: 1, normal: 2, low: 3 };
@@ -480,6 +552,32 @@ export async function listRequestsToReview(ctx: AccessContext) {
 }
 
 export const formatRequestDay = (date: Date) => dayFormat.format(date);
+
+// What waits after the decision: approved requests without an appointment (for
+// people who schedule) and visits nobody carries out yet (for people who assign).
+export async function listMaintenanceToPlan(ctx: AccessContext) {
+  const internal = ctx.userType === "internal";
+  const [toSchedule, toAssign] = await Promise.all([
+    internal && can(ctx, "maintenance.schedule")
+      ? prisma.maintenanceRequest.findMany({
+          where: { status: "approved", interventions: { none: { status: { in: [...OPEN_INTERVENTION_STATUSES, "completed"] } } } },
+          orderBy: [{ createdAt: "asc" }, { reference: "asc" }],
+          select: listSelect,
+        })
+      : [],
+    internal && can(ctx, "maintenance.assign")
+      ? prisma.maintenanceRequest.findMany({
+          where: { interventions: { some: { status: "scheduled" } } },
+          orderBy: [{ createdAt: "asc" }, { reference: "asc" }],
+          select: listSelect,
+        })
+      : [],
+  ]);
+  return {
+    toSchedule: toSchedule.map(placeOf),
+    toAssign: toAssign.map((row) => ({ ...placeOf(row), visit: visitOf(row)! })),
+  };
+}
 
 // A file attached to a request opens for whoever may see that request.
 registerFileAccessRule(async (ctx, fileId) => {

@@ -49,6 +49,11 @@ model User {
   maintenanceAttachments MaintenanceRequestAttachment[]
   maintenanceMessages    MaintenanceRequestMessage[]
   maintenanceEvents      MaintenanceEvent[]
+  interventionsCreated   MaintenanceIntervention[]      @relation("InterventionCreatedBy")
+  maintenanceAssignments MaintenanceAssignment[]        @relation("MaintenanceAssignee")
+  maintenanceAssigned    MaintenanceAssignment[]        @relation("MaintenanceAssignedBy")
+  maintenanceUnassigned  MaintenanceAssignment[]        @relation("MaintenanceAssignmentEndedBy")
+  scheduleChanges        MaintenanceScheduleChange[]
   auditEntries    AuditLog[]
   uploadedFiles   File[]
   settingsUpdated SystemSetting[]
@@ -663,6 +668,8 @@ model MaintenanceRequest {
   attachments MaintenanceRequestAttachment[]
   messages    MaintenanceRequestMessage[]
   events      MaintenanceEvent[]
+  interventions   MaintenanceIntervention[]
+  scheduleChanges MaintenanceScheduleChange[]
 
   @@index([customerId, status])
   @@index([elevatorId, createdAt])
@@ -707,15 +714,94 @@ model MaintenanceRequestMessage {
 model MaintenanceEvent {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   requestId     String   @map("request_id") @db.Uuid
+  interventionId String? @map("intervention_id") @db.Uuid
   eventType     String   @map("event_type")
   actorId       String?  @map("actor_id") @db.Uuid
   clientVisible Boolean  @map("client_visible")
   payload       Json     @default("{}")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  request MaintenanceRequest @relation(fields: [requestId], references: [id])
-  actor   User?              @relation(fields: [actorId], references: [id])
+  request      MaintenanceRequest       @relation(fields: [requestId], references: [id])
+  intervention MaintenanceIntervention? @relation(fields: [interventionId], references: [id])
+  actor        User?                    @relation(fields: [actorId], references: [id])
 
   @@index([requestId, createdAt])
   @@map("maintenance_events")
+}
+
+// One visit to the elevator: the work order. Created when the appointment is
+// confirmed. The elevator, building and customer come from the request.
+model MaintenanceIntervention {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference            String    @unique
+  requestId            String    @map("request_id") @db.Uuid
+  parentInterventionId String?   @map("parent_intervention_id") @db.Uuid
+  // The confirmed appointment, distinct from the request's preferred date.
+  scheduledDate        DateTime  @map("scheduled_date") @db.Date
+  scheduledTime        DateTime? @map("scheduled_time") @db.Time(0)
+  instructions         String?
+  priority             String    @default("normal")
+  status               String    @default("scheduled")
+  startedAt            DateTime? @map("started_at") @db.Timestamptz
+  endedAt              DateTime? @map("ended_at") @db.Timestamptz
+  createdById          String    @map("created_by") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  request   MaintenanceRequest        @relation(fields: [requestId], references: [id])
+  parent    MaintenanceIntervention?  @relation("InterventionFollowUp", fields: [parentInterventionId], references: [id])
+  followUps MaintenanceIntervention[] @relation("InterventionFollowUp")
+  createdBy User                      @relation("InterventionCreatedBy", fields: [createdById], references: [id])
+
+  assignments     MaintenanceAssignment[]
+  scheduleChanges MaintenanceScheduleChange[]
+  events          MaintenanceEvent[]
+
+  @@index([requestId])
+  @@index([status, scheduledDate])
+  @@map("maintenance_interventions")
+}
+
+// Who carries out a visit. A change of person ends the row and adds a new one.
+model MaintenanceAssignment {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  interventionId String    @map("intervention_id") @db.Uuid
+  assigneeId     String    @map("assignee_id") @db.Uuid
+  assignedById   String    @map("assigned_by") @db.Uuid
+  assignedAt     DateTime  @default(now()) @map("assigned_at") @db.Timestamptz
+  internalNotes  String?   @map("internal_notes")
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz
+  endedById      String?   @map("ended_by") @db.Uuid
+  endReason      String?   @map("end_reason")
+
+  intervention MaintenanceIntervention @relation(fields: [interventionId], references: [id])
+  assignee     User                    @relation("MaintenanceAssignee", fields: [assigneeId], references: [id])
+  assignedBy   User                    @relation("MaintenanceAssignedBy", fields: [assignedById], references: [id])
+  endedBy      User?                   @relation("MaintenanceAssignmentEndedBy", fields: [endedById], references: [id])
+
+  @@unique([interventionId], where: raw("ended_at IS NULL"), map: "maintenance_assignment_one_active")
+  @@index([assigneeId], where: raw("ended_at IS NULL"))
+  @@map("maintenance_assignments")
+}
+
+// Append-only: every appointment that was confirmed or moved, with the reason.
+model MaintenanceScheduleChange {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId      String    @map("request_id") @db.Uuid
+  interventionId String?   @map("intervention_id") @db.Uuid
+  changeType     String    @map("change_type")
+  previousDate   DateTime? @map("previous_date") @db.Date
+  previousTime   DateTime? @map("previous_time") @db.Time(0)
+  newDate        DateTime  @map("new_date") @db.Date
+  newTime        DateTime? @map("new_time") @db.Time(0)
+  reason         String?
+  actorId        String    @map("actor_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  request      MaintenanceRequest       @relation(fields: [requestId], references: [id])
+  intervention MaintenanceIntervention? @relation(fields: [interventionId], references: [id])
+  actor        User                     @relation(fields: [actorId], references: [id])
+
+  @@index([requestId, createdAt])
+  @@map("maintenance_schedule_changes")
 }

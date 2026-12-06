@@ -61,9 +61,17 @@ export const MODULES = {
     entries: [],
   },
   maintenance: {
-    purpose: "Maintenance requests of clients: what was asked, its attachments, messages and events",
-    tables: ["maintenanceRequest", "maintenanceRequestAttachment", "maintenanceRequestMessage", "maintenanceEvent"],
-    dependsOn: ["customers", "notifications", "files"],
+    purpose: "Maintenance requests of clients and the visits that answer them: decision, appointment, assignment",
+    tables: [
+      "maintenanceRequest",
+      "maintenanceRequestAttachment",
+      "maintenanceRequestMessage",
+      "maintenanceEvent",
+      "maintenanceIntervention",
+      "maintenanceAssignment",
+      "maintenanceScheduleChange",
+    ],
+    dependsOn: ["customers", "identity", "notifications", "files"],
     entries: [],
   },
   completions: {

@@ -15,6 +15,8 @@ const startOfToday = () => new Date(new Date().toISOString().slice(0, 10));
 
 const ATTENTION_ICON: Record<AttentionKind, { name: IconKey; color: "accent" | "warning" | "error" }> = {
   maintenance_request: { name: "maintenance", color: "warning" },
+  maintenance_to_schedule: { name: "today", color: "accent" },
+  maintenance_to_assign: { name: "person", color: "warning" },
   completion_review: { name: "review", color: "accent" },
   task_review: { name: "review", color: "accent" },
   task_blocked: { name: "blocked", color: "error" },

@@ -1,0 +1,16 @@
+// Small helpers shared by the files of the maintenance module.
+
+export const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+export const startOfToday = () => new Date(new Date().toISOString().slice(0, 10));
+
+// The name of a person, employee or client user.
+export const person = { select: { employeeProfile: { select: { fullName: true } }, clientUser: { select: { fullName: true } } } } as const;
+export type Person = { employeeProfile: { fullName: string } | null; clientUser: { fullName: string } | null } | null;
+export const nameOf = (user: Person) => user?.employeeProfile?.fullName ?? user?.clientUser?.fullName ?? null;
+
+// A time of day is stored as a time without date; "HH:MM" everywhere else.
+export const timeOf = (value: Date | null) => (value ? value.toISOString().slice(11, 16) : null);
+export const timeValue = (time: string | null) => (time ? new Date(`1970-01-01T${time}:00Z`) : null);
+
+// "14 Dec 2026 at 10:00" or "14 Dec 2026".
+export const whenText = (date: Date, time: string | null) => `${dayFormat.format(date)}${time ? ` at ${time}` : ""}`;

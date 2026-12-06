@@ -1,5 +1,13 @@
 // Public interface of the maintenance module.
 export {
+  assignIntervention,
+  confirmAppointment,
+  getMyIntervention,
+  listMaintenanceAssignees,
+  listMyInterventions,
+  rescheduleIntervention,
+} from "./interventions";
+export {
   addInternalNote,
   decideMaintenanceRequest,
   formatRequestDay,
@@ -7,6 +15,7 @@ export {
   getPortalOverview,
   getPortalRequest,
   listMaintenanceRequests,
+  listMaintenanceToPlan,
   listPortalRequests,
   listRequestsToReview,
   replyToMaintenanceRequest,

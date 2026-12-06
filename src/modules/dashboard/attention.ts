@@ -1,13 +1,15 @@
 import { dueLabel } from "@/domain/task-order";
 import { REQUEST_CATEGORIES, REQUEST_URGENCIES } from "@/domain/maintenance-request";
 import { listCompletionsToReview } from "@/modules/completions";
-import { listRequestsToReview } from "@/modules/maintenance";
+import { listMaintenanceToPlan, listRequestsToReview } from "@/modules/maintenance";
 import { listProjectsNeedingAttention } from "@/modules/projects";
 import { listTasksNeedingAttention } from "@/modules/tasks";
 import type { AccessContext } from "@/server/policy/can";
 
 export type AttentionKind =
   | "maintenance_request"
+  | "maintenance_to_schedule"
+  | "maintenance_to_assign"
   | "completion_review"
   | "task_review"
   | "task_blocked"
@@ -38,8 +40,9 @@ const startOfToday = () => new Date(new Date().toISOString().slice(0, 10));
 // nobody holds, then late projects. This module owns no data: each group
 // comes from the module that owns it, already limited to the caller's rights.
 export async function getAttention(ctx: AccessContext): Promise<AttentionItem[]> {
-  const [requests, completions, tasks, projects] = await Promise.all([
+  const [requests, toPlan, completions, tasks, projects] = await Promise.all([
     listRequestsToReview(ctx),
+    listMaintenanceToPlan(ctx),
     listCompletionsToReview(ctx),
     listTasksNeedingAttention(ctx),
     listProjectsNeedingAttention(ctx),
@@ -54,6 +57,22 @@ export async function getAttention(ctx: AccessContext): Promise<AttentionItem[]>
       title: `Review maintenance request: ${r.reference}`,
       detail: `${REQUEST_URGENCIES[r.urgency]} urgency. ${r.customerName}, ${r.buildingName}. ${REQUEST_CATEGORIES[r.category]}, asked for ${dayFormat.format(r.preferredDate)}.`,
       action: "Review",
+      href: `/admin/maintenance/${r.id}`,
+    })),
+    ...toPlan.toSchedule.map((r) => ({
+      kind: "maintenance_to_schedule" as const,
+      key: `schedule:${r.id}`,
+      title: `Set the appointment: ${r.reference}`,
+      detail: `${r.customerName}, ${r.buildingName}. Approved; the client asked for ${dayFormat.format(r.preferredDate)}.`,
+      action: "Schedule",
+      href: `/admin/maintenance/${r.id}`,
+    })),
+    ...toPlan.toAssign.map((r) => ({
+      kind: "maintenance_to_assign" as const,
+      key: `assign-visit:${r.visit.id}`,
+      title: `Assign the visit: ${r.visit.reference}`,
+      detail: `${r.customerName}, ${r.buildingName}. Appointment on ${dayFormat.format(r.visit.scheduledDate)}, nobody carries it out yet.`,
+      action: "Assign",
       href: `/admin/maintenance/${r.id}`,
     })),
     ...completions.map((c) => ({
