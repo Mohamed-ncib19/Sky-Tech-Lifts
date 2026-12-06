@@ -8,12 +8,26 @@ import {
   assignToProject,
   createProject,
   endProjectAssignment,
+  moveProjectToStage,
   setElevatorStatus,
 } from "@/modules/projects";
 import type { FormState } from "@/ui/form-state";
 import { failure, optional, optionalDate, optionalNumber, text } from "../form-helpers";
 
 // Every action re-checks the session; the services check the permission.
+
+// Moves the project to another stage of its lifecycle (PRJ-02).
+export async function moveStageAction(projectId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await moveProjectToStage(session.ctx, { projectId, stageId: text(formData, "stageId"), note: optional(formData, "note") });
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/projects/${projectId}`);
+  revalidatePath("/admin/projects");
+  return { ok: "Project moved to its new stage." };
+}
 
 // One submission creates the project and, when asked, its customer, building
 // and planned elevators. The service saves all of it in one transaction.

@@ -26,4 +26,13 @@ export {
   type ElevatorInput,
   type ProjectInput,
 } from "./projects";
+export {
+  addProjectStage,
+  listProjectStageHistory,
+  listProjectStages,
+  moveProjectToStage,
+  renameProjectStage,
+  reorderProjectStage,
+  setProjectStageActive,
+} from "./stages";
 export { findProjectElevator, findVisibleProject, listProjectManagerIds, managesProject, projectScope } from "./scope";

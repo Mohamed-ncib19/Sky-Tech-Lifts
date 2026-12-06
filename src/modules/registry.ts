@@ -50,7 +50,7 @@ export const MODULES = {
   },
   projects: {
     purpose: "Projects, their lifecycle stages, their elevators and their team",
-    tables: ["project", "projectStage", "elevator", "projectAssignment"],
+    tables: ["project", "projectStage", "projectStageHistory", "elevator", "projectAssignment"],
     dependsOn: ["customers", "identity", "notifications"],
     entries: [],
   },

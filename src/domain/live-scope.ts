@@ -9,7 +9,7 @@
 
 // A request shows the contracts that cover its elevator; a contract shows the visits planned under it.
 const MAINTENANCE = ["maintenance_request", "maintenance_intervention", "maintenance_contract"];
-const PROJECT_WORK = ["project", "task", "elevator", "project_completion_submission", "completion_evidence_category"];
+const PROJECT_WORK = ["project", "task", "elevator", "project_completion_submission", "completion_evidence_category", "project_stage"];
 
 // The kinds of record each screen shows, by the start of its address. The
 // longest matching start wins.
@@ -21,7 +21,7 @@ const SCREENS: [prefix: string, kinds: readonly string[]][] = [
   ["/admin/tasks", ["task", "project"]],
   ["/admin/customers", ["customer", "building", "elevator", "project", "user"]],
   ["/admin/employees", ["user", "project", "task"]],
-  ["/admin/settings", ["completion_evidence_category"]],
+  ["/admin/settings", ["completion_evidence_category", "project_stage"]],
   ["/admin/notifications", []],
   ["/field/interventions", MAINTENANCE],
   ["/field/projects", PROJECT_WORK],

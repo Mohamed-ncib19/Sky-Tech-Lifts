@@ -63,6 +63,7 @@ model User {
   uploadedFiles          File[]
   settingsUpdated        SystemSetting[]
 
+  projectStageMoves       ProjectStageHistory[]
   projectAssignments      ProjectAssignment[]           @relation("ProjectAssignmentUser")
   projectAssignmentsMade  ProjectAssignment[]           @relation("ProjectAssignmentAssignedBy")
   projectAssignmentsEnded ProjectAssignment[]           @relation("ProjectAssignmentEndedBy")
@@ -389,9 +390,31 @@ model ProjectStage {
   sortOrder Int     @map("sort_order")
   isActive  Boolean @default(true) @map("is_active")
 
-  projects Project[]
+  projects    Project[]
+  movesFrom   ProjectStageHistory[] @relation("ProjectStageHistoryFrom")
+  movesTo     ProjectStageHistory[] @relation("ProjectStageHistoryTo")
 
   @@map("project_stages")
+}
+
+// Every move of a project from one stage to another (PRJ-02). The first line
+// of a project has no "from". Append-only.
+model ProjectStageHistory {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  fromStageId String?  @map("from_stage_id") @db.Uuid
+  toStageId   String   @map("to_stage_id") @db.Uuid
+  actorId     String?  @map("actor_id") @db.Uuid
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  project   Project       @relation(fields: [projectId], references: [id])
+  fromStage ProjectStage? @relation("ProjectStageHistoryFrom", fields: [fromStageId], references: [id], onDelete: Restrict)
+  toStage   ProjectStage  @relation("ProjectStageHistoryTo", fields: [toStageId], references: [id])
+  actor     User?         @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([projectId, createdAt])
+  @@map("project_stage_history")
 }
 
 model Project {
@@ -417,12 +440,15 @@ model Project {
   building              Building                      @relation(fields: [buildingId, customerId], references: [id, customerId])
   stage                 ProjectStage                  @relation(fields: [stageId], references: [id])
   elevators             Elevator[]
+  stageHistory          ProjectStageHistory[]
   assignments           ProjectAssignment[]
   tasks                 Task[]
   completionSubmissions ProjectCompletionSubmission[]
 
   @@index([customerId])
   @@index([status])
+  // Counting the projects in each stage (settings) and "is a project in this stage".
+  @@index([stageId])
   @@map("projects")
 }
 

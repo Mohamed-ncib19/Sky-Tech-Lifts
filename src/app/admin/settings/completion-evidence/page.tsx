@@ -9,6 +9,7 @@ import { CategoryForm } from "@/ui/completion-forms";
 import { DataTable } from "@/ui/data-table";
 import { Text, VStack } from "@/ui/ds";
 import { Panel } from "@/ui/kpi";
+import { SettingsTabs } from "@/ui/settings-tabs";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 
@@ -28,6 +29,7 @@ export default async function CompletionEvidencePage() {
           <CategoryForm action={saveCategoryAction.bind(null, null)} />
         </ActionDialog>
       }>
+      <SettingsTabs ctx={session.ctx} value="completion-evidence" />
       <Text color="secondary" textWrap="pretty">
         The photos a project chief provides when submitting the final completion of a project. A submission is refused
         until every required category has a photo. Changes apply to the next submissions; earlier ones keep what was

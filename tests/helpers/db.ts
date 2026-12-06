@@ -4,6 +4,23 @@ import { syncAccessControl } from "@/modules/identity";
 // Reference data that survives a reset (seeded once per test file).
 const KEEP = ["_prisma_migrations", "roles", "permissions", "role_permissions", "project_stages"];
 
+// The eleven project stages the migration seeds, in order.
+const STAGES: [string, string][] = [
+  ["initial_request", "Initial request"],
+  ["quotation", "Quotation and proposal"],
+  ["contract_signed", "Contract signed"],
+  ["technical_study", "Technical study"],
+  ["procurement", "Procurement"],
+  ["manufacturing", "Manufacturing"],
+  ["delivery", "Delivery"],
+  ["installation", "Installation"],
+  ["testing_commissioning", "Testing and commissioning"],
+  ["final_handover", "Final handover"],
+  ["maintenance", "Maintenance"],
+];
+const STAGE_KEYS = STAGES.map(([key]) => `'${key}'`).join(", ");
+const STAGE_VALUES = STAGES.map(([key, label], index) => `('${key}', '${label}', ${(index + 1) * 10})`).join(", ");
+
 // Empties every business table. Runs with triggers disabled so append-only
 // tables can be cleared here, and only here.
 export async function resetDb() {
@@ -14,6 +31,11 @@ export async function resetDb() {
     await tx.$executeRawUnsafe("SET LOCAL session_replication_role = replica");
     // DELETE is much faster than TRUNCATE for the handful of rows a test creates.
     for (const name of names) await tx.$executeRawUnsafe(`DELETE FROM "${name}"`);
+    // The stage list is configuration that tests change: back to the seeded one.
+    await tx.$executeRawUnsafe(`DELETE FROM "project_stages" WHERE "key" NOT IN (${STAGE_KEYS})`);
+    await tx.$executeRawUnsafe(`
+      UPDATE "project_stages" AS s SET "label" = v.label, "sort_order" = v.sort_order, "is_active" = true
+      FROM (VALUES ${STAGE_VALUES}) AS v(key, label, sort_order) WHERE s."key" = v.key`);
     // Evidence categories are configuration that tests change: each test starts
     // again from the five seeded by the migration.
     await tx.$executeRawUnsafe(`

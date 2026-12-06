@@ -17,7 +17,7 @@ const always = () => true;
 const managesAccounts = (ctx: AccessContext) => can(ctx, "account.manage_employees") || can(ctx, "account.manage_admins");
 const seesProjects = (ctx: AccessContext) => can(ctx, "project.view_all") || can(ctx, "project.assign_own");
 const managesCustomers = (ctx: AccessContext) => can(ctx, "customer.manage");
-const configures = (ctx: AccessContext) => can(ctx, "completion.configure_categories");
+const configures = (ctx: AccessContext) => can(ctx, "completion.configure_categories") || can(ctx, "system.settings.manage");
 const followsMaintenance = (ctx: AccessContext) => can(ctx, "maintenance.request.review") || can(ctx, "maintenance.view_all");
 const followsTasks = (ctx: AccessContext) =>
   can(ctx, "task.manage") || can(ctx, "task.review") || can(ctx, "task.manage_own_projects") || can(ctx, "task.review_own_projects");
@@ -33,7 +33,7 @@ const NAVIGATION: Record<Area, NavItem[]> = {
     { href: "/admin/contracts", label: "Contracts", icon: "contracts", visible: followsMaintenance },
     { href: "/admin/customers", label: "Clients & Buildings", icon: "customers", visible: managesCustomers },
     { href: "/admin/employees", label: "Employees", icon: "employees", visible: managesAccounts },
-    { href: "/admin/settings/completion-evidence", label: "Settings", icon: "settings", visible: configures },
+    { href: "/admin/settings", label: "Settings", icon: "settings", visible: configures },
   ],
   // The field area is used on a phone: three destinations, shown as a bar at
   // the bottom of the screen.

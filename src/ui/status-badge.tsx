@@ -60,6 +60,9 @@ const STYLE: Record<string, { label: string; color: Color }> = {
   "visit.completed": { label: "Completed", color: "green" },
   "visit.cancelled": { label: "Cancelled", color: "gray" },
   // versions of a visit report
+  "stage.in_use": { label: "In use", color: "green" },
+  "stage.off": { label: "Not in use", color: "gray" },
+
   "contact.main": { label: "Main contact", color: "blue" },
 
   "contract.upcoming": { label: "Not started", color: "blue" },

@@ -173,6 +173,8 @@ projects         id, reference UNIQUE, name, description,
                  created_by → users, archived_at, created_at, updated_at
 
 project_stage_history ⛔   id, project_id, from_stage_id, to_stage_id, actor_id, note, created_at
+                 -- built in migration `project_stage_history`: from_stage_id is NULL on a project's first line;
+                 -- append-only (trigger); index (project_id, created_at); `projects(stage_id)` indexed
 
 project_milestones   id, project_id → projects, title, due_date, completed_at, sort_order
 

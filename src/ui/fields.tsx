@@ -142,17 +142,24 @@ export function CheckField(props: { name: string; label: string; defaultChecked?
 // `wide` fills the form's width (sign-in card); otherwise the button keeps its own.
 export function SubmitButton({
   label,
+  shown,
   variant = "primary",
   wide,
   size = "md",
 }: {
   label: string;
-  variant?: "primary" | "secondary" | "destructive";
+  // A shorter text to show when the label names the record ("Move Delivery up" shown as "Up").
+  shown?: string;
+  variant?: "primary" | "secondary" | "ghost" | "destructive";
   wide?: boolean;
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
 }) {
   const { pending } = useFormStatus();
-  const button = <Button type="submit" label={label} variant={variant} size={size} isLoading={pending} />;
+  const button = (
+    <Button type="submit" label={label} variant={variant} size={size} isLoading={pending}>
+      {shown}
+    </Button>
+  );
   return wide ? button : <HStack>{button}</HStack>;
 }
 
@@ -199,21 +206,23 @@ export function useResetKey(state: FormState): number {
 export function ButtonForm({
   action,
   label,
+  shown,
   variant = "secondary",
   size = "md",
 }: {
   action: () => Promise<FormState>;
   label: string;
-  variant?: "primary" | "secondary" | "destructive";
+  shown?: string;
+  variant?: "primary" | "secondary" | "ghost" | "destructive";
   // "lg": the main action of a screen, easy to hit with a thumb.
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
 }) {
   const [state, formAction] = useActionState(action, undefined);
   return (
     <form action={formAction}>
       <VStack gap={2}>
         <FormMessages state={state} />
-        <SubmitButton label={label} variant={variant} size={size} />
+        <SubmitButton label={label} shown={shown} variant={variant} size={size} />
       </VStack>
     </form>
   );

@@ -36,7 +36,11 @@ const named = (label: string) => new RegExp(`^${escaped(label)}( Required)?$`);
 export const field = (page: Page, label: string) => page.getByRole("textbox", { name: named(label) });
 
 export async function choose(page: Page, label: string, option: string | RegExp) {
-  await page.getByRole("combobox", { name: named(label) }).click();
+  // A short list is a combobox; a long one (more than eight choices) is a
+  // button that opens a searchable list.
+  const short = page.getByRole("combobox", { name: named(label) });
+  const long = page.getByRole("button", { name: new RegExp("^" + label + "( Required)? ") });
+  await short.or(long).first().click();
   await page.getByRole("option", { name: option }).click();
 }
 

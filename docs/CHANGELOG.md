@@ -2,6 +2,21 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Project stages: moves, history, the list itself (P2-004)
+
+### Added
+- The project page has "Move to another stage" (with an optional note) and "Stage history": every move with who, when and why. A new project gets its first line at creation; existing projects got theirs in the migration.
+- Settings, "Project stages": add a stage, rename it, move it up or down, take it out of use. Refused while a project is in the stage, and for the last stage in use.
+- "Settings" in the sidebar now opens the first settings screen the person may change; the two screens are tabs.
+- Tables and indexes: `project_stage_history` (append-only), index on `projects(stage_id)` (found by the index guard test).
+
+### Verified
+- 12 service tests (`project-stages.test.ts`); 485 unit and integration tests in all.
+- In a browser, run alone: `tests/e2e/project-stages.spec.ts`, 3 of 3, twice in a row. One earlier run failed at the step that opens the other settings tab; it did not happen again and the cause was not established (the test server was compiling that page for the first time).
+
+### Not done
+- Milestones (P3-002).
+
 ## 2026-12-06 — Customers: edit, contact persons, archive (P2-001)
 
 ### Added

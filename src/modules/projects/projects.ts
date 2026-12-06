@@ -108,6 +108,8 @@ export async function createProject(ctx: AccessContext, input: ProjectInput) {
         createdById: ctx.userId,
       },
     });
+    // The first line of the project's stage history.
+    await tx.projectStageHistory.create({ data: { projectId: project.id, toStageId: stage.id, actorId: ctx.userId } });
     await writeAudit(tx, {
       actorId: ctx.userId,
       action: "project.created",
@@ -159,7 +161,7 @@ export async function getProject(ctx: AccessContext, projectId: string) {
     include: {
       customer: { select: { id: true, name: true, phone: true, email: true } },
       building: { select: { id: true, name: true, address: true, city: true } },
-      stage: { select: { key: true, label: true } },
+      stage: { select: { id: true, key: true, label: true } },
       elevators: { orderBy: { reference: "asc" } },
     },
   });
@@ -168,7 +170,7 @@ export async function getProject(ctx: AccessContext, projectId: string) {
     prisma.projectStage.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
-      select: { key: true, label: true },
+      select: { id: true, key: true, label: true },
     }),
     listTeam(p.id),
     mayAssign(prisma, ctx, p.id),
@@ -193,6 +195,7 @@ export async function getProject(ctx: AccessContext, projectId: string) {
     currency: p.currency,
     createdAt: p.createdAt,
     canEdit: can(ctx, "project.create"),
+    canMoveStage: can(ctx, "project.create"),
     elevators: p.elevators.map((e) => ({
       id: e.id,
       reference: e.reference,

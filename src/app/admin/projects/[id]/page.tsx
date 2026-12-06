@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
 import { listAssignableUsers } from "@/modules/identity";
-import { getProject } from "@/modules/projects";
+import { getProject, listProjectStageHistory } from "@/modules/projects";
 import { listProjectTasks, mayManageTasks } from "@/modules/tasks";
 import { createTaskAction } from "@/app/task-actions";
 import { ActionDialog } from "@/ui/action-dialog";
@@ -16,12 +16,13 @@ import { PageTabs } from "@/ui/page-tabs";
 import { ElevatorForm } from "@/ui/record-forms";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
+import { MoveStageForm } from "@/ui/stage-forms";
 import { NewTaskForm, TeamForm } from "@/ui/task-forms";
 import { TaskProgress } from "@/ui/task-progress";
 import { TaskTable } from "@/ui/task-table";
-import { DueToken } from "@/ui/work-lists";
+import { DueToken, RecordRows } from "@/ui/work-lists";
 import { orNotFound } from "../../form-helpers";
-import { addElevatorAction, addTeamMemberAction, removeTeamMemberAction, setElevatorStatusAction } from "../actions";
+import { addElevatorAction, addTeamMemberAction, moveStageAction, removeTeamMemberAction, setElevatorStatusAction } from "../actions";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -51,6 +52,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     0,
     project.stages.findIndex((stage) => stage.key === project.stage.key),
   );
+  const stageHistory = tab === "overview" ? await listProjectStageHistory(session.ctx, id) : [];
   const site = [project.building.address, project.building.city].filter(Boolean).join(", ");
   const base = `/admin/projects/${project.id}`;
   const chief = project.team.find((member) => member.role === "chief");
@@ -109,12 +111,48 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "overview" ? (
         <>
-          <Card>
-            <Stepper activeStep={stageIndex} label="Project stages" density="compact">
-              {project.stages.map((stage, index) => (
-                <Step key={stage.key} step={index} label={stage.label} />
-              ))}
-            </Stepper>
+          <Card role="region" aria-label="Stage">
+            <VStack gap={4}>
+              <Stepper activeStep={stageIndex} label="Project stages" density="compact">
+                {project.stages.map((stage, index) => (
+                  <Step key={stage.key} step={index} label={stage.label} />
+                ))}
+              </Stepper>
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Text color="secondary">Now in: {project.stage.label}</Text>
+                {project.canMoveStage ? (
+                  <ActionDialog
+                    label="Move to another stage"
+                    title="Move the project to another stage"
+                    description={`Now in: ${project.stage.label}. The move is kept in the stage history.`}
+                    variant="secondary"
+                    size="sm">
+                    <MoveStageForm
+                      action={moveStageAction.bind(null, project.id)}
+                      stages={project.stages.filter((stage) => stage.id !== project.stage.id).map((stage) => ({ value: stage.id, label: stage.label }))}
+                    />
+                  </ActionDialog>
+                ) : null}
+                <ActionDialog label="Stage history" title="Stage history" variant="ghost" size="sm">
+                  <RecordRows
+                    label="Stage history"
+                    rows={stageHistory.map((line) => ({
+                      id: line.id,
+                      title: line.fromLabel ? `${line.fromLabel} to ${line.toLabel}` : `Started in ${line.toLabel}`,
+                      detail: (
+                        <VStack gap={0}>
+                          <Text type="supporting" color="secondary">
+                            {formatDate(line.at)}
+                            {line.actorName ? `, ${line.actorName}` : ""}
+                          </Text>
+                          {line.note ? <Text>{line.note}</Text> : null}
+                        </VStack>
+                      ),
+                    }))}
+                  />
+                </ActionDialog>
+              </HStack>
+            </VStack>
           </Card>
           <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4} align="start">
             <Panel title="Details">

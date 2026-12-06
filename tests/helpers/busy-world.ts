@@ -35,8 +35,11 @@ import {
   createProject,
   getProject,
   getProjectFigures,
+  listProjectStageHistory,
+  listProjectStages,
   listProjects,
   listProjectsNeedingAttention,
+  moveProjectToStage,
 } from "@/modules/projects";
 import {
   createTask,
@@ -61,6 +64,9 @@ const day = (offset: number) => new Date(new Date(Date.now() + offset * 86_400_0
 type Actor = Awaited<ReturnType<typeof actor>>;
 type World = {
   admin: Actor;
+  owner: Actor;
+  // Two stages the first project moves between: its history grows with the world.
+  stageIds: string[];
   chief: Actor;
   client: AccessContext;
   customerId: string;
@@ -103,7 +109,9 @@ export async function startWorld() {
   });
   const client = (await loadAccessContext(prisma, user.id))!;
   const firstElevatorId = (await listPortalBuildings(client))[0].elevators[0].id;
-  world = { admin, chief, client, customerId: customer.id, firstProjectId: project.id, firstElevatorId, deepRequestId: "", deepVisitId: "", bigContractId: "", myVisitId: "", units: 0 };
+  const owner = await actor("super_admin");
+  const stageIds = (await prisma.projectStage.findMany({ orderBy: { sortOrder: "asc" }, skip: 1, take: 2, select: { id: true } })).map((stage) => stage.id);
+  world = { admin, owner, stageIds, chief, client, customerId: customer.id, firstProjectId: project.id, firstElevatorId, deepRequestId: "", deepVisitId: "", bigContractId: "", myVisitId: "", units: 0 };
   // One contract under which an inspection is planned with every unit.
   world.bigContractId = (await createContract(admin.ctx, { customerId: customer.id, elevatorIds: [firstElevatorId], startDate: day(-30) })).id;
 
@@ -133,6 +141,7 @@ export async function growWorld(count: number) {
     const started = await createTask(admin.ctx, { projectId: project.id, title: `Started ${n}`, assigneeId: chief.user.id, dueDate: day(-1) });
     await startTask(chief.ctx, { taskId: started.id });
     await createTask(admin.ctx, { projectId: firstProjectId, title: `Unassigned ${n}` });
+    await moveProjectToStage(admin.ctx, { projectId: firstProjectId, stageId: world.stageIds[n % 2], note: `Move ${n}` });
     await createTask(admin.ctx, { projectId: firstProjectId, title: `Assigned ${n}`, assigneeId: chief.user.id });
 
     await ask(elevatorId, `Pending ${n}.`);
@@ -171,6 +180,8 @@ export function reads(): Record<string, () => Promise<unknown>> {
     "admin: people who can carry out a visit": () => listMaintenanceAssignees(admin.ctx),
     "admin: projects": () => listProjects(admin.ctx),
     "admin: one project": () => getProject(admin.ctx, firstProjectId),
+    "admin: stage history of a project": () => listProjectStageHistory(admin.ctx, firstProjectId),
+    "owner: the list of stages": () => listProjectStages(world.owner.ctx),
     "admin: tasks of one project": () => listProjectTasks(admin.ctx, firstProjectId),
     "admin: all tasks": () => listTasks(admin.ctx),
     "admin: tasks needing attention": () => listTasksNeedingAttention(admin.ctx),

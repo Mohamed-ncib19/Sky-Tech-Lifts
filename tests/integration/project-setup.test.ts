@@ -116,7 +116,7 @@ describe("project lifecycle", () => {
     const detail = await getProject(admin.ctx, project.id);
 
     expect(detail.stages).toHaveLength(11);
-    expect(detail.stages[0]).toEqual({ key: "initial_request", label: "Initial request" });
+    expect(detail.stages[0]).toMatchObject({ key: "initial_request", label: "Initial request" });
     expect(detail.stages.at(-1)?.key).toBe("maintenance");
     expect(detail.stages.findIndex((s) => s.key === detail.stage.key)).toBe(0);
   });
