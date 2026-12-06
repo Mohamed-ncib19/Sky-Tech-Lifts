@@ -433,14 +433,118 @@ export async function listProjectTasks(ctx: AccessContext, projectId: string) {
   return tasks.map(toRow);
 }
 
-// Every task the caller may see, across projects (TSK-11).
-export async function listTasks(ctx: AccessContext, filter: { status?: TaskStatus } = {}) {
+// The views of the task list (TSK-12). "Upcoming" is what is due from today
+// to seven days ahead and not completed (docs/ASSUMPTIONS.md A-57).
+export const TASK_VIEWS = ["open", "overdue", "upcoming", "blocked", "pending_approval", "completed"] as const;
+export type TaskView = (typeof TASK_VIEWS)[number];
+const UPCOMING_DAYS = 7;
+const MAX_TASK_ROWS = 300;
+
+function viewWhere(view: TaskView): Prisma.TaskWhereInput {
+  const today = startOfToday();
+  if (view === "open") return { status: { not: "completed" } };
+  if (view === "overdue") return { status: { not: "completed" }, dueDate: { lt: today } };
+  if (view === "upcoming") {
+    const last = new Date(today);
+    last.setUTCDate(last.getUTCDate() + UPCOMING_DAYS);
+    return { status: { not: "completed" }, dueDate: { gte: today, lte: last } };
+  }
+  return { status: view };
+}
+
+const listFilterSchema = z.object({
+  view: z.enum(TASK_VIEWS).optional(),
+  projectId: id("Unknown filter value.").optional(),
+  assigneeId: id("Unknown filter value.").optional(),
+});
+export type TaskListFilter = z.input<typeof listFilterSchema>;
+
+// Every task the caller may see, across projects (TSK-11), narrowed by a view,
+// a project and the person holding the task. The filters only narrow: they are
+// always applied on top of what the caller may see.
+export async function listTasks(ctx: AccessContext, rawFilter: TaskListFilter = {}) {
+  const filter = parseInput(listFilterSchema, rawFilter);
   const tasks = await prisma.task.findMany({
-    where: { AND: [taskScope(ctx), filter.status ? { status: filter.status } : {}] },
+    where: {
+      AND: [taskScope(ctx), filter.view ? viewWhere(filter.view) : {}],
+      projectId: filter.projectId,
+      assigneeId: filter.assigneeId,
+    },
     orderBy: byDeadline,
+    take: MAX_TASK_ROWS,
     include: listRow,
   });
   return tasks.map(toRow);
+}
+
+// The projects and the people that have a task the caller may see, by name.
+async function taskOwners(ctx: AccessContext) {
+  const scope = taskScope(ctx);
+  const [projects, people] = await Promise.all([
+    prisma.task.findMany({ where: scope, distinct: ["projectId"], select: { project: { select: { id: true, name: true } } } }),
+    prisma.task.findMany({
+      where: { AND: [scope, { assigneeId: { not: null } }] },
+      distinct: ["assigneeId"],
+      select: { assigneeId: true, assignee: name },
+    }),
+  ]);
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+  return {
+    projects: projects.map((row) => row.project).sort(byName),
+    people: people.map((row) => ({ id: row.assigneeId!, name: fullName(row.assignee) ?? "Unknown" })).sort(byName),
+  };
+}
+
+export const listTaskFilterOptions = taskOwners;
+
+type Figures = { total: number; completed: number; open: number; overdue: number };
+const noFigures = (): Figures => ({ total: 0, completed: 0, open: 0, overdue: 0 });
+
+// How the work stands, per project and per person holding it (TSK-13): all
+// tasks, completed, open and late, among the tasks the caller may see. Tasks
+// nobody holds are counted on a last line without a person.
+export async function getTaskStatistics(ctx: AccessContext) {
+  const scope = taskScope(ctx);
+  const late: Prisma.TaskWhereInput = { AND: [scope, viewWhere("overdue")] };
+  const count = { _all: true } as const;
+  const [owners, projectStatus, projectLate, personStatus, personLate] = await Promise.all([
+    taskOwners(ctx),
+    prisma.task.groupBy({ by: ["projectId", "status"], where: scope, _count: count }),
+    prisma.task.groupBy({ by: ["projectId"], where: late, _count: count }),
+    prisma.task.groupBy({ by: ["assigneeId", "status"], where: scope, _count: count }),
+    prisma.task.groupBy({ by: ["assigneeId"], where: late, _count: count }),
+  ]);
+
+  const tally = (rows: { key: string | null; status?: string; n: number }[]) => {
+    const figures = new Map<string | null, Figures>();
+    for (const row of rows) {
+      const entry = figures.get(row.key) ?? noFigures();
+      if (row.status === undefined) entry.overdue += row.n;
+      else {
+        entry.total += row.n;
+        if (row.status === "completed") entry.completed += row.n;
+        else entry.open += row.n;
+      }
+      figures.set(row.key, entry);
+    }
+    return figures;
+  };
+  const projects = tally([
+    ...projectStatus.map((row) => ({ key: row.projectId, status: row.status, n: row._count._all })),
+    ...projectLate.map((row) => ({ key: row.projectId, n: row._count._all })),
+  ]);
+  const people = tally([
+    ...personStatus.map((row) => ({ key: row.assigneeId, status: row.status, n: row._count._all })),
+    ...personLate.map((row) => ({ key: row.assigneeId, n: row._count._all })),
+  ]);
+  const nobody = people.get(null);
+  return {
+    byProject: owners.projects.map((project) => ({ ...project, ...(projects.get(project.id) ?? noFigures()) })),
+    byPerson: [
+      ...owners.people.map((person) => ({ id: person.id as string | null, name: person.name as string | null, ...(people.get(person.id) ?? noFigures()) })),
+      ...(nobody ? [{ id: null, name: null, ...nobody }] : []),
+    ],
+  };
 }
 
 // Tasks waiting for a decision the caller is allowed to take (dashboard,

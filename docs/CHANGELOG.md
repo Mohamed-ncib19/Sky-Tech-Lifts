@@ -2,6 +2,22 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Task views and figures for the administration (P2-015)
+
+### Added
+- The Tasks page has filters kept in the address: Show (open, overdue, due in the next 7 days, blocked, waiting for approval, completed), Project, Assigned to.
+- A "Figures" tab: per project and per person, all tasks, completed, open, overdue and a progress bar; each count links to the tasks it counts.
+
+### Changed
+- The Tasks page no longer repeats "Waiting for approval" and "Blocked" as separate tables: they are views of the one list (the dashboard still lists what needs a decision).
+
+### Verified
+- 10 service tests (`task-views.test.ts`); in a browser, run alone: `tests/e2e/task-views.spec.ts`, 1 of 1.
+- The new reads are in the statement-count and index tests.
+
+### Not done
+- No figures over time (per week or month) and no export.
+
 ## 2026-12-06 — Elevators list across projects (P2-020)
 
 ### Added

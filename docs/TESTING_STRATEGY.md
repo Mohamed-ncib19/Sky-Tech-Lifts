@@ -249,6 +249,7 @@ Integration (`tests/integration/live.test.ts`): an announcement leaves the datab
 | Project list search and filters (P2-006) | `tests/integration/project-list.test.ts`, `tests/e2e/project-list.spec.ts` (self-contained, 1 test) |
 | Activity feed (P2-019, PRJ-04 activity history) | `tests/unit/activity.test.ts`, `tests/integration/activity.test.ts`, `tests/e2e/activity.spec.ts` (self-contained, 1 test) |
 | Elevators list across projects (P2-020) | `tests/integration/elevator-list.test.ts`, `tests/e2e/elevator-list.spec.ts` (self-contained, 1 test) |
+| Task views and figures (P2-015, TSK-11 to TSK-13) | `tests/integration/task-views.test.ts`, `tests/e2e/task-views.spec.ts` (self-contained, 1 test) |
 | RBAC-01..10 | Role matrix; scope suite; client isolation suite |
 | NTF-01..06 | Notification tests; scenario steps |
 | DAT-01..04, NFR-01..08 | Integration and guard tests |

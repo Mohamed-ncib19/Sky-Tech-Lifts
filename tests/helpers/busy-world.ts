@@ -47,7 +47,9 @@ import {
 } from "@/modules/projects";
 import {
   createTask,
+  getTaskStatistics,
   listMyTasks,
+  listTaskFilterOptions,
   listProjectTasks,
   listTasks,
   listTasksNeedingAttention,
@@ -198,6 +200,12 @@ export function reads(): Record<string, () => Promise<unknown>> {
     "owner: the list of stages": () => listProjectStages(world.owner.ctx),
     "admin: tasks of one project": () => listProjectTasks(admin.ctx, firstProjectId),
     "admin: all tasks": () => listTasks(admin.ctx),
+    "admin: overdue tasks": () => listTasks(admin.ctx, { view: "overdue" }),
+    "admin: tasks due soon": () => listTasks(admin.ctx, { view: "upcoming" }),
+    "admin: tasks of one project and person": () => listTasks(admin.ctx, { projectId: firstProjectId, assigneeId: chief.user.id }),
+    "admin: task filter choices": () => listTaskFilterOptions(admin.ctx),
+    "admin: task figures": () => getTaskStatistics(admin.ctx),
+    "chief: task figures": () => getTaskStatistics(chief.ctx),
     "admin: tasks needing attention": () => listTasksNeedingAttention(admin.ctx),
     "admin: task summary by project": () => summarizeTasksByProject(admin.ctx),
     "admin: projects needing attention": () => listProjectsNeedingAttention(admin.ctx),

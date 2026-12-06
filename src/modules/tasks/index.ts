@@ -1,15 +1,18 @@
 // Public interface of the tasks module.
 export {
   TASK_PRIORITIES,
+  TASK_VIEWS,
   approveTask,
   assignTask,
   blockTask,
   completeTask,
   createTask,
   getTask,
+  getTaskStatistics,
   listMyTasks,
   listOpenRequiredTasks,
   listProjectTasks,
+  listTaskFilterOptions,
   listTasks,
   listTasksNeedingAttention,
   mayManageTasks,
@@ -20,4 +23,6 @@ export {
   summarizeTasksByProject,
   unblockTask,
   type TaskInput,
+  type TaskListFilter,
+  type TaskView,
 } from "./tasks";
