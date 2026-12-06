@@ -209,3 +209,26 @@ test("the client reads the history of their own elevator; another customer finds
   await other.getByRole("list", { name: /^Elevators of/ }).getByRole("link").first().click();
   await expect(other.getByRole("region", { name: "Maintenance history" })).toContainText("No maintenance yet");
 });
+
+test("the request list is narrowed by client and by where a request stands", async ({ browser }) => {
+  const admin = await asAdmin(browser);
+  await admin.goto("/admin/maintenance");
+  const table = admin.getByRole("table", { name: "Maintenance requests" });
+  await expect(table).toContainText(request.reference);
+
+  await choose(admin, "Client", TOWER.customer);
+  await choose(admin, "Where it stands", "Rejected");
+  await admin.getByRole("button", { name: "Apply filters" }).click();
+  await expect(admin).toHaveURL(/state=rejected/);
+  await expect(admin.getByText("No request matches these filters").first()).toBeVisible();
+  await expect(table).toHaveCount(0);
+
+  await choose(admin, "Where it stands", "Completed");
+  await admin.getByRole("button", { name: "Apply filters" }).click();
+  await expect(admin).toHaveURL(/state=completed/);
+  await expect(table).toContainText(request.reference);
+  await expect(table).toContainText(TOWER.customer);
+
+  await admin.getByRole("link", { name: "Clear filters" }).click();
+  await expect(admin).toHaveURL(/[/]admin[/]maintenance$/);
+});

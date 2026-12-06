@@ -24,6 +24,7 @@ import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
 import { OPEN_INTERVENTION_STATUSES } from "@/domain/maintenance-intervention";
+import { REQUEST_LIST_STATE_KEYS, type RequestListState } from "@/domain/maintenance-request";
 import { assignmentsOf } from "./history";
 import { completedVisitsForClient, visitsWithReports } from "./reports";
 import { dayFormat, nameOf, person, startOfToday, timeOf, timeValue, type Person } from "./shared";
@@ -495,10 +496,65 @@ export async function getPortalOverview(ctx: AccessContext) {
 const INSTALLED = new Set(["operational", "under_maintenance", "out_of_service"]);
 
 // Every request, for the administration (MRQ-01), newest first.
-export async function listMaintenanceRequests(ctx: AccessContext) {
+const optionalId = z.string().refine(isUuid, "Unknown filter value.").optional();
+const listFilterSchema = z.object({
+  state: z.enum(REQUEST_LIST_STATE_KEYS).optional(),
+  customerId: optionalId,
+  buildingId: optionalId,
+  // The person who carries out a visit of the request.
+  assigneeId: optionalId,
+  // The day the request was sent, both ends included.
+  from: z.date().optional(),
+  to: z.date().optional(),
+});
+export type MaintenanceListFilter = z.input<typeof listFilterSchema>;
+
+const STATE_FILTER: Record<RequestListState, Prisma.MaintenanceRequestWhereInput> = {
+  pending: { status: { in: ["pending_admin_review", "info_requested"] } },
+  approved: { status: "approved", interventions: { none: { status: { not: "cancelled" } } } },
+  scheduled: { interventions: { some: { status: "scheduled" } } },
+  assigned: { interventions: { some: { status: { in: ["assigned", "in_progress", "pending_admin_validation", "correction_requested"] } } } },
+  completed: { status: "closed" },
+  rejected: { status: "rejected" },
+};
+
+const MAX_LIST_ROWS = 200;
+
+// The central list (MRQ-01), newest first, narrowed by the filters (MRQ-02).
+export async function listMaintenanceRequests(ctx: AccessContext, rawFilter: MaintenanceListFilter = {}) {
   assertSeesAllRequests(ctx);
-  const rows = await prisma.maintenanceRequest.findMany({ orderBy: newestFirst, select: listSelect });
+  const filter = parseInput(listFilterSchema, rawFilter);
+  const dayAfter = filter.to ? new Date(filter.to.getTime() + 86_400_000) : undefined;
+  const where: Prisma.MaintenanceRequestWhereInput = {
+    AND: [
+      filter.state ? STATE_FILTER[filter.state] : {},
+      filter.assigneeId ? { interventions: { some: { assignments: { some: { assigneeId: filter.assigneeId, endedAt: null } } } } } : {},
+    ],
+    customerId: filter.customerId,
+    buildingId: filter.buildingId,
+    createdAt: filter.from || dayAfter ? { gte: filter.from, lt: dayAfter } : undefined,
+  };
+  const rows = await prisma.maintenanceRequest.findMany({ where, orderBy: newestFirst, take: MAX_LIST_ROWS, select: listSelect });
   return rows.map((row) => ({ ...placeOf(row), status: row.status, visit: visitOf(row) }));
+}
+
+// What the filters offer: the clients, buildings and people that appear in requests.
+export async function listMaintenanceFilterOptions(ctx: AccessContext) {
+  assertSeesAllRequests(ctx);
+  const [customers, buildings, people] = await Promise.all([
+    prisma.maintenanceRequest.findMany({ distinct: ["customerId"], select: { customer: { select: { id: true, name: true } } } }),
+    prisma.maintenanceRequest.findMany({
+      distinct: ["buildingId"],
+      select: { building: { select: { id: true, name: true, customerId: true } } },
+    }),
+    prisma.maintenanceAssignment.findMany({ distinct: ["assigneeId"], select: { assigneeId: true, assignee: person } }),
+  ]);
+  const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
+  return {
+    customers: customers.map((row) => row.customer).sort(byName),
+    buildings: buildings.map((row) => row.building).sort(byName),
+    people: people.map((row) => ({ id: row.assigneeId, name: nameOf(row.assignee) ?? "Unknown" })).sort(byName),
+  };
 }
 
 export async function getMaintenanceRequest(ctx: AccessContext, requestId: string) {

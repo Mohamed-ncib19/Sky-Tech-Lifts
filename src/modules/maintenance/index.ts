@@ -24,6 +24,7 @@ export {
   getMaintenanceRequest,
   getPortalOverview,
   getPortalRequest,
+  listMaintenanceFilterOptions,
   listMaintenanceRequests,
   listMaintenanceToPlan,
   listPortalRequests,

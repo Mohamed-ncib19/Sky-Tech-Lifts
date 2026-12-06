@@ -69,6 +69,18 @@ const CLIENT_LABEL: Record<ClientStatusKey, string> = {
   completed: "Completed",
 };
 
+// Where a request stands, as the administration filters its list (MRQ-02).
+export const REQUEST_LIST_STATES = {
+  pending: "Waiting for a decision",
+  approved: "Approved, no appointment yet",
+  scheduled: "Scheduled, nobody assigned",
+  assigned: "Assigned or in progress",
+  completed: "Completed",
+  rejected: "Rejected",
+} as const;
+export type RequestListState = keyof typeof REQUEST_LIST_STATES;
+export const REQUEST_LIST_STATE_KEYS = Object.keys(REQUEST_LIST_STATES) as [RequestListState, ...RequestListState[]];
+
 // What the client is shown, computed from the request and, once a visit
 // exists, from its latest intervention. The internal validation loop of the
 // maintenance report is never exposed: it all reads "In progress".

@@ -2,6 +2,14 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Filters of the maintenance list
+
+### Added
+- The maintenance list can be narrowed by where a request stands (waiting, approved, scheduled, assigned, completed, rejected), client, building, the person who carries out the visit, and the day it was sent. The filters live in the address, so a filtered list can be shared.
+
+### Verified
+- 413 unit and integration tests, type check, lint, production build, design-system check; Scenario G run alone, 5 of 5.
+
 ## 2026-12-06 — Maintenance history (Phase 5, fourth part)
 
 ### Added
