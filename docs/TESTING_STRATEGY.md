@@ -188,7 +188,9 @@ Built (2026-12-06), self-contained and run alone, five tests: the decision loop 
 
 Variant: reschedule after assignment → schedule history shows old and new date with reason; preferred date unchanged; client and chief notified.
 
-### Scenario F — Maintenance execution and closure — `e2e/f-maintenance-execution.spec.ts`
+### Scenario F — Maintenance execution and closure — `tests/e2e/scenario-f.spec.ts`
+
+Built (2026-12-06), self-contained and run alone, four tests: the chief opens the visit, starts it, adds a part and photographs before and after, and sends the report (sending without a result is refused); the administrator's open dashboard asks for the validation without a reload; the administrator returns the report with a mandatory reason, the chief sends version 2, version 1 stays visible, version 2 is approved and the request closes; the client has an unread notification and reads the work done, without the technical findings, the return reason or the chief's name. Not covered in the browser: the follow-up variant (covered by `tests/integration/maintenance-reports.test.ts`), and steps 1 and 7 as far as they concern the elevator's maintenance history (P5-008).
 
 | # | Step | Assertion |
 |---|---|---|

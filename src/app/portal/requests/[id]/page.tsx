@@ -7,6 +7,7 @@ import { AppError } from "@/server/errors";
 import { Banner, Button, Text } from "@/ui/ds";
 import { formatDate } from "@/ui/format";
 import { Panel } from "@/ui/kpi";
+import { ReportBody } from "@/ui/report-view";
 import { RequestView } from "@/ui/request-view";
 import { Page } from "@/ui/shell";
 import { ReasonForm } from "@/ui/task-forms";
@@ -61,6 +62,21 @@ export default async function PortalRequestPage({ params, searchParams }: PagePr
             description={`You asked for ${asked}. The date above is the confirmed appointment.`}
           />
         ) : null}
+        {status === "in_progress" ? (
+          <Banner status="info" title="The visit is in progress" description="We tell you here as soon as the work is completed." />
+        ) : null}
+        {status === "completed" ? (
+          <Banner status="success" title="Maintenance completed" description="What was done is below." />
+        ) : null}
+        {request.visits.map((visit) => (
+          <Panel
+            key={visit.reference}
+            title={visit.completedOn ? `Work done on ${formatDate(visit.completedOn)}` : "Work done"}
+            isRegion
+            regionLabel={`Work done ${visit.reference}`}>
+            <ReportBody label={`Visit ${visit.reference}`} report={visit} />
+          </Panel>
+        ))}
         {status === "awaiting_appointment" ? (
           <Banner
             status="success"

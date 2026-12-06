@@ -2,6 +2,29 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Carrying out a visit and validating its report (Phase 5, third part)
+
+### Added
+- **Start the visit:** the assigned person confirms the start on site; the client then reads "In progress".
+- **Report:** work performed, technical findings, recommendations, result, parts used, photographs before, during and after. "Save draft" keeps it; "Send report" freezes it and hands the visit to the office.
+- **Validation:** "Needs you" lists reports to validate. The administrator approves, returns the report with a reason, asks a question, or approves and plans a follow-up visit.
+- **Correction loop:** a returned report comes back as version 2, filled with what version 1 said; version 1 stays readable.
+- **Follow-up visit:** a new visit linked to the first, with its own appointment; the request closes when the last visit is validated.
+- **Client:** notified when the maintenance is completed; the request page shows the work done, parts, result, recommendations and photographs. Never the technical findings, the correction loop or who did the work.
+- Tables `maintenance_intervention_reports`, `maintenance_report_reviews`, `maintenance_intervention_photos`, `maintenance_parts_used` with their guards.
+
+### Fixed
+- `tests/integration/live.test.ts` waited for a number of events and could be satisfied by late events of its own setup; it now waits for the two events it checks.
+
+### Verified
+- Unit and integration tests (399 in total), type check, lint, production build.
+- Scenario F in a real browser, run alone: 4 of 4.
+
+### Not verified
+- The follow-up visit has no browser test (service tests only).
+- The elevator's maintenance history (MEX-01, MEX-07) is not built yet.
+- The browser test files of Phases 1 to 3 and `scenario-live` have still not been run against the rebuilt screens.
+
 ## 2026-12-06 — Appointment and assignment of a maintenance visit (Phase 5, second part)
 
 ### Added

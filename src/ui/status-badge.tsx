@@ -59,6 +59,12 @@ const STYLE: Record<string, { label: string; color: Color }> = {
   "visit.correction_requested": { label: "Report returned", color: "red" },
   "visit.completed": { label: "Completed", color: "green" },
   "visit.cancelled": { label: "Cancelled", color: "gray" },
+  // versions of a visit report
+  "report.draft": { label: "Draft", color: "gray" },
+  "report.pending_validation": { label: "Waiting for validation", color: "orange" },
+  "report.approved": { label: "Approved", color: "green" },
+  "report.rejected": { label: "Returned", color: "red" },
+  "report.info_requested": { label: "Question asked", color: "orange" },
   "urgency.low": { label: "Low urgency", color: "gray" },
   "urgency.normal": { label: "Normal urgency", color: "blue" },
   "urgency.high": { label: "High urgency", color: "orange" },

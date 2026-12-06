@@ -76,7 +76,12 @@ describe("live announcements", () => {
 
     await createTask(admin.ctx, { projectId: project.id, title: "Install rails", assigneeId: chief.user.id });
 
-    expect(await eventually(() => received.length >= 2)).toBe(true);
+    // Wait for these two events, not for a count: announcements of the setup
+    // above can still arrive after the list was emptied.
+    const arrived = () =>
+      received.some((event) => event.type === "changed" && event.entity === "task") &&
+      received.some((event) => event.type === "notified" && event.title === "New task: Install rails");
+    expect(await eventually(arrived)).toBe(true);
     expect(received).toContainEqual({ type: "changed", entity: "task" });
     expect(received).toContainEqual(
       expect.objectContaining({ type: "notified", userIds: [chief.user.id], title: "New task: Install rails" }),

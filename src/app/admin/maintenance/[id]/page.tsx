@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import {
   addRequestNoteAction,
+  approveReportAction,
   approveRequestAction,
   askClientAction,
   assignVisitAction,
   confirmAppointmentAction,
+  followUpAction,
   rejectRequestAction,
   rescheduleVisitAction,
+  returnReportAction,
 } from "@/app/maintenance-actions";
 import { INTERVENTION_PRIORITIES, type InterventionPriority } from "@/domain/maintenance-intervention";
 import { requireArea } from "@/modules/identity/session";
@@ -17,6 +20,8 @@ import { Banner, HStack, MetadataList, MetadataListItem, Text, VStack } from "@/
 import { ButtonForm } from "@/ui/fields";
 import { formatDate } from "@/ui/format";
 import { Panel } from "@/ui/kpi";
+import { FollowUpForm } from "@/ui/report-forms";
+import { ReportBody } from "@/ui/report-view";
 import { MessageRows, RequestView } from "@/ui/request-view";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
@@ -40,6 +45,10 @@ export default async function MaintenanceRequestPage({ params }: PageProps<"/adm
   const decides = can(session.ctx, "maintenance.request.review");
   const schedules = can(session.ctx, "maintenance.schedule");
   const assigns = can(session.ctx, "maintenance.assign");
+  const validates = can(session.ctx, "maintenance.report.review");
+  // The visit whose report waits for a decision, if any.
+  const toValidate = request.visits.find((entry) => entry.status === "pending_admin_validation");
+  const reported = request.visits.filter((entry) => entry.reports.length > 0);
   const waitsForClient = request.status === "info_requested";
   const open = request.status === "pending_admin_review" || waitsForClient;
   const visit = request.visit;
@@ -101,6 +110,49 @@ export default async function MaintenanceRequestPage({ params }: PageProps<"/adm
         ) : null}
         {request.status === "rejected" ? (
           <Banner status="error" title="Rejected" description={request.rejectionReason ?? undefined} />
+        ) : null}
+        {request.status === "closed" ? (
+          <Banner status="success" title="Completed and closed" description="The report was approved and the client has been told." />
+        ) : null}
+
+        {toValidate && validates ? (
+          <Panel title="Next step" isRegion>
+            <VStack gap={3}>
+              <Text color="secondary">
+                The report of {toValidate.reference} waits for validation. Read it below, then decide. Approving completes the visit and tells the
+                client.
+              </Text>
+              <ButtonForm action={approveReportAction.bind(null, request.id, toValidate.id)} label="Approve report" variant="primary" size="lg" />
+            </VStack>
+            <HStack gap={2} wrap="wrap">
+              <ActionDialog
+                label="Return the report"
+                title="Return the report"
+                description="The person who did the work corrects it and sends a new version. This version stays on record."
+                variant="secondary">
+                <ReasonForm
+                  action={returnReportAction.bind(null, request.id, toValidate.id, "reject")}
+                  label="Reason, shown to the person who did the work"
+                  button="Return report"
+                  variant="destructive"
+                />
+              </ActionDialog>
+              <ActionDialog
+                label="Ask about the report"
+                title="Ask about the report"
+                description="The report goes back with your question. The answer comes as a new version."
+                variant="secondary">
+                <ReasonForm action={returnReportAction.bind(null, request.id, toValidate.id, "request_info")} label="Question" button="Send question" />
+              </ActionDialog>
+              <ActionDialog
+                label="Approve and plan a follow-up"
+                title="Approve and plan a follow-up visit"
+                description="This visit is completed. A new visit, linked to it, is planned; the request stays open until that one is validated."
+                variant="secondary">
+                <FollowUpForm action={followUpAction.bind(null, request.id, toValidate.id)} today={today} />
+              </ActionDialog>
+            </HStack>
+          </Panel>
         ) : null}
 
         {open && decides ? (
@@ -207,6 +259,70 @@ export default async function MaintenanceRequestPage({ params }: PageProps<"/adm
             ) : null}
           </Panel>
         ) : null}
+
+        {reported.map((entry) => {
+          const latest = entry.reports[entry.reports.length - 1];
+          const earlier = entry.reports.slice(0, -1);
+          return (
+            <Panel key={entry.id} title={`Report of ${entry.reference}`} isRegion regionLabel={`Report ${entry.reference}`}>
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <StatusBadge status={`report.${latest.status}`} />
+                <Text type="supporting" color="secondary">
+                  {[
+                    `Version ${latest.versionNo}`,
+                    latest.submittedByName ? `sent by ${latest.submittedByName}` : null,
+                    formatDate(latest.submittedAt),
+                    entry.followUpOf ? `follow-up of ${entry.followUpOf}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </Text>
+              </HStack>
+              <ReportBody label={`Report ${entry.reference}`} report={latest} />
+              {latest.review ? (
+                <Text type="supporting" color="secondary">
+                  {[
+                    `Decided by ${latest.review.reviewerName ?? "a colleague"} on ${formatDate(latest.review.at)}`,
+                    latest.review.reason,
+                    latest.review.followUpReference ? `Follow-up visit: ${latest.review.followUpReference}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(". ")}
+                </Text>
+              ) : null}
+              {earlier.length > 0 ? (
+                <RecordRows
+                  label={`Earlier versions of ${entry.reference}`}
+                  rows={earlier.map((version) => ({
+                    id: version.id,
+                    title: `Version ${version.versionNo}`,
+                    detail: (
+                      <VStack gap={2}>
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <StatusBadge status={`report.${version.status}`} />
+                          <Text type="supporting" color="secondary">
+                            {formatDate(version.submittedAt)}
+                          </Text>
+                        </HStack>
+                        <Text>{version.workPerformed}</Text>
+                        {version.review?.reason ? (
+                          <Text type="supporting" color="secondary">
+                            {version.review.reviewerName ?? "A colleague"}: {version.review.reason}
+                          </Text>
+                        ) : null}
+                      </VStack>
+                    ),
+                    end: (
+                      <ActionDialog label={`Open version ${version.versionNo}`} title={`${entry.reference}, version ${version.versionNo}`} variant="ghost">
+                        <ReportBody label={`Version ${version.versionNo} of ${entry.reference}`} report={version} />
+                      </ActionDialog>
+                    ),
+                  }))}
+                />
+              ) : null}
+            </Panel>
+          );
+        })}
       </RequestView>
     </Page>
   );

@@ -138,6 +138,23 @@ export async function addChief(admin: Page, browser: Browser, person: PortalPers
   return page;
 }
 
+// The administrator approves a request, confirms the appointment and gives the
+// visit to a person in the same step. Returns the visit's reference.
+export async function approveAndSchedule(admin: Page, requestId: string, options: { date: Date; time: string; person: string; instructions: string }) {
+  await admin.goto(`/admin/maintenance/${requestId}`);
+  await admin.getByRole("button", { name: "Approve request" }).click();
+  const dialog = await openDialog(admin, "Set the appointment");
+  await setDate(admin, "Appointment date", "date", options.date);
+  await dialog.getByRole("textbox", { name: /^Appointment time/ }).fill(options.time);
+  await dialog.getByRole("combobox", { name: /^Carried out by/ }).click();
+  await admin.getByRole("option", { name: new RegExp(options.person) }).click();
+  await dialog.getByRole("textbox", { name: /^Instructions for the visit/ }).fill(options.instructions);
+  await dialog.getByRole("button", { name: "Confirm appointment" }).click();
+  const visit = admin.getByRole("region", { name: "Visit" });
+  await expect(visit).toContainText(options.person);
+  return ((await visit.getByRole("heading").first().innerText()).match(/INT-\d{4}-\d{4}/) ?? [""])[0];
+}
+
 // The client sends a request for the first elevator offered. Returns its reference and address.
 export async function sendRequest(client: Page, description: string, urgency = "Normal") {
   await client.goto("/portal/requests/new");

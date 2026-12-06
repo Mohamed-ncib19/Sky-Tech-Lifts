@@ -49,6 +49,11 @@ No business rule is invented silently. Each assumption below is a default that c
 | A-35 | A visit can be assigned to any active employee whose role carries out maintenance (project chief or technician). | MRQ-09 names the project chief; the technician role holds the same right in the role matrix. | Phase 5 |
 | A-36 | An appointment is confirmed for today or a later day. Visits are numbered `INT-YYYY-NNNN`. | A past appointment can only be a mistake; same numbering pattern as elsewhere. | Phase 5 |
 | A-37 | The client is told the appointment and each change of date with its reason, but not who carries out the visit. | CLP-05; NTF-04 lists appointment confirmed and rescheduled only. | Phase 5 |
+| A-39 | A visit is started and reported by the person it is assigned to, nobody else. The start time is recorded when they press "Start the visit"; the end time is what they type, or the moment the report is sent. | MEX-02, MEX-03; one accountable person per visit. | Phase 5 |
+| A-40 | A report needs the work performed, a result (solved, partly solved, another visit needed) and an end time before it can be sent. Findings, recommendations, parts and photographs are optional. | MEX-04 lists the content; the specification does not say which parts are mandatory. | Phase 5 |
+| A-41 | "Reject the report" and "request additional information" (MEX-06) both return the report to its author, who sends a new version; they differ only in how the decision is recorded. | Same pattern as project completion. | Phase 5 |
+| A-42 | A follow-up visit gets its date from the administrator who approves the report, keeps the priority of the first visit, starts unassigned, and the request closes when the last visit is validated. | MEX-08 says "a new follow-up intervention linked to the original" and nothing about scheduling. | Phase 5 |
+| A-43 | The client reads of a completed visit: work performed, parts, result, recommendations and photographs. Not the technical findings, not who did or validated the work, not the correction loop (it all reads "In progress"). | CLP-05; Scenario F step 9 "no internal notes or findings". | Phase 5 |
 | A-38 | "Propose another date" (MRQ-07) is covered for now by confirming a date that differs from the client's wish; a separate proposal the client accepts or declines is not built. | The specification does not say how the client answers a proposal (see Q-09). | Phase 5 |
 
 ## Pending (needs the company)
@@ -63,4 +68,5 @@ No business rule is invented silently. Each assumption below is a default that c
 | Q-06 | Required interface languages (French, Arabic)? | Translation work. |
 | Q-07 | Where will the system be hosted, and where should files be stored in production? | Phase 7 deployment. |
 | Q-08 | Company name, logo and brand colours. | Final branding. |
+| Q-10 | Should the client see the recommendations and every photograph of a visit, or should the administrator choose what is shown? | Today all are shown once the report is approved; the photo table already has a "shown to client" switch with no screen yet. |
 | Q-09 | When the company proposes another date, must the client accept it before it is confirmed, or is the client only informed? | MRQ-07; today the company confirms directly and the client is informed. |

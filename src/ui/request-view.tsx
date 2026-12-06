@@ -20,6 +20,11 @@ const EVENT_LABEL: Record<string, string> = {
   appointment_rescheduled: "Appointment moved",
   intervention_assigned: "Visit assigned",
   intervention_reassigned: "Visit given to someone else",
+  intervention_started: "Visit started",
+  report_submitted: "Report sent",
+  report_returned: "Report returned",
+  intervention_completed: "Visit completed",
+  follow_up_planned: "Follow-up visit planned",
 };
 
 export type RequestMessage = { id: string; body: string; at: Date; authorName: string | null; fromClient: boolean };
