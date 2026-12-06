@@ -311,6 +311,74 @@ const figureRow = {
 // see all projects. Every number is counted from the database.
 // The profile of one elevator (ELV-01): for people who see every project or
 // all maintenance, and for people working on the elevator's project.
+export const ELEVATOR_STATUSES = [
+  "planned",
+  "in_procurement",
+  "manufacturing",
+  "ready_for_delivery",
+  "installation_in_progress",
+  "operational",
+  "under_maintenance",
+  "out_of_service",
+] as const;
+
+// ───────────── Every elevator, across projects (P2-020) ─────────────
+
+// Which elevators an employee may see: all of them for people who follow every
+// project or all maintenance, otherwise those of their own projects.
+function elevatorScope(ctx: AccessContext): Prisma.ElevatorWhereInput {
+  if (ctx.userType !== "internal") throw new ForbiddenError();
+  const seesAll = can(ctx, "project.view_all") || can(ctx, "maintenance.view_all") || can(ctx, "maintenance.request.review");
+  return seesAll ? {} : { project: projectScope(ctx) };
+}
+
+const MAX_ELEVATOR_ROWS = 200;
+const elevatorFilterSchema = z.object({
+  status: z.enum(ELEVATOR_STATUSES).optional(),
+  buildingId: z.string().refine(isUuid, "Unknown filter value.").optional(),
+});
+export type ElevatorListFilter = z.input<typeof elevatorFilterSchema>;
+
+export async function listElevators(ctx: AccessContext, rawFilter: ElevatorListFilter = {}) {
+  const scope = elevatorScope(ctx);
+  const filter = parseInput(elevatorFilterSchema, rawFilter);
+  const rows = await prisma.elevator.findMany({
+    where: { AND: [scope], status: filter.status, buildingId: filter.buildingId },
+    orderBy: { reference: "asc" },
+    take: MAX_ELEVATOR_ROWS,
+    select: {
+      id: true,
+      reference: true,
+      elevatorType: true,
+      status: true,
+      building: { select: { id: true, name: true, customer: { select: { name: true } } } },
+      project: { select: { id: true, name: true } },
+    },
+  });
+  return rows.map(({ building, project, ...elevator }) => ({
+    ...elevator,
+    buildingId: building.id,
+    buildingName: building.name,
+    customerName: building.customer.name,
+    projectId: project?.id ?? null,
+    projectName: project?.name ?? null,
+  }));
+}
+
+// The buildings that have an elevator the caller may see, named with their customer.
+export async function listElevatorFilterOptions(ctx: AccessContext) {
+  const rows = await prisma.elevator.findMany({
+    where: elevatorScope(ctx),
+    distinct: ["buildingId"],
+    select: { building: { select: { id: true, name: true, customer: { select: { name: true } } } } },
+  });
+  return {
+    buildings: rows
+      .map((row) => ({ id: row.building.id, name: `${row.building.customer.name}, ${row.building.name}` }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
 export async function getElevator(ctx: AccessContext, elevatorId: string) {
   if (!isUuid(elevatorId) || ctx.userType !== "internal") throw new NotFoundError();
   const seesAll = can(ctx, "project.view_all") || can(ctx, "maintenance.view_all") || can(ctx, "maintenance.request.review");
@@ -416,16 +484,6 @@ export async function listProjectsNeedingAttention(ctx: AccessContext) {
 
 // ───────────── Elevator status ─────────────
 
-export const ELEVATOR_STATUSES = [
-  "planned",
-  "in_procurement",
-  "manufacturing",
-  "ready_for_delivery",
-  "installation_in_progress",
-  "operational",
-  "under_maintenance",
-  "out_of_service",
-] as const;
 
 const elevatorStatusSchema = z.object({
   elevatorId: z.string().refine(isUuid, "Unknown elevator."),

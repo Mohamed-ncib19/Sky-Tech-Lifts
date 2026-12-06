@@ -2,6 +2,19 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Elevators list across projects (P2-020)
+
+### Added
+- Sidebar entry "Elevators": every elevator the person may see, with its customer, building, project and status, and a link to each.
+- Filters by status and by building, kept in the address (they can be bookmarked and shared).
+
+### Verified
+- 5 service tests (`elevator-list.test.ts`); in a browser, run alone: `tests/e2e/elevator-list.spec.ts`, 1 of 1.
+- The list reads are in the statement-count and index tests.
+
+### Not done
+- No paging beyond the first 200 elevators and no search by reference or serial number (header search is X-006).
+
 ## 2026-12-06 — Activity feed (P2-019)
 
 ### Added

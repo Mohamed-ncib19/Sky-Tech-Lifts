@@ -8,6 +8,7 @@ import {
   Camera,
   ChevronRight,
   CircleCheck,
+  ChevronsUpDown,
   CircleSlash,
   ClipboardCheck,
   ClipboardList,
@@ -44,6 +45,7 @@ export const ICONS = {
   blocked: CircleSlash,
   maintenance: Wrench,
   contracts: FileSignature,
+  elevators: ChevronsUpDown,
   buildings: Building2,
 } satisfies Record<string, LucideIcon>;
 

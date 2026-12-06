@@ -28,6 +28,7 @@ const NAVIGATION: Record<Area, NavItem[]> = {
   admin: [
     { href: "/admin", label: "Dashboard", icon: "dashboard", exact: true, visible: always },
     { href: "/admin/projects", label: "Projects", icon: "projects", visible: seesProjects },
+    { href: "/admin/elevators", label: "Elevators", icon: "elevators", visible: (ctx) => seesProjects(ctx) || followsMaintenance(ctx) },
     { href: "/admin/tasks", label: "Tasks", icon: "tasks", visible: followsTasks },
     { href: "/admin/maintenance", label: "Maintenance", icon: "maintenance", visible: followsMaintenance },
     { href: "/admin/contracts", label: "Contracts", icon: "contracts", visible: followsMaintenance },

@@ -1,5 +1,6 @@
 "use client";
 
+import { ELEVATOR_STATUS_OPTIONS } from "./elevator-statuses";
 import { useActionState, useState } from "react";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { Thumbnail } from "@astryxdesign/core/Thumbnail";
@@ -245,16 +246,6 @@ export function CategoryForm({
   );
 }
 
-const ELEVATOR_STATUS_OPTIONS: Option[] = [
-  { value: "planned", label: "Planned" },
-  { value: "in_procurement", label: "In procurement" },
-  { value: "manufacturing", label: "Manufacturing" },
-  { value: "ready_for_delivery", label: "Ready for delivery" },
-  { value: "installation_in_progress", label: "Installation in progress" },
-  { value: "operational", label: "Operational" },
-  { value: "under_maintenance", label: "Under maintenance" },
-  { value: "out_of_service", label: "Out of service" },
-];
 
 // Where an elevator stands. With one elevator there is nothing to choose but the status.
 export function ElevatorStatusForm({ action, elevators }: { action: FormAction; elevators: Option[] }) {
