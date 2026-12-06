@@ -9,7 +9,16 @@ export const accessContextSelect = {
   id: true,
   userType: true,
   status: true,
-  clientUser: { select: { fullName: true, customerId: true, allBuildings: true, buildings: { select: { buildingId: true } } } },
+  clientUser: {
+    select: {
+      fullName: true,
+      customerId: true,
+      allBuildings: true,
+      buildings: { select: { buildingId: true } },
+      // The people of an archived customer can no longer use the portal.
+      customer: { select: { archivedAt: true } },
+    },
+  },
   roleAssignments: {
     where: { revokedAt: null },
     select: { role: { select: { permissions: { select: { permission: { select: { key: true } } } } } } },
@@ -26,6 +35,7 @@ export async function loadAccessContext(db: PrismaClient | Tx, userId: string): 
 
 export function toAccessContext(user: ContextSource): AccessContext | null {
   if (user.status !== "active") return null;
+  if (user.clientUser?.customer.archivedAt) return null;
 
   const permissions = new Set<PermissionKey>();
   for (const assignment of user.roleAssignments) {

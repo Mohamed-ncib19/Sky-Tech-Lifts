@@ -24,6 +24,7 @@ const PHONE = "(max-width: 767px)";
 // the bottom on a phone. It closes by itself once the form is saved.
 export function ActionDialog({
   label,
+  shown,
   title,
   description,
   variant = "secondary",
@@ -34,6 +35,8 @@ export function ActionDialog({
 }: {
   // The button's text.
   label: string;
+  // A shorter text to show when the label names the record ("Edit Amel" shown as "Edit").
+  shown?: string;
   // The dialog's title; the button's text when omitted.
   title?: string;
   description?: string;
@@ -79,8 +82,9 @@ export function ActionDialog({
         variant={variant}
         size={size}
         icon={icon ? <Icon icon={ICONS[icon]} /> : undefined}
-        onClick={open}
-      />
+        onClick={open}>
+        {shown}
+      </Button>
       {isPhone ? (
         <BottomSheet isOpen={isOpen} onOpenChange={setOpen} label={heading} purpose="form" height="hug" padding={4}>
           <VStack gap={4}>

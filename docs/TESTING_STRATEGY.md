@@ -244,6 +244,7 @@ Integration (`tests/integration/live.test.ts`): an announcement leaves the datab
 | MEX-01..10 | Scenario F; report versioning tests |
 | MHI-01..05 | Scenario G; append-only guards |
 | MNT-01 (contracts, planned inspections), MRQ-03 (related contracts) | `tests/unit/maintenance-contract.test.ts`, `tests/integration/maintenance-contracts.test.ts`, `tests/e2e/scenario-h.spec.ts` (self-contained, 4 tests) |
+| CUS-01 (edit, contact persons, archive) | `tests/unit/customer.test.ts`, `tests/integration/customers.test.ts`, `tests/e2e/customers.spec.ts` (self-contained, 3 tests) |
 | RBAC-01..10 | Role matrix; scope suite; client isolation suite |
 | NTF-01..06 | Notification tests; scenario steps |
 | DAT-01..04, NFR-01..08 | Integration and guard tests |

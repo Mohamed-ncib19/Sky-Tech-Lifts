@@ -6,13 +6,23 @@ import { listClientUsers } from "@/modules/identity";
 import { ClientUserForm } from "@/ui/account-forms";
 import { ActionDialog } from "@/ui/action-dialog";
 import { DataTable } from "@/ui/data-table";
-import { Button, Divider, Grid, Heading, Link, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
+import { Button, Divider, Grid, Heading, HStack, Link, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
+import { ButtonForm } from "@/ui/fields";
 import { Panel } from "@/ui/kpi";
-import { BuildingForm, CUSTOMER_TYPES } from "@/ui/record-forms";
+import { BuildingForm, ContactForm, CustomerForm, CUSTOMER_TYPES } from "@/ui/record-forms";
+import { RecordRows } from "@/ui/work-lists";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { orNotFound } from "../../form-helpers";
-import { addBuildingAction, addClientUserAction } from "../actions";
+import {
+  addBuildingAction,
+  addClientUserAction,
+  addContactAction,
+  archiveCustomerAction,
+  removeContactAction,
+  updateContactAction,
+  updateCustomerAction,
+} from "../actions";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -20,6 +30,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
   const session = await requireArea("admin");
   const { id } = await params;
   const customer = await orNotFound(getCustomer(session.ctx, id));
+  const manages = can(session.ctx, "customer.manage");
   const managesClients = can(session.ctx, "account.manage_clients");
   const clientUsers = managesClients ? await listClientUsers(session.ctx, customer.id) : [];
   const details: [string, string | null][] = [
@@ -36,13 +47,33 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
       title={customer.name}
       crumbs={[{ label: "Clients & Buildings", href: "/admin/customers" }]}
       actions={
-        can(session.ctx, "project.create") ? (
-          <Button label="New project for this customer" href={`/admin/projects/new?customer=${customer.id}`} variant="primary" />
-        ) : null
+        <>
+          {manages ? (
+            <ActionDialog
+              label="Archive customer"
+              title={`Archive ${customer.name}`}
+              description="The customer leaves the lists and its people can no longer use the portal. Nothing is deleted. A customer with a project, a request or a contract still open cannot be archived."
+              variant="ghost">
+              <ButtonForm action={archiveCustomerAction.bind(null, customer.id)} label="Archive this customer" variant="destructive" />
+            </ActionDialog>
+          ) : null}
+          {can(session.ctx, "project.create") ? (
+            <Button label="New project for this customer" href={`/admin/projects/new?customer=${customer.id}`} variant="primary" />
+          ) : null}
+        </>
       }>
       <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={4} align="start">
         <VStack gap={4}>
-          <Panel title="Details">
+          <Panel
+            title="Details"
+            isRegion
+            actions={
+              manages ? (
+                <ActionDialog label="Edit details" title={`Edit ${customer.name}`} variant="secondary" width={640}>
+                  <CustomerForm action={updateCustomerAction.bind(null, customer.id)} customer={customer} />
+                </ActionDialog>
+              ) : null
+            }>
             <MetadataList>
               {details.map(([label, value]) => (
                 <MetadataListItem key={label} label={label}>
@@ -50,6 +81,59 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
                 </MetadataListItem>
               ))}
             </MetadataList>
+          </Panel>
+
+          <Panel
+            title="Contact persons"
+            isRegion
+            actions={
+              manages ? (
+                <ActionDialog
+                  label="Add a contact"
+                  title="Add a contact person"
+                  description={`A person to call or write to at ${customer.name}. This is not a portal account.`}
+                  variant="secondary"
+                  icon="add">
+                  <ContactForm action={addContactAction.bind(null, customer.id)} />
+                </ActionDialog>
+              ) : null
+            }>
+            {customer.contacts.length === 0 ? (
+              <Text color="secondary">Nobody yet. Add the person you call first.</Text>
+            ) : (
+              <RecordRows
+                label="Contact persons"
+                rows={customer.contacts.map((contact) => ({
+                  id: contact.id,
+                  title: (
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Text weight="semibold">{contact.fullName}</Text>
+                      {contact.isPrimary ? <StatusBadge status="contact.main" /> : null}
+                    </HStack>
+                  ),
+                  detail: (
+                    <Text type="supporting" color="secondary">
+                      {[contact.position, contact.phone, contact.email].filter(Boolean).join(", ") || "No role, phone or email recorded."}
+                    </Text>
+                  ),
+                  end: manages ? (
+                    <HStack gap={1}>
+                      <ActionDialog label={`Edit ${contact.fullName}`} shown="Edit" variant="ghost" size="sm">
+                        <ContactForm action={updateContactAction.bind(null, customer.id, contact.id)} contact={contact} />
+                      </ActionDialog>
+                      <ActionDialog
+                        label={`Remove ${contact.fullName}`}
+                        shown="Remove"
+                        description="The person leaves this list. The record is kept."
+                        variant="ghost"
+                        size="sm">
+                        <ButtonForm action={removeContactAction.bind(null, customer.id, contact.id)} label="Remove from the list" variant="destructive" />
+                      </ActionDialog>
+                    </HStack>
+                  ) : undefined,
+                }))}
+              />
+            )}
           </Panel>
 
           <Panel title="Projects">

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma, type Tx } from "@/server/db";
-import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { checkCustomerArchive, FINISHED_PROJECT_STATUSES, OPEN_REQUEST_STATUSES } from "@/domain/customer";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
 import { writeAudit } from "@/server/audit";
 import { isUuid, parseInput } from "@/server/validation";
@@ -24,6 +25,17 @@ const customerSchema = z.object({
   notes: optionalText(2000),
 });
 
+const contactFields = {
+  fullName: z.string().trim().min(1, "The name of the contact is required.").max(200),
+  position: optionalText(100),
+  phone: optionalText(50),
+  email: optionalText(200),
+  // Absent: stays as it is. True: this person becomes the main contact.
+  isPrimary: z.boolean().optional(),
+};
+const contactSchema = z.object(contactFields);
+const newContactSchema = z.object({ customerId: z.string(), ...contactFields });
+
 const buildingFields = {
   name: z.string().trim().min(1, "The building name is required.").max(200),
   buildingType: optionalText(50),
@@ -41,6 +53,8 @@ export const newBuildingSchema = z.object(buildingFields);
 
 export type CustomerInput = z.input<typeof customerSchema>;
 export type BuildingInput = z.input<typeof buildingSchema>;
+export type ContactInput = z.input<typeof contactSchema>;
+export type NewContactInput = z.input<typeof newContactSchema>;
 
 function assertManagesCustomers(ctx: AccessContext) {
   if (!can(ctx, "customer.manage")) throw new ForbiddenError();
@@ -129,10 +143,155 @@ export async function getCustomer(ctx: AccessContext, customerId: string) {
         orderBy: { createdAt: "desc" },
         select: { id: true, reference: true, name: true, status: true },
       },
+      contacts: {
+        where: { removedAt: null },
+        orderBy: [{ isPrimary: "desc" }, { fullName: "asc" }],
+        select: { id: true, fullName: true, position: true, phone: true, email: true, isPrimary: true },
+      },
     },
   });
   if (!customer) throw new NotFoundError();
   return customer;
+}
+
+// ───────────── Editing and archiving (CUS-01) ─────────────
+
+const CUSTOMER_FIELDS = ["name", "customerType", "phone", "email", "address", "city", "notes"] as const;
+
+// Replaces the details of a customer with what the form holds: a field left
+// empty is emptied. Only what changed is recorded.
+export async function updateCustomer(ctx: AccessContext, customerId: string, input: CustomerInput) {
+  assertManagesCustomers(ctx);
+  if (!isUuid(customerId)) throw new NotFoundError();
+  const data = parseInput(customerSchema, input);
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.customer.findFirst({ where: { id: customerId, archivedAt: null } });
+    if (!before) throw new NotFoundError();
+    const next: Record<string, string | null> = {};
+    const changes: Record<string, { from: string | null; to: string | null }> = {};
+    for (const field of CUSTOMER_FIELDS) {
+      const value = data[field] ?? null;
+      if (before[field] !== value) {
+        next[field] = value;
+        changes[field] = { from: before[field], to: value };
+      }
+    }
+    if (Object.keys(changes).length === 0) return before;
+    const customer = await tx.customer.update({ where: { id: customerId }, data: next });
+    await writeAudit(tx, { actorId: ctx.userId, action: "customer.updated", entityType: "customer", entityId: customerId, changes });
+    return customer;
+  });
+}
+
+// Takes a customer out of the lists. The record and everything linked to it
+// stay. Refused while something of theirs is still open. The people of an
+// archived customer can no longer use the portal (the identity module checks).
+export async function archiveCustomer(ctx: AccessContext, customerId: string): Promise<void> {
+  assertManagesCustomers(ctx);
+  if (!isUuid(customerId)) throw new NotFoundError();
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  await prisma.$transaction(async (tx) => {
+    const customer = await tx.customer.findFirst({
+      where: { id: customerId, archivedAt: null },
+      select: {
+        name: true,
+        _count: {
+          select: {
+            projects: { where: { archivedAt: null, status: { notIn: FINISHED_PROJECT_STATUSES } } },
+            maintenanceRequests: { where: { status: { in: OPEN_REQUEST_STATUSES } } },
+            maintenanceContracts: { where: { endedAt: null, OR: [{ endDate: null }, { endDate: { gte: today } }] } },
+          },
+        },
+      },
+    });
+    if (!customer) throw new NotFoundError();
+    const check = checkCustomerArchive({
+      openProjects: customer._count.projects,
+      openRequests: customer._count.maintenanceRequests,
+      runningContracts: customer._count.maintenanceContracts,
+    });
+    if (!check.ok) throw new ValidationError(check.code, check.message);
+    await tx.customer.update({ where: { id: customerId }, data: { archivedAt: new Date() } });
+    await writeAudit(tx, { actorId: ctx.userId, action: "customer.archived", entityType: "customer", entityId: customerId, changes: { name: customer.name } });
+  });
+}
+
+// ───────────── Contact persons (CUS-01) ─────────────
+
+// One main contact per customer: naming another takes the mark from the first.
+function clearMainContact(tx: Tx, customerId: string) {
+  return tx.customerContact.updateMany({ where: { customerId, isPrimary: true, removedAt: null }, data: { isPrimary: false } });
+}
+
+export async function addCustomerContact(ctx: AccessContext, input: NewContactInput) {
+  assertManagesCustomers(ctx);
+  const { customerId, isPrimary, ...data } = parseInput(newContactSchema, input);
+  if (!isUuid(customerId)) throw new NotFoundError();
+  return prisma.$transaction(async (tx) => {
+    if (!(await findCustomerIn(tx, customerId))) throw new NotFoundError();
+    if (isPrimary) await clearMainContact(tx, customerId);
+    const contact = await tx.customerContact.create({ data: { ...data, customerId, isPrimary: isPrimary ?? false } });
+    await writeAudit(tx, {
+      actorId: ctx.userId,
+      action: "customer.contact_added",
+      entityType: "customer",
+      entityId: customerId,
+      changes: { contactId: contact.id, fullName: contact.fullName },
+    });
+    return contact;
+  });
+}
+
+// A contact that is still listed, of a customer that is still in use.
+async function contactIn(tx: Tx, contactId: string) {
+  if (!isUuid(contactId)) throw new NotFoundError();
+  const contact = await tx.customerContact.findFirst({ where: { id: contactId, removedAt: null, customer: { archivedAt: null } } });
+  if (!contact) throw new NotFoundError();
+  return contact;
+}
+
+// Replaces what is known of a contact with what the form holds.
+export async function updateCustomerContact(ctx: AccessContext, contactId: string, input: ContactInput) {
+  assertManagesCustomers(ctx);
+  const { isPrimary, ...data } = parseInput(contactSchema, input);
+  return prisma.$transaction(async (tx) => {
+    const before = await contactIn(tx, contactId);
+    if (isPrimary && !before.isPrimary) await clearMainContact(tx, before.customerId);
+    const contact = await tx.customerContact.update({
+      where: { id: contactId },
+      data: {
+        fullName: data.fullName,
+        position: data.position ?? null,
+        phone: data.phone ?? null,
+        email: data.email ?? null,
+        isPrimary: isPrimary ?? before.isPrimary,
+      },
+    });
+    await writeAudit(tx, {
+      actorId: ctx.userId,
+      action: "customer.contact_updated",
+      entityType: "customer",
+      entityId: before.customerId,
+      changes: { contactId, fullName: contact.fullName },
+    });
+    return contact;
+  });
+}
+
+// Takes a contact off the customer's list. The row stays on record.
+export async function removeCustomerContact(ctx: AccessContext, contactId: string): Promise<void> {
+  assertManagesCustomers(ctx);
+  await prisma.$transaction(async (tx) => {
+    const contact = await contactIn(tx, contactId);
+    await tx.customerContact.update({ where: { id: contactId }, data: { removedAt: new Date(), isPrimary: false } });
+    await writeAudit(tx, {
+      actorId: ctx.userId,
+      action: "customer.contact_removed",
+      entityType: "customer",
+      entityId: contact.customerId,
+      changes: { contactId, fullName: contact.fullName },
+    });
+  });
 }
 
 // ───────────── Client portal (CLP-04, CLP-05) ─────────────

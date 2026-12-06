@@ -50,7 +50,7 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 
 | Status | ID | Task | Pri | Depends on | Acceptance criteria | Verification |
 |---|---|---|---|---|---|---|
-| [~] | P2-001 | Customers and contact persons (Module D) | P0 | Phase 1 | Create, edit, list, archive; audited. **Done:** create, list, detail, audit. **Open:** edit, archive, contact persons | `projects.test.ts` "customers and buildings"; e2e phase 2 |
+| [x] | P2-001 | Customers and contact persons (Module D) | P0 | Phase 1 | Create, edit, list, archive; audited. **Done:** create, list, detail, audit. Edit, archive (refused while work is open, A-50) and contact persons done 2026-12-06. Not built: restoring an archived customer (A-52) | `projects.test.ts` "customers and buildings"; e2e phase 2; `customers.test.ts` (12); `customers.spec.ts` (3 of 3, run alone) |
 | [x] | P2-002 | Buildings linked to customers | P0 | P2-001 | A customer has many buildings; a project cannot name a building of another customer (service check and composite foreign key) | `projects.test.ts`; e2e phase 2 |
 | [x] | P2-003 | Projects: reference, customer, building, dates, contract value, status (Module B) | P0 | P2-002, P1-012 | Create a project, see it in the list, open its detail; contract value hidden without the right; unassigned people see nothing (PRJ-05). Manager is set with assignments (P2-008) | `projects.test.ts` "projects"; e2e phase 2 |
 | [~] | P2-004 | Configurable project stages and milestones | P0 | P2-003 | Stage list editable; a project moves through stages; history kept. **Done:** stage table seeded with the 11 default stages; a new project starts at the first. **Open:** moving between stages, history, editing the list, milestones | Integration tests |

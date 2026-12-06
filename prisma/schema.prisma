@@ -329,8 +329,31 @@ model Customer {
   maintenanceRequests MaintenanceRequest[]
 
   maintenanceContracts MaintenanceContract[]
+  contacts             CustomerContact[]
 
   @@map("customers")
+}
+
+// A person to call or write to at a customer (CUS-01). Not an account: portal
+// users are in client_users. A contact that is removed stays on record.
+model CustomerContact {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
+  fullName   String    @map("full_name")
+  position   String?
+  phone      String?
+  email      String?
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  removedAt  DateTime? @map("removed_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  // One main contact per customer.
+  @@unique([customerId], where: raw("is_primary AND removed_at IS NULL"), map: "customer_contacts_one_primary")
+  @@index([customerId])
+  @@map("customer_contacts")
 }
 
 model Building {

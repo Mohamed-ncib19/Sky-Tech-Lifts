@@ -2,6 +2,21 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Customers: edit, contact persons, archive (P2-001)
+
+### Added
+- The customer page has "Edit details", a "Contact persons" list (add, correct, remove, one main contact) and "Archive customer".
+- Archiving is refused, with the reason, while the customer has an unfinished project, an open maintenance request or a running contract. An archived customer leaves the lists; nothing is deleted.
+- The people of an archived customer can no longer sign in to the portal.
+- Table `customer_contacts` (one main contact per customer, never deleted).
+
+### Verified
+- 3 unit tests (`customer.test.ts`), 12 service tests (`customers.test.ts`); 473 unit and integration tests in all.
+- In a browser, run alone: `tests/e2e/customers.spec.ts`, 3 of 3.
+
+### Not done
+- Restoring an archived customer from the screens. Editing or archiving a building.
+
 ## 2026-12-06 — Maintenance contracts and planned inspections (Phase 5, fifth part)
 
 ### Added

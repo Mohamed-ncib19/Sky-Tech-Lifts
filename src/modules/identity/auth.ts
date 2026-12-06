@@ -36,9 +36,13 @@ export async function login(input: {
   userAgent?: string;
 }): Promise<LoginResult> {
   const identifier = input.identifier.trim().toLowerCase();
-  const user = await prisma.user.findFirst({ where: { OR: [{ email: identifier }, { username: identifier }] } });
+  const user = await prisma.user.findFirst({
+    where: { OR: [{ email: identifier }, { username: identifier }] },
+    include: { clientUser: { select: { customer: { select: { archivedAt: true } } } } },
+  });
 
-  if (!user || user.status !== "active" || !user.passwordHash) {
+  // The people of an archived customer are refused like an unknown account.
+  if (!user || user.status !== "active" || !user.passwordHash || user.clientUser?.customer.archivedAt) {
     await burnTime(input.password);
     return { ok: false, reason: "invalid_credentials" };
   }

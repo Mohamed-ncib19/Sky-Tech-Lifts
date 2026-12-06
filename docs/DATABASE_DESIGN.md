@@ -146,7 +146,10 @@ Rules:
 customers        id, name, customer_type, phone, email, address, city, notes,
                  archived_at, created_by, created_at, updated_at
 
-customer_contacts   id, customer_id → customers, full_name, position, phone, email, is_primary
+customer_contacts   id, customer_id → customers, full_name, position, phone, email, is_primary,
+                    removed_at, created_at, updated_at
+                    UNIQUE (customer_id) WHERE is_primary AND removed_at IS NULL   -- one main contact
+                    -- built in migration `customer_contacts`; rows are never deleted (trigger)
 
 buildings        id, customer_id → customers, name, building_type, address, city,
                  contact_name, contact_phone, archived_at, created_at, updated_at

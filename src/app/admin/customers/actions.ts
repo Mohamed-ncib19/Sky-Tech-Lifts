@@ -4,7 +4,15 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireArea } from "@/modules/identity/session";
-import { createBuilding, createCustomer } from "@/modules/customers";
+import {
+  addCustomerContact,
+  archiveCustomer,
+  createBuilding,
+  createCustomer,
+  removeCustomerContact,
+  updateCustomer,
+  updateCustomerContact,
+} from "@/modules/customers";
 import { createClientUser } from "@/modules/identity";
 import { ValidationError } from "@/server/errors";
 import type { FormState } from "@/ui/form-state";
@@ -52,24 +60,92 @@ export async function addClientUserAction(customerId: string, _previous: FormSta
   return { ok: `Portal account created for ${result.user.email}. They change the password at first sign-in.` };
 }
 
+const customerFields = (formData: FormData) => ({
+  name: text(formData, "name"),
+  customerType: optional(formData, "customerType"),
+  phone: optional(formData, "phone"),
+  email: optional(formData, "email"),
+  address: optional(formData, "address"),
+  city: optional(formData, "city"),
+  notes: optional(formData, "notes"),
+});
+
 export async function createCustomerAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
   let customer;
   try {
-    customer = await createCustomer(session.ctx, {
-      name: text(formData, "name"),
-      customerType: optional(formData, "customerType"),
-      phone: optional(formData, "phone"),
-      email: optional(formData, "email"),
-      address: optional(formData, "address"),
-      city: optional(formData, "city"),
-      notes: optional(formData, "notes"),
-    });
+    customer = await createCustomer(session.ctx, customerFields(formData));
   } catch (error) {
     return failure(error);
   }
   revalidatePath("/admin/customers");
   redirect(`/admin/customers/${customer.id}`);
+}
+
+export async function updateCustomerAction(customerId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await updateCustomer(session.ctx, customerId, customerFields(formData));
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/customers/${customerId}`);
+  revalidatePath("/admin/customers");
+  return { ok: "Customer details saved." };
+}
+
+// Refused by the service while a project, a request or a contract is open.
+export async function archiveCustomerAction(customerId: string): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await archiveCustomer(session.ctx, customerId);
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath("/admin/customers");
+  redirect("/admin/customers");
+}
+
+const contactFields = (formData: FormData) => ({
+  fullName: text(formData, "fullName"),
+  position: optional(formData, "position"),
+  phone: optional(formData, "phone"),
+  email: optional(formData, "email"),
+  isPrimary: formData.get("isPrimary") === "on",
+});
+
+export async function addContactAction(customerId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireArea("admin");
+  let contact;
+  try {
+    contact = await addCustomerContact(session.ctx, { customerId, ...contactFields(formData) });
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/customers/${customerId}`);
+  return { ok: `${contact.fullName} added.` };
+}
+
+export async function updateContactAction(customerId: string, contactId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await updateCustomerContact(session.ctx, contactId, contactFields(formData));
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/customers/${customerId}`);
+  return { ok: "Contact saved." };
+}
+
+export async function removeContactAction(customerId: string, contactId: string): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await removeCustomerContact(session.ctx, contactId);
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/admin/customers/${customerId}`);
+  return { ok: "Contact removed." };
 }
 
 export async function addBuildingAction(customerId: string, _previous: FormState, formData: FormData): Promise<FormState> {

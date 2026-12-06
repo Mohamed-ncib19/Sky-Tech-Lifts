@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Divider, Grid, Heading, Text, VStack } from "./ds";
-import { AreaField, DateField, FormMessages, SelectField, SubmitButton, TextField, useResetKey } from "./fields";
+import { AreaField, CheckField, DateField, FormMessages, SelectField, SubmitButton, TextField, useResetKey } from "./fields";
 import type { FormAction } from "./form-state";
 
 const TWO_COLUMNS = { minWidth: 240, max: 2, repeat: "fit" } as const;
@@ -18,22 +18,61 @@ export const CUSTOMER_TYPES: Record<string, string> = {
 };
 const CUSTOMER_TYPE_OPTIONS = Object.entries(CUSTOMER_TYPES).map(([value, label]) => ({ value, label }));
 
-export function CustomerForm({ action }: { action: FormAction }) {
+export type CustomerValues = {
+  name: string;
+  customerType: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  notes: string | null;
+};
+
+// A new customer, or the details of an existing one (pass `customer`).
+export function CustomerForm({ action, customer }: { action: FormAction; customer?: CustomerValues }) {
   const [state, formAction] = useActionState(action, undefined);
   return (
     <form action={formAction}>
       <VStack gap={4}>
         <FormMessages state={state} />
         <Grid columns={TWO_COLUMNS} gap={4}>
-          <TextField name="name" label="Customer name" required />
-          <SelectField name="customerType" label="Type" options={CUSTOMER_TYPE_OPTIONS} placeholder="Not specified" />
-          <TextField name="phone" label="Phone" type="tel" />
-          <TextField name="email" label="Email" type="email" />
-          <TextField name="address" label="Address" />
-          <TextField name="city" label="City" />
+          <TextField name="name" label="Customer name" defaultValue={customer?.name} required />
+          <SelectField
+            name="customerType"
+            label="Type"
+            options={CUSTOMER_TYPE_OPTIONS}
+            defaultValue={customer?.customerType ?? undefined}
+            placeholder="Not specified"
+          />
+          <TextField name="phone" label="Phone" type="tel" defaultValue={customer?.phone} />
+          <TextField name="email" label="Email" type="email" defaultValue={customer?.email} />
+          <TextField name="address" label="Address" defaultValue={customer?.address} />
+          <TextField name="city" label="City" defaultValue={customer?.city} />
         </Grid>
-        <AreaField name="notes" label="Notes" />
-        <SubmitButton label="Create customer" />
+        <AreaField name="notes" label="Notes" defaultValue={customer?.notes} />
+        <SubmitButton label={customer ? "Save changes" : "Create customer"} />
+      </VStack>
+    </form>
+  );
+}
+
+export type ContactValues = { fullName: string; position: string | null; phone: string | null; email: string | null; isPrimary: boolean };
+
+// A person to call or write to at the customer. Not a portal account.
+export function ContactForm({ action, contact }: { action: FormAction; contact?: ContactValues }) {
+  const [state, formAction] = useActionState(action, undefined);
+  return (
+    <form action={formAction}>
+      <VStack gap={4}>
+        <FormMessages state={state} />
+        <Grid columns={TWO_COLUMNS} gap={4}>
+          <TextField name="fullName" label="Full name" defaultValue={contact?.fullName} required />
+          <TextField name="position" label="Role" defaultValue={contact?.position} hint="For example: general manager, accounting." />
+          <TextField name="phone" label="Phone" type="tel" defaultValue={contact?.phone} />
+          <TextField name="email" label="Email" type="email" defaultValue={contact?.email} />
+        </Grid>
+        <CheckField name="isPrimary" label="Main contact" defaultChecked={contact?.isPrimary} hint="The first person to call. One per customer." />
+        <SubmitButton label={contact ? "Save changes" : "Add contact"} />
       </VStack>
     </form>
   );

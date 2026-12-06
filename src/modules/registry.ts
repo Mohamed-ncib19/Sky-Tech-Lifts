@@ -44,7 +44,7 @@ export const MODULES = {
   },
   customers: {
     purpose: "Customers and their buildings",
-    tables: ["customer", "building"],
+    tables: ["customer", "building", "customerContact"],
     dependsOn: [],
     entries: [],
   },
