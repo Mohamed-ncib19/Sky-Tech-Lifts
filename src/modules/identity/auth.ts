@@ -3,7 +3,7 @@ import { generateToken, hashToken } from "./tokens";
 import { prisma } from "@/server/db";
 import { ValidationError } from "@/server/errors";
 import type { AccessContext } from "@/server/policy/can";
-import { loadAccessContext } from "./context";
+import { accessContextSelect, toAccessContext } from "./context";
 import { passwordSchema } from "./accounts";
 import { writeAudit } from "@/server/audit";
 
@@ -84,15 +84,21 @@ export type ResolvedSession = {
 // Every request goes through here: a session is honoured only while it is not
 // revoked, not expired, and its user is still active.
 export async function resolveSession(sessionToken: string): Promise<ResolvedSession | null> {
+  // One statement for the session, the person and their permissions: this runs
+  // on every page and every action. Only the columns used are read.
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(sessionToken) },
-    include: {
-      user: { include: { employeeProfile: { select: { fullName: true } }, clientUser: { select: { fullName: true } } } },
+    select: {
+      revokedAt: true,
+      expiresAt: true,
+      user: {
+        select: { ...accessContextSelect, email: true, mustChangePassword: true, employeeProfile: { select: { fullName: true } } },
+      },
     },
   });
   if (!session || session.revokedAt || session.expiresAt <= new Date()) return null;
 
-  const ctx = await loadAccessContext(prisma, session.userId);
+  const ctx = toAccessContext(session.user);
   if (!ctx) return null;
 
   return {

@@ -8,6 +8,9 @@ import type { NextConfig } from "next";
 // `pnpm dev`: each build folder holds its own lock.
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // With several copies of the application, or a release rolled out copy by
+  // copy, a browser holding the previous version reloads instead of failing.
+  deploymentId: process.env.DEPLOYMENT_VERSION || undefined,
   // Photos are posted with their form: a progress update carries up to 5, a
   // final completion up to 20 (its form refuses more than 90 MB in total). The
   // files module still caps every file at 15 MB and checks its type.

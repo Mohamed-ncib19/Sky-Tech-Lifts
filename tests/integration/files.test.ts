@@ -1,7 +1,7 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db";
 import { NotFoundError } from "@/server/errors";
-import { MAX_FILE_BYTES, openFile, storeFile } from "@/modules/files";
+import { MAX_FILE_BYTES, getStorage, openFile, serveFile, storeFile } from "@/modules/files";
 import { actor } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 
@@ -96,5 +96,59 @@ describe("openFile", () => {
   it("reports an unknown file as not found", async () => {
     const chief = await actor("project_chief");
     await expect(openFile(chief.ctx, "00000000-0000-0000-0000-000000000000")).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+// A stored file never changes, so a browser that already has it is told
+// "unchanged" instead of being sent the content again. Access is still checked
+// on every request: nothing is served from a cache without asking the server.
+describe("serveFile", () => {
+  it("sends the content with a validator and asks the browser to check back every time", async () => {
+    const chief = await actor("project_chief");
+    const file = await storeFile(chief.ctx, { name: "cabin.png", bytes: PNG });
+
+    const response = await serveFile(chief.ctx, file.id, null);
+
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer()).equals(PNG)).toBe(true);
+    expect(response.headers.get("Content-Type")).toBe("image/png");
+    expect(response.headers.get("ETag")).toMatch(/^"[0-9a-f]{64}"$/);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-cache");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("answers unchanged, without reading the content, when the browser already has the file", async () => {
+    const chief = await actor("project_chief");
+    const file = await storeFile(chief.ctx, { name: "cabin.png", bytes: PNG });
+    const etag = (await serveFile(chief.ctx, file.id, null)).headers.get("ETag")!;
+    const read = vi.spyOn(getStorage(), "get");
+
+    const response = await serveFile(chief.ctx, file.id, etag);
+
+    expect(response.status).toBe(304);
+    expect((await response.arrayBuffer()).byteLength).toBe(0);
+    expect(response.headers.get("ETag")).toBe(etag);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+  });
+
+  it("sends the content again when the browser has something else", async () => {
+    const chief = await actor("project_chief");
+    const file = await storeFile(chief.ctx, { name: "cabin.png", bytes: PNG });
+
+    expect((await serveFile(chief.ctx, file.id, '"something-else"')).status).toBe(200);
+  });
+
+  it("answers not found to someone without access, even when they name the right validator", async () => {
+    const chief = await actor("project_chief");
+    const otherChief = await actor("project_chief");
+    const file = await storeFile(chief.ctx, { name: "cabin.png", bytes: PNG });
+    const etag = (await serveFile(chief.ctx, file.id, null)).headers.get("ETag")!;
+
+    const response = await serveFile(otherChief.ctx, file.id, etag);
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("ETag")).toBeNull();
+    expect((await serveFile(chief.ctx, "00000000-0000-0000-0000-000000000000", null)).status).toBe(404);
   });
 });

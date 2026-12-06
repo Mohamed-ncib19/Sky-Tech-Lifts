@@ -23,6 +23,7 @@ A module is complete when its acceptance scenarios pass as automated tests **and
 |---|---|---|---|
 | Unit | Vitest | State machines, policy function, precondition checkers, reference formatting | Every commit |
 | Integration | Vitest + real PostgreSQL | Services, transactions, constraints, triggers, scope filters, notifications | Every commit |
+| Cost of reads | Vitest + real PostgreSQL | No read sends more SQL statements when there is more data (`query-budget`); no read goes through a whole table for lack of an index (`index-coverage`). Both use the growing world in `tests/helpers/busy-world.ts`: a new read is added to its list | Every commit |
 | Authorization | Vitest + real PostgreSQL | Every entry point × every role, plus cross-tenant access | Every commit |
 | End-to-end | Playwright | Scenarios A–G through the real UI, three roles in separate browser contexts | Every merge |
 | Mobile | Playwright device profiles | Field and portal flows at phone size, with photo upload | Every merge |

@@ -257,3 +257,33 @@ Each entry: context, options, choice, reasoning, consequences. Decisions are not
 - **Deadlines in words.** "Due in 3 days", "2 days late" (`dueLabel`), red once late.
 
 Icons come from `lucide-react` through `src/ui/icons.tsx`, by meaning.
+
+## D-020 — Reads are measured: one statement per read, an index for every search, screens re-read only what concerns them
+
+**Status:** accepted (2026-12-06)
+
+**Context.** The application goes to production. Each read was checked for the usual causes of a slow application: one statement per row of a list ("N+1"), reading more than is shown, searches without an index, missing caching, and what stops a second copy of the application from running behind a load balancer.
+
+**What was found, with the measure.**
+
+| Question | Finding | Measure |
+|---|---|---|
+| N+1 | None: no read sends more statements when there is more data. But every related table cost one more statement (Prisma's default), so one screen sent up to 65 | 35 reads: 382 statements before, 84 after; the largest 65 to 10 |
+| Reading too much | The session lookup read the whole account row, password hash included, in 2 statements, on every request | 1 statement, named columns only |
+| Missing indexes | 7 reads went through a whole table | Unread count 88 ms to 0.14 ms on 500,000 notifications; newest requests 46 ms to 0.09 ms on 100,000 requests |
+| Caching | Every photo was sent again in full on every view | A browser that has the file is answered "unchanged" (304), the content is not read |
+| Bottleneck | Every save made every open screen re-read its data | Only the screens that show that kind of record re-read |
+| Load balancing | Nothing told a load balancer whether a copy can serve; the pool size was fixed | `/api/health`; `DATABASE_POOL_MAX`; `DEPLOYMENT_VERSION` |
+
+**Choice.**
+
+- **The database joins.** Prisma's `relationJoins` is on: a read with related rows is one SQL statement. `tests/integration/query-budget.test.ts` counts the statements of every read a screen uses on a small world and again after it has more than doubled; the counts must be equal, and none may exceed ten.
+- **Every search has an index.** `tests/integration/index-coverage.test.ts` hands each statement of each read back to PostgreSQL with `EXPLAIN` while full-table reads are switched off. A table still read from end to end has no index for that search: the test fails. Tables that stay small, and the two lists of everything not archived, are named in the test.
+- **One statement per request for the session.** Session, person, permissions and client scope are read together (`resolveSession`). There is still no cache between requests: a revoked session or a changed permission must take effect on the next request (D-007).
+- **Files are revalidated, not re-sent.** A stored file never changes, so its checksum is its validator (`ETag`). `Cache-Control: private, no-cache` makes the browser ask every time, so access is checked on every request; the answer is 304 when the browser already has the file. Trade-off against the earlier `no-store`: the browser may keep a copy on the device's disk. It is shown only after the server has confirmed access again.
+- **A change concerns some screens.** `src/domain/live-scope.ts` lists, per screen, the kinds of record it shows. A screen or a kind that is not listed is treated as concerned, so a new screen is correct before it is cheap. Open screens also wait a different fraction of a second before asking, so they do not all ask at once.
+- **Several copies.** The application keeps no state in memory between requests (sessions are in the database; live updates reach every copy through PostgreSQL). `/api/health` answers 200 or 503 without detail. Each copy keeps `DATABASE_POOL_MAX` connections plus one for live updates.
+
+**Still to do before a second copy can run** (not done, see `TASKS.md`): uploaded files are on the local disk of one machine (P7-005); `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` must be set to the same value for every copy at build time; the load balancer must not buffer `/api/live` and must allow connections idle for more than 25 seconds.
+
+**Also still open:** lists are capped or whole, not paginated (P7-007); expired sessions are never deleted (P7-006); photos are shown at full size, there are no thumbnails (X-007); no load test has been run, so the number of people one copy serves is not known.

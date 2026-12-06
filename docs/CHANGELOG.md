@@ -2,6 +2,28 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Performance review for production
+
+### Changed
+- A read with related rows is now one SQL statement instead of one per related table. Across the 35 reads the screens use: 382 statements before, 84 after; the largest screen went from 65 to 10.
+- The session, the person and their permissions are read in 1 statement per request instead of 2, and the password hash is no longer read.
+- Seven indexes added for searches that went through a whole table (migration `20261206030000_read_indexes`). On 500,000 notifications the unread count went from 88 ms to 0.14 ms.
+- A photo or document the browser already has is no longer sent again; access is still checked on every request.
+- A save makes only the screens that show that kind of record re-read their data, not every open screen.
+
+### Added
+- `/api/health` for a load balancer; `DATABASE_POOL_MAX` and `DEPLOYMENT_VERSION` settings (`.env.example`).
+- Two guard tests: `query-budget` (statements per read do not grow with the data) and `index-coverage` (every search has an index).
+
+### Verified
+- 433 unit and integration tests, type check, lint, production build, design-system check.
+- In a browser, each run alone: the live scenario (5 of 5, now self-contained, with "a task change leaves a maintenance screen alone") and Scenario F with photographs (4 of 4).
+- Timings measured on 500,000 notifications and 100,000 requests in the test database, in a transaction that was rolled back.
+
+### Not done
+- No load test. A second copy of the application cannot run yet: files are on one machine's disk (P7-005).
+- Lists are not paginated (P7-007).
+
 ## 2026-12-06 — Filters of the maintenance list
 
 ### Added

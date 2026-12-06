@@ -25,9 +25,10 @@ export default async function AdminHomePage() {
     getAttention(session.ctx),
   ]);
   const seesProjects = projects !== null;
+  const noTasks: Awaited<ReturnType<typeof summarizeTasksByProject>> = {};
   const [allProjects, taskSummary] = seesProjects
     ? await Promise.all([listProjects(session.ctx), summarizeTasksByProject(session.ctx)])
-    : [[], {}];
+    : [[], noTasks];
   const openProjects = allProjects.filter((project) => OPEN.includes(project.status));
   const canCreate = can(session.ctx, "project.create");
 

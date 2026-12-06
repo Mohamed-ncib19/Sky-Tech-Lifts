@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { useToast } from "@astryxdesign/core/Toast";
+import { screenShows } from "@/domain/live-scope";
 
 // Keeps the open screen up to date without a reload (docs/DECISIONS.md D-017).
 // One connection to /api/live: when something is saved anywhere, the page
@@ -33,7 +34,8 @@ export function LiveUpdates() {
         return;
       }
       clearTimeout(timer);
-      timer = setTimeout(() => tools.current.router.refresh(), 250);
+      // Open screens do not all ask at the same instant: each waits a little, by a different amount.
+      timer = setTimeout(() => tools.current.router.refresh(), 250 + Math.random() * 400);
     };
     const onVisible = () => {
       if (document.visibilityState === "visible" && missed) {
@@ -49,7 +51,11 @@ export function LiveUpdates() {
       if (wasDown) refresh();
       wasDown = false;
     });
-    source.addEventListener("changed", refresh);
+    // Only a change that can appear on this screen makes it re-read (src/domain/live-scope.ts).
+    source.addEventListener("changed", (message) => {
+      const { entity } = JSON.parse((message as MessageEvent<string>).data) as { entity: string };
+      if (screenShows(window.location.pathname, entity)) refresh();
+    });
     source.addEventListener("notified", (message) => {
       const { title, linkPath } = JSON.parse((message as MessageEvent<string>).data) as { title: string; linkPath: string | null };
       tools.current.toast({

@@ -5,7 +5,9 @@
 generator client {
   provider        = "prisma-client"
   output          = "../src/generated/prisma"
-  previewFeatures = ["partialIndexes"]
+  // relationJoins: a read with related rows is one SQL statement (the database
+  // joins) instead of one statement per related table. See D-020.
+  previewFeatures = ["partialIndexes", "relationJoins"]
 }
 
 datasource db {
@@ -74,6 +76,8 @@ model User {
   taskHistoryFrom         TaskStatusHistory[]           @relation("TaskHistoryFromAssignee")
   taskHistoryTo           TaskStatusHistory[]           @relation("TaskHistoryToAssignee")
 
+  // The lists of employees and of people who can be given work.
+  @@index([userType, status])
   @@map("users")
 }
 
@@ -258,6 +262,8 @@ model Notification {
 
   @@unique([recipientId, dedupeKey], where: raw("dedupe_key IS NOT NULL"))
   @@index([recipientId, createdAt(sort: Desc)])
+  // The unread count in the header of every page.
+  @@index([recipientId], where: raw("read_at IS NULL"), map: "notifications_unread")
   @@map("notifications")
 }
 
@@ -424,6 +430,8 @@ model Elevator {
   @@unique([id, buildingId])
   @@index([projectId])
   @@index([buildingId])
+  // The figures by status on the dashboard.
+  @@index([status])
   @@map("elevators")
 }
 
@@ -678,6 +686,10 @@ model MaintenanceRequest {
   @@index([customerId, status])
   @@index([elevatorId, createdAt])
   @@index([status, createdAt])
+  // The filter by building and the buildings a client may see.
+  @@index([buildingId])
+  // The central list: the newest requests first, read from the top.
+  @@index([createdAt(sort: Desc), reference(sort: Desc)])
   @@map("maintenance_requests")
 }
 
@@ -787,7 +799,10 @@ model MaintenanceAssignment {
   endedBy      User?                   @relation("MaintenanceAssignmentEndedBy", fields: [endedById], references: [id])
 
   @@unique([interventionId], where: raw("ended_at IS NULL"), map: "maintenance_assignment_one_active")
-  @@index([assigneeId], where: raw("ended_at IS NULL"))
+  // "My visits" (ended_at IS NULL) and everyone who ever carried out a visit.
+  @@index([assigneeId, endedAt])
+  // The assignment history of a visit.
+  @@index([interventionId])
   @@map("maintenance_assignments")
 }
 

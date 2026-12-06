@@ -164,5 +164,5 @@ Requirement IDs refer to `docs/REQUIREMENTS.md`. Scenarios A–G are in `docs/TE
 | [ ] | P7-004 | Row-level security on client-reachable tables | P1 | Phase 4 | Isolation holds with application filters removed | RLS tests |
 | [ ] | P7-005 | S3-compatible file storage driver | P1 | P1-013 | Same tests pass on both drivers | `files.test.ts` on both |
 | [ ] | P7-006 | Production hardening: backups and restore rehearsal, security headers, rate limits, monitoring | P0 | all | Checklist in `ARCHITECTURE.md` §10 verified | Rehearsal record |
-| [ ] | P7-007 | Performance pass on lists; accessibility and phone polish | P1 | all | Lists paginated; keyboard and screen-reader checks | Manual checks + e2e |
+| [~] | P7-007 | Performance pass on lists; accessibility and phone polish | P1 | all | Lists paginated; keyboard and screen-reader checks | Manual checks + e2e. Done 2026-12-06 (D-020): one statement per read, 7 indexes, session in one statement, files revalidated, screens re-read only what concerns them, `/api/health`; guarded by `query-budget.test.ts` and `index-coverage.test.ts`. Open: pagination, load test, accessibility and phone checks |
 | [ ] | P7-G | **Gate:** full regression green; restore rehearsed | P0 | all | – | All suites |

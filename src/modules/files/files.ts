@@ -53,8 +53,12 @@ export async function storeFile(ctx: AccessContext, input: { name: string; bytes
   });
 }
 
-export async function openFile(ctx: AccessContext, fileId: string) {
-  const file = await prisma.file.findUnique({ where: { id: fileId } });
+// The record of a file the caller may read. The content is not touched.
+async function readableFile(ctx: AccessContext, fileId: string) {
+  const file = await prisma.file.findUnique({
+    where: { id: fileId },
+    select: { originalName: true, mimeType: true, sizeBytes: true, sha256: true, storageKey: true, uploadedById: true },
+  });
   if (!file) throw new NotFoundError();
 
   let allowed = file.uploadedById === ctx.userId;
@@ -64,11 +68,47 @@ export async function openFile(ctx: AccessContext, fileId: string) {
   }
   // Not found rather than forbidden: the existence of the file is not revealed.
   if (!allowed) throw new NotFoundError();
+  return file;
+}
 
+export async function openFile(ctx: AccessContext, fileId: string) {
+  const file = await readableFile(ctx, fileId);
   return {
     name: file.originalName,
     mimeType: file.mimeType,
     sizeBytes: Number(file.sizeBytes),
     bytes: await getStorage().get(file.storageKey),
   };
+}
+
+const notFound = () => new Response("Not found", { status: 404 });
+
+// The answer to a download. A stored file never changes, so its checksum is
+// its validator: a browser that already has the file sends the validator back
+// and is answered "unchanged" (304) without the content being read or sent.
+// "no-cache" makes the browser ask every time, so access is checked on every
+// request and nothing is shown from a cache after access is lost.
+export async function serveFile(ctx: AccessContext, fileId: string, ifNoneMatch: string | null): Promise<Response> {
+  let file: Awaited<ReturnType<typeof readableFile>>;
+  try {
+    file = await readableFile(ctx, fileId);
+  } catch (error) {
+    if (error instanceof NotFoundError) return notFound();
+    throw error;
+  }
+  const etag = `"${file.sha256}"`;
+  const caching = { ETag: etag, "Cache-Control": "private, no-cache" };
+  const known = (ifNoneMatch ?? "").split(",").map((value) => value.trim().replace("W/", ""));
+  if (known.includes(etag)) return new Response(null, { status: 304, headers: caching });
+
+  const bytes = await getStorage().get(file.storageKey);
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      ...caching,
+      "Content-Type": file.mimeType,
+      "Content-Length": String(file.sizeBytes),
+      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

@@ -449,6 +449,10 @@ The framework's Cache Components and partial prefetching are disabled (decision 
 
 **Live updates (decision D-017).** Every signed-in page holds one streaming connection to `/api/live`. Each audited change and each notification is announced with `pg_notify` inside its own transaction (`src/server/live.ts`), so only committed changes are announced. The page answers an announcement by re-reading its data through the normal services (`router.refresh()`), which keeps every permission rule in one place; nothing confidential travels on the stream.
 
+**Cost of a read (decision D-020).** A read with related rows is one SQL statement (`relationJoins`); the session, the person and their permissions are one statement per request. Two tests keep this true: `query-budget` (no read sends more statements when there is more data, none more than ten) and `index-coverage` (no read goes through a whole table for lack of an index). An announcement makes a screen re-read only when the kind of record that changed can appear on it (`src/domain/live-scope.ts`). Files are served with a validator: a browser that already has one is answered 304 after the access check.
+
+**Several copies behind a load balancer (decision D-020).** Nothing is kept in memory between requests, so any copy can answer any request and no sticky sessions are needed. `/api/health` tells the load balancer whether a copy reaches the database. Required and not yet in place: shared file storage (P7-005) and one `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` for all copies. The proxy must pass `/api/live` through without buffering.
+
 ## 13. Decisions
 
 All decisions, including the refinements of the specification's candidate entities, are recorded in `DECISIONS.md`.
