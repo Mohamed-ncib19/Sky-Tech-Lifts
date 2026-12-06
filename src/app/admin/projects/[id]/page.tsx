@@ -254,11 +254,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               rows={project.elevators.map((elevator) => ({
                 id: elevator.id,
                 cells: {
-                  reference: (
-                    <Text weight="semibold" textWrap="nowrap">
-                      {elevator.reference}
-                    </Text>
-                  ),
+                  reference: <Link href={`/admin/elevators/${elevator.id}`}>{elevator.reference}</Link>,
                   type: [elevator.elevatorType, elevator.manufacturer, elevator.model].filter(Boolean).join(", ") || "—",
                   capacity:
                     [

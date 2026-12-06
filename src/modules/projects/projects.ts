@@ -254,6 +254,45 @@ const figureRow = {
 
 // Counts and short lists for the dashboard, or null when the caller does not
 // see all projects. Every number is counted from the database.
+// The profile of one elevator (ELV-01): for people who see every project or
+// all maintenance, and for people working on the elevator's project.
+export async function getElevator(ctx: AccessContext, elevatorId: string) {
+  if (!isUuid(elevatorId) || ctx.userType !== "internal") throw new NotFoundError();
+  const seesAll = can(ctx, "project.view_all") || can(ctx, "maintenance.view_all") || can(ctx, "maintenance.request.review");
+  const row = await prisma.elevator.findFirst({
+    where: { id: elevatorId, ...(seesAll ? {} : { project: projectScope(ctx) }) },
+    select: {
+      id: true,
+      reference: true,
+      serialNumber: true,
+      elevatorType: true,
+      manufacturer: true,
+      model: true,
+      capacityKg: true,
+      capacityPassengers: true,
+      floorsServed: true,
+      installationDate: true,
+      warrantyStart: true,
+      warrantyEnd: true,
+      status: true,
+      building: { select: { id: true, name: true, address: true, city: true, customer: { select: { id: true, name: true } } } },
+      project: { select: { id: true, name: true, reference: true } },
+    },
+  });
+  if (!row) throw new NotFoundError();
+  const { building, project, ...elevator } = row;
+  return {
+    ...elevator,
+    buildingName: building.name,
+    buildingAddress: [building.address, building.city].filter(Boolean).join(", ") || null,
+    customerId: building.customer.id,
+    customerName: building.customer.name,
+    projectId: project?.id ?? null,
+    projectName: project?.name ?? null,
+    projectReference: project?.reference ?? null,
+  };
+}
+
 export async function getProjectFigures(ctx: AccessContext) {
   if (!can(ctx, "project.view_all")) return null;
   const visible = { archivedAt: null };

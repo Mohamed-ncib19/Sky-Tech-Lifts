@@ -24,6 +24,7 @@ import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
 import { OPEN_INTERVENTION_STATUSES } from "@/domain/maintenance-intervention";
+import { assignmentsOf } from "./history";
 import { completedVisitsForClient, visitsWithReports } from "./reports";
 import { dayFormat, nameOf, person, startOfToday, timeOf, timeValue, type Person } from "./shared";
 
@@ -518,6 +519,8 @@ export async function getMaintenanceRequest(ctx: AccessContext, requestId: strin
     schedule: await scheduleOf(row.id),
     // Every visit of the request with the reports sent for it.
     visits: await visitsWithReports(row.id),
+    // Who was given the visits, by whom and until when (MHI-01).
+    assignments: await assignmentsOf(row.id),
   };
 }
 

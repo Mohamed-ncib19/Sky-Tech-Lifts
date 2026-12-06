@@ -1,7 +1,11 @@
 // Small helpers shared by the files of the maintenance module.
 
 import type { Prisma } from "@/generated/prisma/client";
-import type { AccessContext } from "@/server/policy/can";
+import { can, type AccessContext } from "@/server/policy/can";
+
+// The administration: people who decide on requests or may see all maintenance.
+export const seesAllMaintenance = (ctx: AccessContext) =>
+  ctx.userType === "internal" && (can(ctx, "maintenance.request.review") || can(ctx, "maintenance.view_all"));
 
 // The visits a person carries out: theirs only. The filter is part of the query.
 export const mine = (ctx: AccessContext): Prisma.MaintenanceInterventionWhereInput => ({

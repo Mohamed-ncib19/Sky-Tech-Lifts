@@ -16,7 +16,7 @@ import { requireArea } from "@/modules/identity/session";
 import { getMaintenanceRequest, listMaintenanceAssignees } from "@/modules/maintenance";
 import { can } from "@/server/policy/can";
 import { ActionDialog } from "@/ui/action-dialog";
-import { Banner, HStack, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
+import { Banner, Button, HStack, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
 import { ButtonForm } from "@/ui/fields";
 import { formatDate } from "@/ui/format";
 import { Panel } from "@/ui/kpi";
@@ -82,7 +82,10 @@ export default async function MaintenanceRequestPage({ params }: PageProps<"/adm
   ) : null;
 
   return (
-    <Page title={request.reference} crumbs={[{ label: "Maintenance", href: "/admin/maintenance" }]}>
+    <Page
+      title={request.reference}
+      crumbs={[{ label: "Maintenance", href: "/admin/maintenance" }]}
+      actions={<Button label="Elevator history" href={`/admin/elevators/${request.elevatorId}`} variant="secondary" />}>
       <RequestView
         request={{ ...request, appointment: visit ? { date: visit.scheduledDate, time: visit.scheduledTime } : null }}
         status={visit ? `visit.${visit.status}` : `request.${request.status}`}
@@ -240,6 +243,23 @@ export default async function MaintenanceRequestPage({ params }: PageProps<"/adm
               <MetadataListItem label="Instructions">{visit.instructions ?? "None"}</MetadataListItem>
               <MetadataListItem label="Internal notes">{visit.internalNotes ?? "None"}</MetadataListItem>
             </MetadataList>
+            {request.assignments.length > 1 ? (
+              <RecordRows
+                label="Assignment history"
+                rows={request.assignments.map((row) => ({
+                  id: row.id,
+                  title: `${row.visitReference}: ${row.assigneeName ?? "Unknown"}`,
+                  detail: (
+                    <Text type="supporting" color="secondary">
+                      {[
+                        `Assigned by ${row.assignedByName ?? "a colleague"} on ${formatDate(row.assignedAt)}`,
+                        row.endedAt ? `until ${formatDate(row.endedAt)}` : "current",
+                      ].join(", ")}
+                    </Text>
+                  ),
+                }))}
+              />
+            ) : null}
             {request.schedule.length > 1 ? (
               <RecordRows
                 label="Schedule history"

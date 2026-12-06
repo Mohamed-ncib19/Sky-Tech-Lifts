@@ -151,6 +151,46 @@ export function clientBuildingScope(ctx: AccessContext): Prisma.BuildingWhereInp
   };
 }
 
+// One elevator of the caller's own buildings, with what a client may read of
+// it. Another customer's elevator and a missing one look the same.
+export async function getPortalElevator(ctx: AccessContext, elevatorId: string) {
+  const scope = clientBuildingScope(ctx);
+  if (!isUuid(elevatorId)) throw new NotFoundError();
+  const building = await prisma.building.findFirst({
+    where: { ...scope, elevators: { some: { id: elevatorId } } },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      city: true,
+      elevators: {
+        where: { id: elevatorId },
+        select: {
+          id: true,
+          reference: true,
+          elevatorType: true,
+          manufacturer: true,
+          model: true,
+          capacityKg: true,
+          capacityPassengers: true,
+          floorsServed: true,
+          installationDate: true,
+          warrantyEnd: true,
+          status: true,
+        },
+      },
+    },
+  });
+  const elevator = building?.elevators[0];
+  if (!building || !elevator) throw new NotFoundError();
+  return {
+    ...elevator,
+    buildingId: building.id,
+    buildingName: building.name,
+    buildingAddress: [building.address, building.city].filter(Boolean).join(", ") || null,
+  };
+}
+
 // The caller's buildings with their elevators, by name.
 export async function listPortalBuildings(ctx: AccessContext) {
   const buildings = await prisma.building.findMany({

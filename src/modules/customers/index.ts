@@ -3,6 +3,7 @@ export {
   clientBuildingScope,
   findPortalElevator,
   getPortalCustomer,
+  getPortalElevator,
   listPortalBuildings,
   createBuilding,
   createBuildingIn,

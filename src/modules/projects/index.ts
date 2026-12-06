@@ -17,6 +17,7 @@ export {
   ELEVATOR_STATUSES,
   addElevator,
   createProject,
+  getElevator,
   getProject,
   getProjectFigures,
   listProjects,

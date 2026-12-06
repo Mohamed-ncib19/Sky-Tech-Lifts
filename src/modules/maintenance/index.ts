@@ -1,4 +1,5 @@
 // Public interface of the maintenance module.
+export { listElevatorMaintenance, listPortalElevatorMaintenance } from "./history";
 export {
   addInterventionPhotos,
   listReportsToValidate,

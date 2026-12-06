@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { listPortalBuildings } from "@/modules/customers";
 import { requireArea } from "@/modules/identity/session";
-import { Button, HStack, Text, VStack } from "@/ui/ds";
+import { Button, HStack, Link, Text, VStack } from "@/ui/ds";
 import { EmptyState, Panel } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
@@ -36,7 +36,7 @@ export default async function PortalBuildingsPage() {
                   label={`Elevators of ${building.name}`}
                   rows={building.elevators.map((elevator) => ({
                     id: elevator.id,
-                    title: elevator.reference,
+                    title: <Link href={`/portal/elevators/${elevator.id}`}>{elevator.reference}</Link>,
                     detail: (
                       <VStack gap={2}>
                         <Text type="supporting" color="secondary">

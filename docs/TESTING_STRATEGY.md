@@ -206,7 +206,9 @@ Built (2026-12-06), self-contained and run alone, four tests: the chief opens th
 
 Variant: approve with follow-up → second intervention linked to the first; request stays open until the second is validated.
 
-### Scenario G — Maintenance history — `e2e/g-maintenance-history.spec.ts`
+### Scenario G — Maintenance history — `tests/e2e/scenario-g.spec.ts`
+
+Built (2026-12-06), self-contained and run alone, four tests. It doubles as the full chain D to G: with no seeded maintenance data, one request goes from the client to a validated visit, with a reassignment, a moved appointment and a returned report on the way. Then: the administrator opens the elevator's page from the request, finds the request, the visit, who did it and the work; on the request, every event with its actor, the assignment history, the schedule history and both report versions; the client reads the history of their own elevator without findings, return reason or employee names; another customer gets 404 for that elevator and that request, and an empty history on their own elevator.
 
 | # | Step | Assertion |
 |---|---|---|

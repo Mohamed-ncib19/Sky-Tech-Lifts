@@ -2,6 +2,22 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Maintenance history (Phase 5, fourth part)
+
+### Added
+- **Elevator page (administration):** what the elevator is and where, and everything asked and done on it, newest first. Opens from the project's elevator list and from a request ("Elevator history").
+- **Elevator page (client):** their own elevators only, with their requests, statuses and the work done. Opens from "Buildings".
+- **Chief:** each visit shows the earlier maintenance of that elevator: work, findings, recommendations.
+- **Request page:** assignment history (who, by whom, until when) next to the schedule history.
+
+### Verified
+- Unit and integration tests (408 in total), type check, lint, production build.
+- Scenario G in a real browser, run alone: 4 of 4. Scenarios E (5 of 5) and F (4 of 4) were run alone the same day.
+
+### Not verified
+- Scenarios D to G have each been run alone, never together in one run with the older files.
+- The browser test files of Phases 1 to 3 and `scenario-live` have still not been run against the rebuilt screens.
+
 ## 2026-12-06 — Carrying out a visit and validating its report (Phase 5, third part)
 
 ### Added

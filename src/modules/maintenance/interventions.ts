@@ -17,6 +17,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors"
 import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
+import { earlierVisitsOn } from "./history";
 import { myReportOf } from "./reports";
 import { mine, nameOf, person, startOfToday, timeOf, timeValue, whenText } from "./shared";
 
@@ -346,6 +347,7 @@ const visitSelect = {
       urgency: true,
       description: true,
       preferredDate: true,
+      elevatorId: true,
       customer: { select: { name: true } },
       building: { select: { name: true, address: true, city: true, contactName: true, contactPhone: true } },
       elevator: { select: { reference: true, elevatorType: true, manufacturer: true, model: true, status: true } },
@@ -418,6 +420,8 @@ export async function getMyIntervention(ctx: AccessContext, interventionId: stri
     endedAt: row.endedAt,
     // The report in hand, its photographs and the versions already sent (MEX-03, MEX-09).
     ...(await myReportOf(row.id)),
+    // What was done before on this elevator (MEX-01).
+    history: await earlierVisitsOn(row.request.elevatorId, row.id),
     preferredDate: row.request.preferredDate,
     internalNotes: assignment?.internalNotes ?? null,
     assignedAt: assignment?.assignedAt ?? null,

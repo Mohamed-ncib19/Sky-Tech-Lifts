@@ -178,6 +178,35 @@ export default async function FieldInterventionPage({ params }: PageProps<"/fiel
         ) : null}
       </Panel>
 
+      <Panel title="Earlier maintenance of this elevator" isRegion>
+        {visit.history.length === 0 ? (
+          <Text color="secondary">No earlier maintenance on record for {visit.elevatorReference}.</Text>
+        ) : (
+          <RecordRows
+            label="Earlier maintenance of this elevator"
+            rows={visit.history.map((entry) => ({
+              id: entry.id,
+              title: `${formatDate(entry.completedOn)}, ${REQUEST_CATEGORIES[entry.category]}`,
+              detail: (
+                <VStack gap={1}>
+                  <Text>{entry.workPerformed}</Text>
+                  {entry.technicalFindings ? (
+                    <Text type="supporting" color="secondary">
+                      Findings: {entry.technicalFindings}
+                    </Text>
+                  ) : null}
+                  {entry.recommendations ? (
+                    <Text type="supporting" color="secondary">
+                      Recommended: {entry.recommendations}
+                    </Text>
+                  ) : null}
+                </VStack>
+              ),
+            }))}
+          />
+        )}
+      </Panel>
+
       {visit.versions.length > 0 && (writing || visit.versions.length > 1) ? (
         <Panel title="Versions already sent" isRegion>
           <RecordRows
