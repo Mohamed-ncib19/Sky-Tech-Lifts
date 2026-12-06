@@ -7,6 +7,8 @@ export type AuditEntry = {
   action: string;
   entityType: string;
   entityId?: string;
+  // The project the change belongs to, for the project's activity feed.
+  projectId?: string;
   changes?: Prisma.InputJsonValue;
 };
 
@@ -19,6 +21,7 @@ export async function writeAudit(tx: Tx, entry: AuditEntry): Promise<void> {
       action: entry.action,
       entityType: entry.entityType,
       entityId: entry.entityId,
+      projectId: entry.projectId,
       changes: entry.changes ?? {},
     },
   });

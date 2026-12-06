@@ -2,6 +2,20 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Activity feed (P2-019)
+
+### Added
+- Each project has an "Activity" tab: what was done on the project, its team, its tasks and its elevators, newest first, with who and when.
+- The dashboard has "Recent activity": the newest eight lines the person may follow, each linked to its project when it has one.
+- The audit log names the project a change belongs to (`audit_log.project_id`, filled for past entries in the migration) and is indexed by project and by date.
+
+### Verified
+- 4 unit tests (`activity.test.ts`), 8 service tests (`activity.test.ts`); in a browser, run alone: `tests/e2e/activity.spec.ts`, 1 of 1.
+- The feed reads are in the statement-count and index tests.
+
+### Not done
+- The feed is not shown in the field area (the chief may read it; there is no screen for it yet). No paging beyond the newest 50 lines of a project.
+
 ## 2026-12-06 — Project list: search and filters (P2-006)
 
 ### Added

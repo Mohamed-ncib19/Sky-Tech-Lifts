@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
+import { listRecentActivity } from "@/modules/activity";
 import { getAdminDashboard, getAttention } from "@/modules/dashboard";
 import { listProjects } from "@/modules/projects";
 import { summarizeTasksByProject } from "@/modules/tasks";
+import { ActivityRows } from "@/ui/activity-rows";
 import { DataTable } from "@/ui/data-table";
 import { Button, Grid, Link, Text, VStack } from "@/ui/ds";
 import { EmptyState, KpiCard, Panel } from "@/ui/kpi";
@@ -20,9 +22,10 @@ const OPEN = ["draft", "active", "on_hold", "pending_final_approval"];
 // Then the state of the company in four figures, then the projects under way.
 export default async function AdminHomePage() {
   const session = await requireArea("admin");
-  const [{ projects, elevators, employees }, attention] = await Promise.all([
+  const [{ projects, elevators, employees }, attention, activity] = await Promise.all([
     getAdminDashboard(session.ctx),
     getAttention(session.ctx),
+    listRecentActivity(session.ctx, 8),
   ]);
   const seesProjects = projects !== null;
   const noTasks: Awaited<ReturnType<typeof summarizeTasksByProject>> = {};
@@ -116,6 +119,12 @@ export default async function AdminHomePage() {
               })}
             />
           )}
+        </Panel>
+      ) : null}
+
+      {activity.length > 0 ? (
+        <Panel title="Recent activity" isRegion>
+          <ActivityRows label="Recent activity" lines={activity} showProject />
         </Panel>
       ) : null}
     </Page>

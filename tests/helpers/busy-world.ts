@@ -1,4 +1,5 @@
 import { listCompletionsToReview } from "@/modules/completions";
+import { listProjectActivity, listRecentActivity } from "@/modules/activity";
 import { createBuilding, createCustomer, getCustomer, listCustomers, listPortalBuildings } from "@/modules/customers";
 import { getAdminDashboard, getAttention } from "@/modules/dashboard";
 import { createClientUser, listEmployees, loadAccessContext } from "@/modules/identity";
@@ -183,6 +184,9 @@ export function reads(): Record<string, () => Promise<unknown>> {
     "admin: projects of one customer, on hold": () => listProjects(admin.ctx, { customerId, status: "on_hold" }),
     "admin: projects led by one person": () => listProjects(admin.ctx, { personId: chief.user.id }),
     "admin: project filter choices": () => listProjectFilterOptions(admin.ctx),
+    "admin: activity of one project": () => listProjectActivity(admin.ctx, firstProjectId),
+    "admin: recent activity": () => listRecentActivity(admin.ctx, 8),
+    "chief: activity of one project": () => listProjectActivity(chief.ctx, firstProjectId),
     "admin: one project": () => getProject(admin.ctx, firstProjectId),
     "admin: stage history of a project": () => listProjectStageHistory(admin.ctx, firstProjectId),
     "owner: the list of stages": () => listProjectStages(world.owner.ctx),

@@ -92,6 +92,12 @@ export const MODULES = {
     dependsOn: ["projects", "tasks", "identity", "notifications", "files"],
     entries: [],
   },
+  activity: {
+    purpose: "Who did what, newest first: the activity feed, read from the audit log",
+    tables: [],
+    dependsOn: ["projects"],
+    entries: [],
+  },
   dashboard: {
     purpose: "Figures and the 'needs you' list of the administration dashboard, composed from other modules",
     tables: [],

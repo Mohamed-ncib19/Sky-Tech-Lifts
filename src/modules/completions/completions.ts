@@ -213,6 +213,7 @@ export async function submitCompletion(ctx: AccessContext, input: CompletionInpu
       action: "completion.submitted",
       entityType: "project_completion_submission",
       entityId: submission.id,
+      projectId: project.id,
       changes: { projectId: project.id, submissionNo: submission.submissionNo, photos: photos.length },
     });
     return submission;
@@ -285,6 +286,7 @@ export async function reviewCompletion(ctx: AccessContext, input: z.input<typeof
       action: `completion.${data.decision}`,
       entityType: "project_completion_submission",
       entityId: submission.id,
+      projectId: project.id,
       changes: { projectId: project.id, submissionNo: submission.submissionNo, projectStatus: effect.projectStatus },
     });
     return { projectStatus: effect.projectStatus };

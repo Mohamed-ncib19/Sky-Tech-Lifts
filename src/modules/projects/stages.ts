@@ -52,6 +52,7 @@ export async function moveProjectToStage(ctx: AccessContext, input: z.input<type
       action: "project.stage_changed",
       entityType: "project",
       entityId: projectId,
+      projectId,
       changes: { from: project.stage.label, to: stage.label },
     });
   });

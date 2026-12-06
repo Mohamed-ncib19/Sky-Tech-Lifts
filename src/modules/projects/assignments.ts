@@ -79,6 +79,7 @@ async function addAssignment(
     action: "project.assignment_added",
     entityType: "project",
     entityId: project.id,
+    projectId: project.id,
     changes: { userId, role },
   });
   return assignment;
@@ -97,6 +98,7 @@ async function endAssignment(tx: Tx, ctx: AccessContext, assignmentId: string, e
     action: "project.assignment_ended",
     entityType: "project",
     entityId: project.id,
+    projectId: project.id,
     changes: { userId: assignment.userId, role: assignment.assignmentRole, reason: endReason ?? null },
   });
   return { assignment, project };

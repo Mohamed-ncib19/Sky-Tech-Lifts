@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { listProjectActivity } from "@/modules/activity";
 import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
 import { listAssignableUsers } from "@/modules/identity";
@@ -6,6 +7,7 @@ import { getProject, listProjectStageHistory } from "@/modules/projects";
 import { listProjectTasks, mayManageTasks } from "@/modules/tasks";
 import { createTaskAction } from "@/app/task-actions";
 import { ActionDialog } from "@/ui/action-dialog";
+import { ActivityRows } from "@/ui/activity-rows";
 import { ElevatorStatusForm } from "@/ui/completion-forms";
 import { DataTable } from "@/ui/data-table";
 import { Banner, Button, Card, Grid, HStack, Link, MetadataList, MetadataListItem, Step, Stepper, Text, VStack } from "@/ui/ds";
@@ -26,7 +28,7 @@ import { addElevatorAction, addTeamMemberAction, moveStageAction, removeTeamMemb
 
 export const metadata: Metadata = { title: "Project" };
 
-const TABS = ["overview", "tasks", "team", "elevators", "completion"] as const;
+const TABS = ["overview", "tasks", "team", "elevators", "completion", "activity"] as const;
 type TabKey = (typeof TABS)[number];
 const ROLE_LABEL = { chief: "Chief", manager: "Manager", technician: "Technician" } as const;
 
@@ -53,6 +55,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     project.stages.findIndex((stage) => stage.key === project.stage.key),
   );
   const stageHistory = tab === "overview" ? await listProjectStageHistory(session.ctx, id) : [];
+  const activity = tab === "activity" ? await listProjectActivity(session.ctx, id) : [];
   const site = [project.building.address, project.building.city].filter(Boolean).join(", ");
   const base = `/admin/projects/${project.id}`;
   const chief = project.team.find((member) => member.role === "chief");
@@ -106,6 +109,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           { value: "team", label: "Team", href: `${base}?tab=team`, count: project.team.length },
           { value: "elevators", label: "Elevators", href: `${base}?tab=elevators`, count: project.elevators.length },
           { value: "completion", label: "Final completion", href: `${base}?tab=completion` },
+          { value: "activity", label: "Activity", href: `${base}?tab=activity` },
         ]}
       />
 
@@ -306,6 +310,13 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               }))}
             />
           )}
+        </Panel>
+      ) : null}
+
+      {tab === "activity" ? (
+        <Panel title="Activity" isRegion>
+          <Text color="secondary">What was done on this project, its team, its tasks and its elevators. Newest first, the last 50.</Text>
+          <ActivityRows label="Activity of the project" lines={activity} />
         </Panel>
       ) : null}
 

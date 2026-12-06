@@ -116,6 +116,7 @@ export async function createProject(ctx: AccessContext, input: ProjectInput) {
       action: "project.created",
       entityType: "project",
       entityId: project.id,
+      projectId: project.id,
       changes: { reference: project.reference, name: project.name, customerId: project.customerId },
     });
     for (let i = 0; i < (elevatorCount ?? 0); i += 1) await insertElevator(tx, ctx, project, {});
@@ -291,6 +292,7 @@ async function insertElevator(
     action: "elevator.created",
     entityType: "elevator",
     entityId: elevator.id,
+    projectId: project.id,
     changes: { reference: elevator.reference, projectId: project.id },
   });
   return elevator;
@@ -448,7 +450,8 @@ export async function setElevatorStatus(ctx: AccessContext, input: z.input<typeo
       action: "elevator.status_changed",
       entityType: "elevator",
       entityId: elevator.id,
-      changes: { from: elevator.status, to: data.status },
+      projectId: elevator.projectId ?? undefined,
+      changes: { reference: elevator.reference, from: elevator.status, to: data.status },
     });
     return { ...elevator, status: data.status };
   });

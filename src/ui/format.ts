@@ -9,6 +9,13 @@ export function formatDate(date: Date | null | undefined): string {
   return date ? dayFormat.format(date) : "Not set";
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+// A moment (not a calendar day): "6 Dec 2026, 14:05".
+export function formatDateTime(date: Date): string {
+  return dateTimeFormat.format(date);
+}
+
 export function formatMoney(amount: string, currency: string): string {
   const [whole, fraction = ""] = amount.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);

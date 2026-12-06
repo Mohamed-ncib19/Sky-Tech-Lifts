@@ -35,7 +35,7 @@ const SCREENS: [prefix: string, kinds: readonly string[]][] = [
 
 // The home screen of each area gathers work of several kinds.
 const HOMES: Record<string, readonly string[]> = {
-  "/admin": [...MAINTENANCE, ...PROJECT_WORK, "customer", "user"],
+  "/admin": [...MAINTENANCE, ...PROJECT_WORK, "customer", "building", "user"],
   "/field": [...MAINTENANCE, "project", "task", "project_completion_submission"],
   "/portal": [...MAINTENANCE, "building", "elevator"],
 };

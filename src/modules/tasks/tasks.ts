@@ -143,6 +143,7 @@ export async function createTask(ctx: AccessContext, input: TaskInput) {
       action: "task.created",
       entityType: "task",
       entityId: task.id,
+      projectId: project.id,
       changes: { reference: task.reference, projectId: project.id, assigneeId: data.assigneeId ?? null },
     });
     return task;
@@ -266,7 +267,8 @@ async function transition(ctx: AccessContext, taskIdValue: string, action: TaskA
       action: `task.${result.history}`,
       entityType: "task",
       entityId: task.id,
-      changes: { from: task.status, to: result.status, ...(action === "assign" ? { assigneeId: input.assigneeId } : {}) },
+      projectId: task.projectId,
+      changes: { reference: task.reference, from: task.status, to: result.status, ...(action === "assign" ? { assigneeId: input.assigneeId } : {}) },
     });
     return updated;
   });
