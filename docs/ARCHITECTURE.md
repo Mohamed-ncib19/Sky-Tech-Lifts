@@ -73,8 +73,9 @@ src/
     tasks/        tasks, notes, photos, history      → projects, identity, notifications, files
     completions/  evidence categories, final         → projects, tasks, identity,
                   submissions, photos, reviews         notifications, files
-    maintenance/  client requests, attachments,      → customers, notifications, files
-                  messages, events
+    maintenance/  client requests, attachments,      → customers, identity,
+                  messages, events; visits,            notifications, files
+                  assignments, schedule history
     dashboard/    owns no table; composes figures    → projects, identity, tasks,
                                                        completions, maintenance
   server/         shared kernel, knows no module:

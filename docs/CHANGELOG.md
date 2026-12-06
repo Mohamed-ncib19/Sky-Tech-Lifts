@@ -2,6 +2,26 @@
 
 Newest first. Only verified changes are listed.
 
+## 2026-12-06 — Appointment and assignment of a maintenance visit (Phase 5, second part)
+
+### Added
+- **Set the appointment:** on an approved request, one form confirms the date and time (the client's wish is offered as the starting value), the priority, the instructions and, optionally, who carries out the visit. This creates the visit (`INT-YYYY-NNNN`). The client is told the date.
+- **Two dates, kept apart:** the request page shows "Appointment" and "Client asked for" side by side. The preferred date cannot change.
+- **Assign and reassign:** a visit goes to a person who carries out maintenance; they are notified and find it under "My interventions" on their home. Giving it to someone else ends the earlier assignment, which stays on record, and tells both.
+- **Move the appointment:** new date and a mandatory reason. The earlier date stays in the schedule history; the client and the assigned person are told.
+- **Field area:** "My interventions" on the home page and a page per visit: when and where, what to do, what the client reported with their photos.
+- **Dashboard, "Needs you":** approved requests without an appointment ("Set the appointment") and visits nobody carries out ("Assign the visit").
+- **Maintenance list:** appointment date and assigned person next to each request.
+- Tables `maintenance_interventions`, `maintenance_assignments`, `maintenance_schedule_changes` with their guards.
+
+### Verified
+- Unit and integration tests (370 in total), type check, lint, production build.
+- Scenario E in a real browser, run alone: 5 of 5.
+
+### Not verified
+- Scenario E step 2 (the elevator's earlier maintenance history) is not built.
+- The browser test files of Phases 1 to 3 and `scenario-live` have still not been run against the rebuilt screens.
+
 ## 2026-12-06 — Decisions on a maintenance request (Phase 5, first part)
 
 ### Added

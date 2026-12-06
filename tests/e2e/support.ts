@@ -116,6 +116,28 @@ export async function firstPortalSignIn(page: Page, person: PortalPerson) {
   await expect(page).toHaveURL(/\/portal$/);
 }
 
+// An administrator creates an employee with an initial password (role: project
+// chief, the form's default), who then signs in and replaces it.
+export async function addChief(admin: Page, browser: Browser, person: PortalPerson) {
+  await admin.goto("/admin/employees/new");
+  await field(admin, "Full name").fill(person.name);
+  await field(admin, "Email").fill(person.email);
+  await admin.getByLabel(/Initial password: you set it/).check();
+  await field(admin, "Initial password").fill(person.initial);
+  await admin.getByRole("button", { name: "Create account" }).click();
+  await expect(admin.getByRole("heading", { name: person.name })).toBeVisible();
+
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await signIn(page, person.email, person.initial);
+  await expect(page).toHaveURL(/\/change-password$/);
+  await page.getByLabel("Current password").fill(person.initial);
+  await page.getByLabel("New password", { exact: true }).fill(person.password);
+  await page.getByLabel("New password again").fill(person.password);
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page).toHaveURL(/\/field$/);
+  return page;
+}
+
 // The client sends a request for the first elevator offered. Returns its reference and address.
 export async function sendRequest(client: Page, description: string, urgency = "Normal") {
   await client.goto("/portal/requests/new");

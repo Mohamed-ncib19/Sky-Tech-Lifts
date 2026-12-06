@@ -65,7 +65,10 @@ export default async function PortalHomePage() {
                     detail: (
                       <VStack gap={2}>
                         <Text type="supporting" color="secondary">
-                          {request.buildingName}, {request.elevatorReference}. Asked for {formatDate(request.preferredDate)}.
+                          {request.buildingName}, {request.elevatorReference}.{" "}
+                    {request.appointment
+                      ? `Appointment on ${formatDate(request.appointment.date)}${request.appointment.time ? ` at ${request.appointment.time}` : ""}.`
+                      : `Asked for ${formatDate(request.preferredDate)}.`}
                         </Text>
                         <HStack gap={2} wrap="wrap">
                           <StatusBadge status={`client.${request.status.key}`} />

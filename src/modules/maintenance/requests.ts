@@ -396,6 +396,9 @@ type DetailRow = Prisma.MaintenanceRequestGetPayload<{ select: typeof detailSele
 const attachmentsOf = (row: DetailRow) =>
   row.attachments.map((entry) => ({ fileId: entry.file.id, name: entry.file.originalName, mimeType: entry.file.mimeType }));
 
+const reasonIn = (payload: unknown) =>
+  payload && typeof payload === "object" && "reason" in payload && typeof payload.reason === "string" ? payload.reason : null;
+
 const personWithType = { select: { userType: true, ...person.select } } as const;
 
 // A client is shown the names of people of their own company, never the
@@ -408,10 +411,17 @@ function eventsOf(requestId: string, forClient: boolean) {
     .findMany({
       where: { requestId, ...(forClient ? { clientVisible: true } : {}) },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: { id: true, eventType: true, createdAt: true, actor: personWithType },
+      select: { id: true, eventType: true, createdAt: true, payload: true, actor: personWithType },
     })
     .then((rows) =>
-      rows.map((row) => ({ id: row.id, type: row.eventType, at: row.createdAt, actorName: nameFor(row.actor, forClient) })),
+      rows.map((row) => ({
+        id: row.id,
+        type: row.eventType,
+        at: row.createdAt,
+        actorName: nameFor(row.actor, forClient),
+        // The reason of a moved appointment, which the client is told anyway.
+        note: reasonIn(row.payload),
+      })),
     );
 }
 

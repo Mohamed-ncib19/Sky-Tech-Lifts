@@ -45,6 +45,11 @@ No business rule is invented silently. Each assumption below is a default that c
 | A-31 | What the client is told about a request (received, approved, rejected, question) goes to the person who submitted it, not to every portal user of the customer. | NTF-04 names "the client"; one recipient avoids telling people who do not follow the request. | Phase 5 |
 | A-32 | A request can be approved or rejected while it waits for the client's answer. A second question cannot be sent before the first is answered. | The client may answer by phone; the administration must not be stuck. | Phase 5 |
 | A-33 | The client is not shown employees' names: steps and messages from the company appear as "Our team". | CLP-05: a client cannot see employee records. | Phase 5 |
+| A-34 | A request has one open visit at a time. A visit can be given to someone else, and its date moved, until it starts. | Simplest rule that keeps one clear appointment; follow-up visits come after the first is validated. | Phase 5 |
+| A-35 | A visit can be assigned to any active employee whose role carries out maintenance (project chief or technician). | MRQ-09 names the project chief; the technician role holds the same right in the role matrix. | Phase 5 |
+| A-36 | An appointment is confirmed for today or a later day. Visits are numbered `INT-YYYY-NNNN`. | A past appointment can only be a mistake; same numbering pattern as elsewhere. | Phase 5 |
+| A-37 | The client is told the appointment and each change of date with its reason, but not who carries out the visit. | CLP-05; NTF-04 lists appointment confirmed and rescheduled only. | Phase 5 |
+| A-38 | "Propose another date" (MRQ-07) is covered for now by confirming a date that differs from the client's wish; a separate proposal the client accepts or declines is not built. | The specification does not say how the client answers a proposal (see Q-09). | Phase 5 |
 
 ## Pending (needs the company)
 
@@ -58,3 +63,4 @@ No business rule is invented silently. Each assumption below is a default that c
 | Q-06 | Required interface languages (French, Arabic)? | Translation work. |
 | Q-07 | Where will the system be hosted, and where should files be stored in production? | Phase 7 deployment. |
 | Q-08 | Company name, logo and brand colours. | Final branding. |
+| Q-09 | When the company proposes another date, must the client accept it before it is confirmed, or is the client only informed? | MRQ-07; today the company confirms directly and the client is informed. |

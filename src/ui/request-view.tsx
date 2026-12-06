@@ -16,6 +16,10 @@ const EVENT_LABEL: Record<string, string> = {
   request_rejected: "Request rejected",
   info_requested: "More information asked",
   client_replied: "Client answered",
+  appointment_confirmed: "Appointment confirmed",
+  appointment_rescheduled: "Appointment moved",
+  intervention_assigned: "Visit assigned",
+  intervention_reassigned: "Visit given to someone else",
 };
 
 export type RequestMessage = { id: string; body: string; at: Date; authorName: string | null; fromClient: boolean };
@@ -34,7 +38,9 @@ export type RequestDetail = {
   elevatorType: string | null;
   submittedByName: string | null;
   attachments: { fileId: string; name: string; mimeType: string }[];
-  events: { id: string; type: string; at: Date; actorName: string | null }[];
+  events: { id: string; type: string; at: Date; actorName: string | null; note?: string | null }[];
+  // The confirmed appointment, when there is one. A fact of its own next to the preferred date.
+  appointment?: { date: Date; time: string | null } | null;
   messages: RequestMessage[];
 };
 
@@ -85,6 +91,9 @@ export function RequestView({
     ["Elevator", [request.elevatorReference, request.elevatorType].filter(Boolean).join(", ")],
     ["Category", REQUEST_CATEGORIES[request.category]],
     ["Preferred date", preferred],
+    ...(request.appointment
+      ? ([["Appointment", request.appointment.time ? `${formatDate(request.appointment.date)} at ${request.appointment.time}` : formatDate(request.appointment.date)]] as [string, string][])
+      : []),
     ["Submitted", `${dateTime.format(request.createdAt)}${request.submittedByName ? ` by ${request.submittedByName}` : ""}`],
   ];
 
@@ -139,6 +148,7 @@ export function RequestView({
                 <Text type="supporting" color="secondary">
                   {dateTime.format(event.at)}
                   {event.actorName ? `, ${event.actorName}` : ""}
+                  {event.note ? `. ${event.note}` : ""}
                 </Text>
               ),
             }))}

@@ -174,7 +174,7 @@ Self-contained (needs only the seeded owner), so it can run alone: `pnpm exec pl
 
 ### Scenario E — Admin maintenance assignment — `e2e/scenario-e.spec.ts`
 
-Built so far (2026-12-06), self-contained and run alone: the decision loop. The administrator and the client each keep the request open and never reload: the question, the answer and the approval must reach the other side through the live channel. Also covered: an internal note never reaches the client; a rejection without a reason is refused and the reason reaches the client. Steps 2 and 4 to 7 below are added with the appointment and the assignment.
+Built (2026-12-06), self-contained and run alone, five tests: the decision loop (question, answer, approval reach the other person's open page through the live channel; an internal note never reaches the client); the appointment confirmed for a date that differs from the client's wish, both shown apart, with a chief assigned in the same step; the chief's notification and "My interventions"; moving the appointment (reason mandatory, old date kept in the schedule history, client told); a rejection with its reason. Not covered yet: step 2, the elevator's earlier maintenance history, which needs completed visits (P5-008).
 
 | # | Step | Assertion |
 |---|---|---|

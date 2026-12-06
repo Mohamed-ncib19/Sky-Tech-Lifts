@@ -29,13 +29,13 @@ export default async function MaintenancePage() {
           <DataTable
             label="Maintenance requests"
             columns={[
-              // One unit of 95 for every column, so the table fits beside the sidebar.
-              { key: "request", header: "Request", grow: 2, minWidth: 190 },
-              { key: "place", header: "Client and place", grow: 2.8, minWidth: 266 },
-              { key: "asked", header: "Asked for", grow: 1.2, minWidth: 114 },
-              { key: "submitted", header: "Submitted", grow: 1.2, minWidth: 114 },
-              { key: "urgency", header: "Urgency", grow: 1.5, minWidth: 142 },
-              { key: "status", header: "Status", grow: 2, minWidth: 190 },
+              // One unit of 90 for every column, so the table fits beside the sidebar.
+              { key: "request", header: "Request", grow: 2, minWidth: 180 },
+              { key: "place", header: "Client and place", grow: 2.6, minWidth: 234 },
+              { key: "asked", header: "Asked for", grow: 1.5, minWidth: 135 },
+              { key: "visit", header: "Appointment", grow: 1.8, minWidth: 162 },
+              { key: "urgency", header: "Urgency", grow: 1.5, minWidth: 135 },
+              { key: "status", header: "Status", grow: 2.2, minWidth: 198 },
             ]}
             rows={requests.map((request) => ({
               id: request.id,
@@ -56,10 +56,26 @@ export default async function MaintenancePage() {
                     </Text>
                   </VStack>
                 ),
-                asked: formatDate(request.preferredDate),
-                submitted: formatDate(request.createdAt),
+                asked: (
+                  <VStack gap={0}>
+                    <Text>{formatDate(request.preferredDate)}</Text>
+                    <Text type="supporting" color="secondary">
+                      sent {formatDate(request.createdAt)}
+                    </Text>
+                  </VStack>
+                ),
+                visit: request.visit ? (
+                  <VStack gap={0}>
+                    <Text>{formatDate(request.visit.scheduledDate)}</Text>
+                    <Text type="supporting" color="secondary">
+                      {request.visit.assigneeName ?? "Nobody assigned"}
+                    </Text>
+                  </VStack>
+                ) : (
+                  "Not set"
+                ),
                 urgency: <StatusBadge status={`urgency.${request.urgency}`} />,
-                status: <StatusBadge status={`request.${request.status}`} />,
+                status: <StatusBadge status={request.visit ? `visit.${request.visit.status}` : `request.${request.status}`} />,
               },
             }))}
           />

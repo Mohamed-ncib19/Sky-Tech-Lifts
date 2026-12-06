@@ -54,6 +54,13 @@ export default async function PortalRequestPage({ params, searchParams }: PagePr
             <ReasonForm action={replyToRequestAction.bind(null, request.id)} label="Your answer" button="Send answer" />
           </Panel>
         ) : null}
+        {status === "appointment_confirmed" && request.appointment ? (
+          <Banner
+            status="success"
+            title={`Appointment confirmed: ${request.appointment.time ? `${formatDate(request.appointment.date)} at ${request.appointment.time}` : formatDate(request.appointment.date)}`}
+            description={`You asked for ${asked}. The date above is the confirmed appointment.`}
+          />
+        ) : null}
         {status === "awaiting_appointment" ? (
           <Banner
             status="success"
