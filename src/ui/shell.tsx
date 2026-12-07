@@ -1,76 +1,131 @@
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { paletteSearch } from "@/app/admin/search/palette-action";
 import type { Area } from "@/domain/areas";
-import { can, type AccessContext } from "@/server/policy/can";
+import { translate, type TranslationKey } from "@/i18n/dictionaries";
+import { getLocale } from "@/i18n/server";
+import { getAttention } from "@/modules/dashboard";
 import type { ResolvedSession } from "@/modules/identity";
-import { countUnreadNotifications } from "@/modules/notifications";
+import { countUnreadNotifications, listNotifications } from "@/modules/notifications";
+import { can, type AccessContext } from "@/server/policy/can";
 import { AppFrame } from "./app-frame";
-import { APP_NAME } from "./app-name";
+import { BreadcrumbItem, Breadcrumbs, HStack, Heading, Text, VStack } from "./ds";
 import type { IconKey } from "./icons";
-import { BreadcrumbItem, Breadcrumbs, HStack, Heading, VStack } from "./ds";
+import type { NotificationSummary } from "./notification-center";
 
-const AREA_LABEL: Record<Area, string> = { admin: "Administration", field: "Field work", portal: "Client portal" };
-
-type NavItem = { href: string; label: string; icon: IconKey; exact?: boolean; visible: (ctx: AccessContext) => boolean };
+type NavGroup = "work" | "service" | "business" | "admin";
+type NavItem = { href: string; labelKey: TranslationKey; icon: IconKey; exact?: boolean; group?: NavGroup; visible: (ctx: AccessContext) => boolean };
 
 const always = () => true;
 const managesAccounts = (ctx: AccessContext) => can(ctx, "account.manage_employees") || can(ctx, "account.manage_admins");
 const seesProjects = (ctx: AccessContext) => can(ctx, "project.view_all") || can(ctx, "project.assign_own");
 const managesCustomers = (ctx: AccessContext) => can(ctx, "customer.manage");
-const configures = (ctx: AccessContext) => can(ctx, "completion.configure_categories") || can(ctx, "system.settings.manage");
+const configures = (ctx: AccessContext) => can(ctx, "completion.configure_categories") || can(ctx, "system.settings.manage") || can(ctx, "role.manage");
+const seesReports = (ctx: AccessContext) => can(ctx, "project.view_all") || can(ctx, "finance.view") || can(ctx, "inventory.manage");
 const followsMaintenance = (ctx: AccessContext) => can(ctx, "maintenance.request.review") || can(ctx, "maintenance.view_all");
 const followsTasks = (ctx: AccessContext) =>
   can(ctx, "task.manage") || can(ctx, "task.review") || can(ctx, "task.manage_own_projects") || can(ctx, "task.review_own_projects");
 
-// Sidebar order follows the specification (§6). A module is listed only once it
-// exists and only for people allowed to use it: there are no dead links.
 const NAVIGATION: Record<Area, NavItem[]> = {
   admin: [
-    { href: "/admin", label: "Dashboard", icon: "dashboard", exact: true, visible: always },
-    { href: "/admin/projects", label: "Projects", icon: "projects", visible: seesProjects },
-    { href: "/admin/elevators", label: "Elevators", icon: "elevators", visible: (ctx) => seesProjects(ctx) || followsMaintenance(ctx) },
-    { href: "/admin/tasks", label: "Tasks", icon: "tasks", visible: followsTasks },
-    { href: "/admin/maintenance", label: "Maintenance", icon: "maintenance", visible: followsMaintenance },
-    { href: "/admin/contracts", label: "Contracts", icon: "contracts", visible: followsMaintenance },
-    { href: "/admin/customers", label: "Clients & Buildings", icon: "customers", visible: managesCustomers },
-    { href: "/admin/employees", label: "Employees", icon: "employees", visible: managesAccounts },
-    { href: "/admin/settings", label: "Settings", icon: "settings", visible: configures },
+    { href: "/admin", labelKey: "nav.today", icon: "dashboard", exact: true, group: "work", visible: always },
+    { href: "/admin/projects", labelKey: "nav.projects", icon: "projects", group: "work", visible: seesProjects },
+    { href: "/admin/tasks", labelKey: "nav.tasks", icon: "tasks", group: "work", visible: followsTasks },
+    { href: "/admin/elevators", labelKey: "nav.elevators", icon: "elevators", group: "work", visible: (ctx) => seesProjects(ctx) || followsMaintenance(ctx) },
+    { href: "/admin/maintenance", labelKey: "nav.maintenance", icon: "maintenance", group: "service", visible: followsMaintenance },
+    { href: "/admin/contracts", labelKey: "nav.contracts", icon: "contracts", group: "service", visible: followsMaintenance },
+    { href: "/admin/customers", labelKey: "nav.customers", icon: "customers", group: "business", visible: managesCustomers },
+    { href: "/admin/inventory", labelKey: "nav.inventory", icon: "inventory", group: "business", visible: (ctx) => can(ctx, "inventory.manage") },
+    { href: "/admin/finance", labelKey: "nav.finance", icon: "finance", group: "business", visible: (ctx) => can(ctx, "finance.view") },
+    { href: "/admin/reports", labelKey: "nav.reports", icon: "reports", group: "business", visible: seesReports },
+    { href: "/admin/employees", labelKey: "nav.employees", icon: "employees", group: "admin", visible: managesAccounts },
+    { href: "/admin/audit", labelKey: "nav.audit", icon: "audit", group: "admin", visible: (ctx) => can(ctx, "audit.view") },
+    { href: "/admin/settings", labelKey: "nav.settings", icon: "settings", group: "admin", visible: configures },
   ],
-  // The field area is used on a phone: three destinations, shown as a bar at
-  // the bottom of the screen.
   field: [
-    { href: "/field", label: "Today", icon: "today", exact: true, visible: always },
-    { href: "/field/projects", label: "Projects", icon: "projects", visible: always },
-    { href: "/field/notifications", label: "Alerts", icon: "notifications", visible: always },
+    { href: "/field", labelKey: "nav.today", icon: "today", exact: true, visible: always },
+    { href: "/field/projects", labelKey: "nav.projects", icon: "projects", visible: always },
+    { href: "/field/notifications", labelKey: "nav.alerts", icon: "notifications", visible: always },
   ],
-  // The portal is used on a phone too: three destinations in a bottom bar
-  // (a fourth does not fit a narrow screen). Notifications open from the bell.
   portal: [
-    { href: "/portal", label: "Overview", icon: "dashboard", exact: true, visible: always },
-    { href: "/portal/buildings", label: "Buildings", icon: "buildings", visible: always },
-    { href: "/portal/requests", label: "Requests", icon: "maintenance", visible: always },
+    { href: "/portal", labelKey: "nav.overview", icon: "dashboard", exact: true, visible: always },
+    { href: "/portal/buildings", labelKey: "nav.buildings", icon: "buildings", visible: always },
+    { href: "/portal/requests", labelKey: "nav.requests", icon: "maintenance", visible: always },
   ],
 };
 
+const CREATE: { href: string; labelKey: TranslationKey; visible: (ctx: AccessContext) => boolean }[] = [
+  { href: "/admin/projects/new", labelKey: "create.project", visible: (ctx) => can(ctx, "project.create") },
+  { href: "/admin/customers/new", labelKey: "create.customer", visible: managesCustomers },
+  { href: "/admin/contracts/new", labelKey: "create.contract", visible: (ctx) => can(ctx, "maintenance.contract.manage") },
+  { href: "/admin/finance/invoices/new", labelKey: "create.invoice", visible: (ctx) => can(ctx, "finance.manage") },
+  { href: "/admin/employees/new", labelKey: "create.employee", visible: managesAccounts },
+];
+
 // Decides on the server what the signed-in person may see in the navigation,
-// then hands plain data to the frame.
+// including unread notifications and per-module attention counts, then hands plain data to the frame.
 export async function Shell({ area, session, children }: { area: Area; session: ResolvedSession; children: ReactNode }) {
-  const unread = await countUnreadNotifications(session.ctx);
+  const locale = await getLocale();
+  const [unread, recentNotifications, attention] = await Promise.all([
+    countUnreadNotifications(session.ctx),
+    listNotifications(session.ctx, { limit: 25 }),
+    area === "admin" ? getAttention(session.ctx, locale) : Promise.resolve([]),
+  ]);
+  const t = (key: TranslationKey) => translate(locale, key);
+
+  const projectAlerts = attention.filter((a) =>
+    ["completion_review", "project_without_chief", "project_late"].includes(a.kind),
+  ).length;
+  const taskAlerts = attention.filter((a) => ["task_review", "task_blocked", "task_unassigned"].includes(a.kind)).length;
+  const maintAlerts = attention.filter((a) => a.kind.startsWith("maintenance_")).length;
+
   const nav = NAVIGATION[area]
     .filter((item) => item.visible(session.ctx))
-    .map(({ href, label, icon, exact }) => ({ href, label, icon, exact, count: href.endsWith("/notifications") ? unread : undefined }));
+    .map(({ href, labelKey, icon, exact, group }) => {
+      let count: number | undefined;
+      let urgent = false;
+      if (href === "/admin/projects" && projectAlerts > 0) {
+        count = projectAlerts;
+        urgent = true;
+      } else if (href === "/admin/tasks" && taskAlerts > 0) {
+        count = taskAlerts;
+        urgent = true;
+      } else if (href === "/admin/maintenance" && maintAlerts > 0) {
+        count = maintAlerts;
+        urgent = true;
+      } else if (href.endsWith("/notifications") && unread > 0) {
+        count = unread;
+      }
+      return { href, label: t(labelKey), icon, exact, group, count, urgent };
+    });
+
+  const create = area === "admin" ? CREATE.filter((item) => item.visible(session.ctx)).map(({ href, labelKey }) => ({ href, label: t(labelKey) })) : [];
+
+  const initialNotifications: NotificationSummary[] = recentNotifications.map((item) => ({
+    id: item.id,
+    type: item.type,
+    title: item.title,
+    body: item.body,
+    linkPath: item.linkPath,
+    readAt: item.readAt ? item.readAt.toISOString() : null,
+    createdAt: item.createdAt.toISOString(),
+  }));
 
   return (
     <AppFrame
-      appName={APP_NAME}
-      areaLabel={AREA_LABEL[area]}
+      area={area}
+      appName={t("app.name")}
+      areaLabel={t(`area.${area}`)}
       homeHref={`/${area}`}
       nav={nav}
       bottomBar={area !== "admin"}
       userName={session.user.fullName}
       userEmail={session.user.email}
       unread={unread}
+      initialNotifications={initialNotifications}
       notificationsHref={`/${area}/notifications`}
+      search={area === "admin" ? paletteSearch : undefined}
+      create={create}
       signOut={logoutAction}>
       {children}
     </AppFrame>
@@ -79,15 +134,18 @@ export async function Shell({ area, session, children }: { area: Area; session: 
 
 export type Crumb = { label: string; href: string };
 
-// Top of every page: where you are, the page title, and the page's main actions.
-// Wraps the page content so every screen has the same rhythm.
+// Top of every page: where you are, the page title, optional subtitle, and the page's main actions.
 export function Page({
   title,
+  subtitle,
+  reference,
   crumbs,
   actions,
   children,
 }: {
   title: string;
+  subtitle?: string;
+  reference?: string;
   crumbs?: Crumb[];
   actions?: ReactNode;
   children: ReactNode;
@@ -106,7 +164,15 @@ export function Page({
           </Breadcrumbs>
         ) : null}
         <HStack hAlign="between" vAlign="center" gap={4} wrap="wrap">
-          <Heading level={1}>{title}</Heading>
+          <VStack gap={1}>
+            {reference ? (
+              <Text color="secondary" weight="semibold" className="font-condensed tabular-nums">
+                {reference}
+              </Text>
+            ) : null}
+            <Heading level={1}>{title}</Heading>
+            {subtitle ? <Text color="secondary">{subtitle}</Text> : null}
+          </VStack>
           {actions ? (
             <HStack gap={2} vAlign="center" wrap="wrap">
               {actions}

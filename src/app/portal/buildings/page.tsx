@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslator } from "@/i18n/server";
 import { listPortalBuildings } from "@/modules/customers";
 import { requireArea } from "@/modules/identity/session";
 import { Button, HStack, Link, Text, VStack } from "@/ui/ds";
@@ -12,35 +13,35 @@ export const metadata: Metadata = { title: "Buildings" };
 // The client's own buildings with their elevators (CLP-04). Read-only; each
 // elevator offers the one action a client has: ask for maintenance.
 export default async function PortalBuildingsPage() {
-  const session = await requireArea("portal");
+  const [session, { locale, t }] = await Promise.all([requireArea("portal"), getTranslator()]);
   const buildings = await listPortalBuildings(session.ctx);
+  const fr = locale === "fr";
 
   return (
-    <Page title="Buildings">
+    <Page title={t("nav.buildings")}>
       {buildings.length === 0 ? (
-        <EmptyState
-          title="No building is linked to your account yet"
-          description="Your buildings and elevators appear here once they are registered for your company."
-        />
+        <EmptyState title={t("portal.noBuildings.title")} description={t("portal.noBuildings.desc")} />
       ) : (
         <VStack gap={4}>
           {buildings.map((building) => (
             <Panel key={building.id} title={building.name} isRegion>
               <Text type="supporting" color="secondary">
-                {[building.address, building.city].filter(Boolean).join(", ") || "No address recorded"}
+                {[building.address, building.city].filter(Boolean).join(", ") || t("common.notRecorded")}
               </Text>
               {building.elevators.length === 0 ? (
-                <Text color="secondary">No elevator is registered in this building yet.</Text>
+                <Text color="secondary">
+                  {fr ? "Aucun ascenseur enregistré dans cet immeuble." : "No elevator is registered in this building yet."}
+                </Text>
               ) : (
                 <RecordRows
-                  label={`Elevators of ${building.name}`}
+                  label={`${t("col.elevators")} — ${building.name}`}
                   rows={building.elevators.map((elevator) => ({
                     id: elevator.id,
                     title: <Link href={`/portal/elevators/${elevator.id}`}>{elevator.reference}</Link>,
                     detail: (
                       <VStack gap={2}>
                         <Text type="supporting" color="secondary">
-                          {[elevator.elevatorType, elevator.manufacturer, elevator.model].filter(Boolean).join(", ") || "No details recorded"}
+                          {[elevator.elevatorType, elevator.manufacturer, elevator.model].filter(Boolean).join(", ") || t("common.notRecorded")}
                         </Text>
                         <HStack gap={2} wrap="wrap">
                           <StatusBadge status={elevator.status} />
@@ -49,7 +50,7 @@ export default async function PortalBuildingsPage() {
                     ),
                     end: (
                       <Button
-                        label="Request maintenance"
+                        label={t("portal.requestMaintenance")}
                         href={`/portal/requests/new?elevator=${elevator.id}`}
                         variant="secondary"
                         size="sm"

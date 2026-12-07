@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { getTranslator } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { ELEVATOR_STATUSES, listElevatorFilterOptions, listElevators } from "@/modules/projects";
 import { isUuid } from "@/server/validation";
-import { DataTable } from "@/ui/data-table";
-import { Card, Link, Text, VStack } from "@/ui/ds";
+import { DataTable, TableRegion } from "@/ui/data-table";
 import { ElevatorFilters } from "@/ui/elevator-filters";
+import { Link, Section, Text, VStack } from "@/ui/ds";
 import { EmptyState } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
@@ -18,7 +19,7 @@ type Status = (typeof ELEVATOR_STATUSES)[number];
 // Every elevator the person may see, across projects (P2-020), narrowed by the
 // filters in the address. A value that makes no sense is ignored.
 export default async function ElevatorsPage({ searchParams }: PageProps<"/admin/elevators">) {
-  const session = await requireArea("admin");
+  const [session, { t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   const params = await searchParams;
   const status = one(params.status);
   const building = one(params.building);
@@ -30,38 +31,45 @@ export default async function ElevatorsPage({ searchParams }: PageProps<"/admin/
   const [elevators, options] = await orNotFound(Promise.all([listElevators(session.ctx, filter), listElevatorFilterOptions(session.ctx)]));
 
   return (
-    <Page title="Elevators">
+    <Page title={t("pages.elevators.title")}>
       {filtered || elevators.length > 0 ? (
-        <Card role="region" aria-label="Filters">
+        <Section padding={4} role="region" aria-label={t("common.filters")}>
           <ElevatorFilters
             key={JSON.stringify(filter)}
             values={{ status: filter.status, building: filter.buildingId }}
             buildings={options.buildings.map((entry) => ({ value: entry.id, label: entry.name }))}
           />
-        </Card>
+        </Section>
       ) : null}
       {elevators.length === 0 ? (
         filtered ? (
-          <EmptyState title="No elevator matches" description="Change the filters, or clear them to see every elevator." actionLabel="Clear" actionHref="/admin/elevators" />
+          <EmptyState
+            title={t("pages.elevators.noMatchTitle")}
+            description={t("pages.elevators.noMatchDesc")}
+            actionLabel={t("common.clear")}
+            actionHref="/admin/elevators"
+          />
         ) : (
-          <EmptyState title="No elevator yet" description="Elevators are added on a project: when it is created, or on its Elevators tab." />
+          <EmptyState title={t("pages.elevators.emptyTitle")} description={t("pages.elevators.emptyDesc")} />
         )
       ) : (
-        <Card role="region" aria-label={filtered ? `Elevators found (${elevators.length})` : `Elevators (${elevators.length})`}>
+        <TableRegion label={`${t("pages.elevators.title")} (${elevators.length})`}>
           <DataTable
-            label="Elevators"
+            label={t("pages.elevators.title")}
             columns={[
-              { key: "elevator", header: "Elevator", grow: 1.6, minWidth: 160 },
-              { key: "place", header: "Customer and building", grow: 2.4, minWidth: 220 },
-              { key: "project", header: "Project", grow: 2, minWidth: 180 },
-              { key: "status", header: "Status", grow: 1.6, minWidth: 180 },
+              { key: "elevator", header: t("col.elevator"), grow: 1.6, minWidth: 160 },
+              { key: "place", header: t("col.customerBuilding"), grow: 2.4, minWidth: 220 },
+              { key: "project", header: t("col.project"), grow: 2, minWidth: 180 },
+              { key: "status", header: t("col.status"), grow: 1.6, minWidth: 180 },
             ]}
             rows={elevators.map((elevator) => ({
               id: elevator.id,
               cells: {
                 elevator: (
                   <VStack gap={0}>
-                    <Link href={`/admin/elevators/${elevator.id}`}>{elevator.reference}</Link>
+                    <Link href={`/admin/elevators/${elevator.id}`} className="font-condensed tabular-nums">
+                      {elevator.reference}
+                    </Link>
                     {elevator.elevatorType ? (
                       <Text type="supporting" color="secondary">
                         {elevator.elevatorType}
@@ -77,12 +85,16 @@ export default async function ElevatorsPage({ searchParams }: PageProps<"/admin/
                     </Text>
                   </VStack>
                 ),
-                project: elevator.projectId ? <Link href={`/admin/projects/${elevator.projectId}`}>{elevator.projectName}</Link> : <Text color="secondary">None</Text>,
+                project: elevator.projectId ? (
+                  <Link href={`/admin/projects/${elevator.projectId}`}>{elevator.projectName}</Link>
+                ) : (
+                  <Text color="secondary">{t("common.none")}</Text>
+                ),
                 status: <StatusBadge status={elevator.status} />,
               },
             }))}
           />
-        </Card>
+        </TableRegion>
       )}
     </Page>
   );

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { REQUEST_CATEGORIES } from "@/domain/maintenance-request";
+import { categoryLabel } from "@/i18n/dictionaries";
+import { getTranslator } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listPortalRequests } from "@/modules/maintenance";
 import { Button, HStack, Text, VStack } from "@/ui/ds";
@@ -13,33 +14,42 @@ export const metadata: Metadata = { title: "Requests" };
 
 // The client's maintenance requests, newest first (CLP-13).
 export default async function PortalRequestsPage() {
-  const session = await requireArea("portal");
+  const [session, { locale, t }] = await Promise.all([requireArea("portal"), getTranslator()]);
   const requests = await listPortalRequests(session.ctx);
+  const fr = locale === "fr";
 
   return (
-    <Page title="Requests" actions={<Button label="Request maintenance" href="/portal/requests/new" variant="primary" />}>
+    <Page
+      title={t("nav.requests")}
+      actions={<Button label={t("portal.requestMaintenance")} href="/portal/requests/new" variant="primary" />}>
       {requests.length === 0 ? (
         <EmptyState
-          title="You have not asked for maintenance yet"
-          description="Send a request and follow it here, from our answer to the visit."
-          actionLabel="Request maintenance"
+          title={t("portal.noRequests")}
+          description={
+            fr
+              ? "Envoyez une demande et suivez son traitement jusqu'à la visite."
+              : "Send a request and follow it here, from our answer to the visit."
+          }
+          actionLabel={t("portal.requestMaintenance")}
           actionHref="/portal/requests/new"
         />
       ) : (
-        <Panel title={`Your requests (${requests.length})`} isRegion regionLabel="Your requests">
+        <Panel title={fr ? `Vos demandes (${requests.length})` : `Your requests (${requests.length})`} isRegion regionLabel={t("nav.requests")}>
           <RecordRows
-            label="Your requests"
+            label={t("nav.requests")}
             rows={requests.map((request) => ({
               id: request.id,
               href: `/portal/requests/${request.id}`,
-              title: `${request.reference}, ${REQUEST_CATEGORIES[request.category]}`,
+              title: `${request.reference} · ${categoryLabel(request.category, locale)}`,
               detail: (
                 <VStack gap={2}>
                   <Text type="supporting" color="secondary">
                     {request.buildingName}, {request.elevatorReference}.{" "}
                     {request.appointment
-                      ? `Appointment on ${formatDate(request.appointment.date)}${request.appointment.time ? ` at ${request.appointment.time}` : ""}.`
-                      : `Asked for ${formatDate(request.preferredDate)}.`}
+                      ? `${t("portal.appointmentOn", { date: formatDate(request.appointment.date, locale) })}${
+                          request.appointment.time ? ` ${t("portal.atTime", { time: request.appointment.time })}` : ""
+                        }.`
+                      : `${t("portal.askedFor", { date: formatDate(request.preferredDate, locale) })}.`}
                   </Text>
                   <HStack gap={2} wrap="wrap">
                     <StatusBadge status={`client.${request.status.key}`} />

@@ -31,17 +31,27 @@ export function groupMyTasks<T extends MyTask>(tasks: T[]): { now: T[]; blocked:
 }
 
 const DAY_MS = 86_400_000;
-const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+const dayFormatEn = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+const dayFormatFr = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" });
 const dayNumber = (date: Date) => Math.floor(date.getTime() / DAY_MS);
 
 // "Due in 3 days", "2 days late": how far a deadline is from `today` (both
 // calendar days at UTC midnight). Beyond two weeks the date itself is clearer.
-export function dueLabel(date: Date | null, today: Date): string {
+export function dueLabel(date: Date | null, today: Date, locale: "en" | "fr" = "en"): string {
+  if (locale === "fr") {
+    if (!date) return "Sans échéance";
+    const days = dayNumber(date) - dayNumber(today);
+    if (days === 0) return "Pour aujourd'hui";
+    if (days === 1) return "Pour demain";
+    if (days < 0) return `${-days} ${days === -1 ? "jour" : "jours"} de retard`;
+    if (days <= 14) return `Dans ${days} jours`;
+    return `Échéance ${dayFormatFr.format(date)}`;
+  }
   if (!date) return "No due date";
   const days = dayNumber(date) - dayNumber(today);
   if (days === 0) return "Due today";
   if (days === 1) return "Due tomorrow";
   if (days < 0) return `${-days} ${days === -1 ? "day" : "days"} late`;
   if (days <= 14) return `Due in ${days} days`;
-  return `Due ${dayFormat.format(date)}`;
+  return `Due ${dayFormatEn.format(date)}`;
 }

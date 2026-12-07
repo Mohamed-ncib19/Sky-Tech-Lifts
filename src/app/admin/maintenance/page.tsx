@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { REQUEST_CATEGORIES, REQUEST_LIST_STATES, type RequestListState } from "@/domain/maintenance-request";
+import { REQUEST_LIST_STATES, type RequestListState } from "@/domain/maintenance-request";
+import { categoryLabel } from "@/i18n/dictionaries";
+import { getTranslator } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listMaintenanceFilterOptions, listMaintenanceRequests } from "@/modules/maintenance";
 import { isUuid } from "@/server/validation";
-import { DataTable } from "@/ui/data-table";
-import { Link, Text, VStack } from "@/ui/ds";
+import { DataTable, TableRegion } from "@/ui/data-table";
+import { Link, Section, Text, VStack } from "@/ui/ds";
 import { formatDate } from "@/ui/format";
-import { EmptyState, Panel } from "@/ui/kpi";
+import { EmptyState } from "@/ui/kpi";
 import { RequestFilters } from "@/ui/request-filters";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
@@ -24,7 +26,7 @@ const dayOf = (value: string | undefined) => {
 // Every maintenance request (MRQ-01), newest first, narrowed by the filters in
 // the address (MRQ-02). A value that makes no sense is ignored.
 export default async function MaintenancePage({ searchParams }: PageProps<"/admin/maintenance">) {
-  const session = await requireArea("admin");
+  const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   const params = await searchParams;
   const state = one(params.state);
   const filter = {
@@ -42,9 +44,9 @@ export default async function MaintenancePage({ searchParams }: PageProps<"/admi
   const nothingYet = requests.length === 0 && !filtered;
 
   return (
-    <Page title="Maintenance">
+    <Page title={t("pages.maintenance.title")}>
       {nothingYet ? null : (
-        <Panel title="Filters" isRegion>
+        <Section padding={4} role="region" aria-label={t("common.filters")}>
           <RequestFilters
             key={JSON.stringify(params)}
             values={{
@@ -59,36 +61,40 @@ export default async function MaintenancePage({ searchParams }: PageProps<"/admi
             buildings={options.buildings.map((entry) => ({ value: entry.id, label: entry.name }))}
             people={options.people.map((entry) => ({ value: entry.id, label: entry.name }))}
           />
-        </Panel>
+        </Section>
       )}
       {nothingYet ? (
-        <EmptyState
-          title="No maintenance request yet"
-          description="A request appears here as soon as a client sends one from the portal."
-        />
+        <EmptyState title={t("pages.maintenance.emptyTitle")} description={t("pages.maintenance.emptyDesc")} />
       ) : requests.length === 0 ? (
-        <EmptyState compact title="No request matches these filters" description="Change a filter, or clear them to see every request." />
+        <EmptyState
+          compact
+          title={t("pages.maintenance.noMatchTitle")}
+          description={t("pages.maintenance.noMatchDesc")}
+          actionLabel={t("common.clearFilters")}
+          actionHref="/admin/maintenance"
+        />
       ) : (
-        <Panel title={`Requests (${requests.length})`} isRegion regionLabel="Requests">
+        <TableRegion label={`${t("pages.maintenance.title")} (${requests.length})`}>
           <DataTable
-            label="Maintenance requests"
+            label={t("pages.maintenance.title")}
             columns={[
-              // One unit of 90 for every column, so the table fits beside the sidebar.
-              { key: "request", header: "Request", grow: 2, minWidth: 180 },
-              { key: "place", header: "Client and place", grow: 2.6, minWidth: 234 },
-              { key: "asked", header: "Asked for", grow: 1.5, minWidth: 135 },
-              { key: "visit", header: "Appointment", grow: 1.8, minWidth: 162 },
-              { key: "urgency", header: "Urgency", grow: 1.5, minWidth: 135 },
-              { key: "status", header: "Status", grow: 2.2, minWidth: 198 },
+              { key: "request", header: t("col.request"), grow: 2, minWidth: 180 },
+              { key: "place", header: t("col.clientPlace"), grow: 2.6, minWidth: 234 },
+              { key: "asked", header: t("col.askedFor"), grow: 1.5, minWidth: 135 },
+              { key: "visit", header: t("col.appointment"), grow: 1.8, minWidth: 162 },
+              { key: "urgency", header: t("col.urgency"), grow: 1.5, minWidth: 135 },
+              { key: "status", header: t("col.status"), grow: 2.2, minWidth: 198 },
             ]}
             rows={requests.map((request) => ({
               id: request.id,
               cells: {
                 request: (
                   <VStack gap={0}>
-                    <Link href={`/admin/maintenance/${request.id}`}>{request.reference}</Link>
+                    <Link href={`/admin/maintenance/${request.id}`} className="font-condensed tabular-nums">
+                      {request.reference}
+                    </Link>
                     <Text type="supporting" color="secondary">
-                      {REQUEST_CATEGORIES[request.category]}
+                      {categoryLabel(request.category, locale)}
                     </Text>
                   </VStack>
                 ),
@@ -102,28 +108,32 @@ export default async function MaintenancePage({ searchParams }: PageProps<"/admi
                 ),
                 asked: (
                   <VStack gap={0}>
-                    <Text>{formatDate(request.preferredDate)}</Text>
+                    <Text>{formatDate(request.preferredDate, locale)}</Text>
                     <Text type="supporting" color="secondary">
-                      {request.plannedByCompany ? "planned by us" : `sent ${formatDate(request.createdAt)}`}
+                      {request.plannedByCompany
+                        ? locale === "fr"
+                          ? "planifiée (contrat)"
+                          : "planned by us"
+                        : `${locale === "fr" ? "reçue" : "sent"} ${formatDate(request.createdAt, locale)}`}
                     </Text>
                   </VStack>
                 ),
                 visit: request.visit ? (
                   <VStack gap={0}>
-                    <Text>{formatDate(request.visit.scheduledDate)}</Text>
+                    <Text>{formatDate(request.visit.scheduledDate, locale)}</Text>
                     <Text type="supporting" color="secondary">
-                      {request.visit.assigneeName ?? "Nobody assigned"}
+                      {request.visit.assigneeName ?? t("common.unassigned")}
                     </Text>
                   </VStack>
                 ) : (
-                  "Not set"
+                  <Text color="secondary">{t("common.notSet")}</Text>
                 ),
                 urgency: <StatusBadge status={`urgency.${request.urgency}`} />,
                 status: <StatusBadge status={request.visit ? `visit.${request.visit.status}` : `request.${request.status}`} />,
               },
             }))}
           />
-        </Panel>
+        </TableRegion>
       )}
     </Page>
   );

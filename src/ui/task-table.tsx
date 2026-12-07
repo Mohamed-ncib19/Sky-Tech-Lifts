@@ -1,4 +1,7 @@
+"use client";
+
 import type { Area } from "@/domain/areas";
+import { usePreferences } from "@/i18n/client";
 import type { listMyTasks } from "@/modules/tasks";
 import { DataTable } from "./data-table";
 import { HStack, Link, Text, VStack } from "./ds";
@@ -21,16 +24,17 @@ export function TaskTable({
   showProject?: boolean;
   showAssignee?: boolean;
 }) {
+  const { locale, t } = usePreferences();
   return (
     <DataTable
       label={label}
       columns={[
-        { key: "task", header: "Task", minWidth: 200, grow: 2 },
-        ...(showProject ? [{ key: "project", header: "Project", minWidth: 160 }] : []),
-        ...(showAssignee ? [{ key: "assignee", header: "Assigned to", minWidth: 150 }] : []),
-        { key: "status", header: "Status", minWidth: 170 },
-        { key: "due", header: "Due", minWidth: 120 },
-        { key: "progress", header: "Progress", minWidth: 90, align: "end" as const },
+        { key: "task", header: t("nav.tasks"), minWidth: 200, grow: 2 },
+        ...(showProject ? [{ key: "project", header: t("col.project"), minWidth: 160 }] : []),
+        ...(showAssignee ? [{ key: "assignee", header: t("col.chief"), minWidth: 150 }] : []),
+        { key: "status", header: t("col.status"), minWidth: 170 },
+        { key: "due", header: t("col.due"), minWidth: 120 },
+        { key: "progress", header: locale === "fr" ? "Avancement" : "Progress", minWidth: 90, align: "end" as const },
       ]}
       rows={tasks.map((task) => ({
         id: task.id,
@@ -39,20 +43,22 @@ export function TaskTable({
             <VStack gap={0}>
               <Link href={`/${area}/tasks/${task.id}`}>{task.title}</Link>
               <Text type="supporting" color="secondary">
-                {task.requiredForCompletion ? `${task.reference}, needed to finish the project` : task.reference}
+                {task.requiredForCompletion
+                  ? `${task.reference} · ${locale === "fr" ? "requis pour la réception" : "needed to finish the project"}`
+                  : task.reference}
               </Text>
             </VStack>
           ),
           project: task.projectName,
-          assignee: task.assigneeName ?? "Nobody yet",
+          assignee: task.assigneeName ?? t("common.unassigned"),
           status: (
             <HStack gap={1} wrap="wrap">
               <StatusBadge status={task.status} />
               {task.overdue ? <StatusBadge status="overdue" /> : null}
             </HStack>
           ),
-          due: formatDate(task.dueDate),
-          progress: `${task.completionPct} %`,
+          due: formatDate(task.dueDate, locale),
+          progress: `${task.completionPct}%`,
         },
       }))}
     />

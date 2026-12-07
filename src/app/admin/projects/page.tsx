@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { requireArea } from "@/modules/identity/session";
-import { can } from "@/server/policy/can";
 import { PROJECT_STATUSES, type ProjectStatus } from "@/domain/project";
+import { getTranslator } from "@/i18n/server";
+import { requireArea } from "@/modules/identity/session";
 import { listProjectFilterOptions, listProjects } from "@/modules/projects";
+import { can } from "@/server/policy/can";
 import { isUuid } from "@/server/validation";
-import { DataTable } from "@/ui/data-table";
-import { Button, Card, HStack, Link, Text, VStack } from "@/ui/ds";
+import { DataTable, TableRegion } from "@/ui/data-table";
+import { Button, HStack, Link, Section, Text, VStack } from "@/ui/ds";
 import { formatDate } from "@/ui/format";
 import { EmptyState } from "@/ui/kpi";
 import { ProjectFilters } from "@/ui/project-filters";
@@ -20,7 +21,7 @@ const idOf = (value: string | undefined) => (value && isUuid(value) ? value : un
 // The projects the person may see, newest first, narrowed by the search and
 // filters in the address (P2-006). A value that makes no sense is ignored.
 export default async function ProjectsPage({ searchParams }: PageProps<"/admin/projects">) {
-  const session = await requireArea("admin");
+  const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   const params = await searchParams;
   const status = one(params.status);
   const filter = {
@@ -33,45 +34,46 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/admin/p
   const [projects, options] = await Promise.all([listProjects(session.ctx, filter), listProjectFilterOptions(session.ctx)]);
   const canCreate = can(session.ctx, "project.create");
   const filters = (
-    <Card role="region" aria-label="Search and filters">
+    <Section padding={4} role="region" aria-label={t("common.filters")}>
       <ProjectFilters
         key={JSON.stringify(filter)}
         values={{ q: filter.q, status: filter.status, customer: filter.customerId, person: filter.personId }}
         customers={options.customers.map((customer) => ({ value: customer.id, label: customer.name }))}
         people={options.people.map((person) => ({ value: person.id, label: person.name }))}
       />
-    </Card>
+    </Section>
   );
 
   return (
     <Page
-      title="Projects"
-      actions={canCreate ? <Button label="New project" href="/admin/projects/new" variant="primary" /> : null}>
+      title={t("pages.projects.title")}
+      actions={canCreate ? <Button label={t("pages.projects.new")} href="/admin/projects/new" variant="primary" /> : null}>
       {filtered || projects.length > 0 ? filters : null}
       {projects.length === 0 && filtered ? (
-        <EmptyState title="No project matches" description="Change the search or the filters, or clear them to see every project." actionLabel="Clear" actionHref="/admin/projects" />
+        <EmptyState
+          title={t("pages.projects.noMatchTitle")}
+          description={t("pages.projects.noMatchDesc")}
+          actionLabel={t("common.clear")}
+          actionHref="/admin/projects"
+        />
       ) : projects.length === 0 ? (
         <EmptyState
-          title="No projects yet"
-          description={
-            canCreate
-              ? "Create the first project. Its customer, building and elevators can be added in the same step."
-              : "No project is visible to you."
-          }
-          actionLabel={canCreate ? "New project" : undefined}
+          title={t("pages.projects.emptyTitle")}
+          description={canCreate ? t("pages.projects.emptyDescCreate") : t("pages.projects.emptyDescNone")}
+          actionLabel={canCreate ? t("pages.projects.new") : undefined}
           actionHref="/admin/projects/new"
         />
       ) : (
-        <Card role="region" aria-label={filtered ? `Projects found (${projects.length})` : "Projects"}>
+        <TableRegion label={`${t("pages.projects.title")} (${projects.length})`}>
           <DataTable
-            label="Projects"
+            label={t("pages.projects.title")}
             columns={[
-              { key: "project", header: "Project" },
-              { key: "customer", header: "Customer" },
-              { key: "stage", header: "Stage" },
-              { key: "status", header: "Status" },
-              { key: "due", header: "Expected completion" },
-              { key: "elevators", header: "Elevators", align: "end" },
+              { key: "project", header: t("col.project"), grow: 2, minWidth: 200 },
+              { key: "customer", header: t("col.customer"), grow: 1.8, minWidth: 180 },
+              { key: "stage", header: t("col.stage"), minWidth: 130 },
+              { key: "status", header: t("col.status"), minWidth: 160 },
+              { key: "due", header: t("col.expectedEnd"), minWidth: 130 },
+              { key: "elevators", header: t("col.elevators"), align: "end", minWidth: 100 },
             ]}
             rows={projects.map((project) => ({
               id: project.id,
@@ -79,7 +81,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/admin/p
                 project: (
                   <VStack gap={0}>
                     <Link href={`/admin/projects/${project.id}`}>{project.name}</Link>
-                    <Text type="supporting" color="secondary">
+                    <Text type="supporting" color="secondary" className="font-condensed tabular-nums">
                       {project.reference}
                     </Text>
                   </VStack>
@@ -99,12 +101,12 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/admin/p
                     {project.delayed ? <StatusBadge status="delayed" /> : null}
                   </HStack>
                 ),
-                due: formatDate(project.expectedEndDate),
+                due: formatDate(project.expectedEndDate, locale),
                 elevators: project.elevatorCount,
               },
             }))}
           />
-        </Card>
+        </TableRegion>
       )}
     </Page>
   );

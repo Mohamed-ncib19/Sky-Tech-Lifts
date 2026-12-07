@@ -456,3 +456,26 @@ The framework's Cache Components and partial prefetching are disabled (decision 
 ## 13. Decisions
 
 All decisions, including the refinements of the specification's candidate entities, are recorded in `DECISIONS.md`.
+
+## 14. Additions of 2026-12-06 (implemented, not covered by tests)
+
+- **Scheduled work.** `src/instrumentation.ts` starts `src/jobs/daily.ts` once per server: first run after 30 seconds, then every hour. On in production, off elsewhere, `DAILY_JOBS=on|off` overrides. Each job takes a database advisory lock, so several servers behind a load balancer do not send a notice twice. There is no separate worker process yet.
+- **New modules** (`src/modules/registry.ts`): `documents`, `inventory`, `finance`, `search`. The same rule holds: a module reads only its own tables; another module's data comes through that module's index or a relation.
+- **Screens.** `/admin/inventory`, `/admin/finance` (with `/invoices/new` and `/invoices/[id]`), `/admin/settings/roles`, `/admin/audit`, `/admin/search`, `/admin/reports` (CSV at `/admin/reports/export/[name]`, which checks the session itself and answers "not found" without the right).
+- **Headers.** `next.config.ts` sends `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and, in production, `Strict-Transport-Security`. No content security policy yet.
+- **Links to files.** `src/app/providers.tsx` switches off prefetching for `/api/…` and export links, so a file is read only when it is opened.
+- **Email.** `src/modules/notifications/email.ts`: a transactional outbox. The notification and its email row are written together; the job loop claims waiting rows with `FOR UPDATE SKIP LOCKED`, so several copies of the application never send the same message. Off until `SMTP_URL` and `MAIL_FROM` are set.
+- **File storage.** `storageFromEnv` picks the directory or a private S3 bucket (`STORAGE_DRIVER=s3`). With several copies behind a load balancer the bucket is required: a directory is seen by one server only. Thumbnails live under `t/<key>` in the same storage.
+- **Stock levels.** `stock_levels` is written only by the trigger `stock_movements_apply_level`; the application reads it and never writes it.
+- **Backups.** `scripts/backup.mjs` (`pnpm db:backup`, `pnpm db:restore-check`). Rehearsed on the development database on 2026-12-06: 60 tables, 182 rows, identical after restore. The uploaded files are not in the dump.
+- **Errors.** `onRequestError` writes one JSON line per server error to the error output.
+- **Not done: row-level security (P7-004).** The local database user is a superuser, and PostgreSQL does not apply row-level security to superusers, so a policy cannot be checked here. It needs a second, ordinary database role, the customer set on every portal transaction, and tests that remove the application filters.
+
+## 15. Deployment on Railway (2026-12-06)
+
+- Project `elev-comp`, environment `production`. The application runs in the service **`web`** (`https://web-production-92c5a602.up.railway.app`), the database in **`Postgres`** (PostgreSQL 18, private address `postgres.railway.internal`, not reachable from outside). The service `elev-app` is empty and unused.
+- Deploy from the working folder: `railway up -s web`. Always name the service: an upload without it went to the `Postgres` service once and replaced the database image with the application (repaired with `railway redeploy -s Postgres --from-source`).
+- Railway does not read `railway.json` for this service. The start command is the variable `RAILPACK_START_CMD` = `pnpm exec prisma migrate deploy && pnpm db:seed && pnpm start`: every start applies new migrations and adds new permissions, then serves.
+- Uploaded files are kept on the volume `web-volume` mounted at `/data` (`STORAGE_DIR=/data/storage`). One copy of the application only: a second copy needs S3 storage (`STORAGE_DRIVER=s3`).
+- Variables on `web`: `DATABASE_URL` (from `Postgres`), `APP_URL`, `STORAGE_DIR`, `DATABASE_POOL_MAX=8`, `SEED_ADMIN_*` (first Super Admin, created once; the password must be changed at first sign-in). Email stays off until `SMTP_URL` and `MAIL_FROM` are set.
+- Not set yet: the health check path (`/api/health`, in the service settings), a database backup schedule.

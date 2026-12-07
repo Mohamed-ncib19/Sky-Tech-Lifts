@@ -1,16 +1,4 @@
-# Elevator Operations
-
-Management platform for an elevator installation and maintenance company: projects, installation, final approval with photographic evidence, client maintenance requests, interventions and after-sales history.
-
-Three areas share one database:
-
-| Area | For | Path |
-|---|---|---|
-| Administration | Super Admin, Admin, Project Manager, Finance | `/admin` |
-| Field work | Project Chief, Technician | `/field` |
-| Client portal | Client users | `/portal` |
-
-Progress is tracked in [`TASKS.md`](TASKS.md). Design documents are in [`docs/`](docs/).
+# Sky-Tech-Lifts
 
 ## Requirements
 
@@ -18,9 +6,11 @@ Progress is tracked in [`TASKS.md`](TASKS.md). Design documents are in [`docs/`]
 - PostgreSQL 16 binaries on `PATH` (`initdb`, `pg_ctl`, `psql`). Docker is not needed.
 - Microsoft Edge (only for the end-to-end tests)
 
-## First-time setup
+## Installation
 
 ```bash
+git clone https://github.com/Mohamed-ncib19/Sky-Tech-Lifts.git
+cd Sky-Tech-Lifts
 pnpm install
 cp .env.example .env
 pnpm db:start        # creates and starts a private database in .pgdata (port 5433)
@@ -46,41 +36,12 @@ pnpm db:start
 pnpm dev             # http://localhost:3000
 ```
 
-## Commands
+Production:
 
-| Command | What it does |
-|---|---|
-| `pnpm dev` | Development server |
-| `pnpm build` / `pnpm start` | Production build and server |
-| `pnpm db:start` / `pnpm db:stop` | Start or stop the private development database |
-| `pnpm db:migrate` | Apply migrations to the development database |
-| `pnpm db:seed` | Sync roles and permissions; create the first Super Admin if none exists |
-| `pnpm test` | Unit and integration tests (integration uses the `elev_test` database) |
-| `pnpm test:e2e` | Browser tests against the test database (starts its own server on port 3100) |
-| `pnpm typecheck` | TypeScript check |
-| `pnpm lint` | ESLint |
-
-## Layout
-
+```bash
+pnpm build
+pnpm start
 ```
-src/app/          pages and server actions: (auth), admin, field, portal, api/files
-src/modules/      one folder per feature area (identity, customers, projects, …), each used through its index.ts
-src/server/       shared kernel: database client, errors, permission check, audit, references
-src/domain/       permission catalogue, area rules, state machines (pure functions)
-src/ui/           shared components
-prisma/           schema, SQL migrations (including triggers and checks), seed
-tests/            unit, integration (real PostgreSQL), e2e (Playwright)
-scripts/db.mjs    private development database
-docs/             requirements, architecture, database design, plan, decisions
-```
-
-## Rules of the codebase
-
-- Pages and actions never query the database directly. They call a service.
-- Every service takes the caller's `AccessContext` and checks the permission itself.
-- A record outside the caller's scope is reported as "not found".
-- History tables are append-only; the database rejects updates and deletes.
-- Tests come first: a behaviour is done when its test has failed and then passed.
 
 ## Environment
 

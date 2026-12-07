@@ -11,6 +11,7 @@ const MAX_LINES = 100;
 const select = {
   id: true,
   action: true,
+  entityType: true,
   changes: true,
   createdAt: true,
   actor: { select: { employeeProfile: { select: { fullName: true } }, clientUser: { select: { fullName: true } } } },
@@ -20,6 +21,7 @@ const select = {
 export type AuditLine = {
   id: string;
   action: string;
+  entityType: string;
   recorded: Record<string, unknown> | null;
   at: Date;
   // Nobody: something the system did by itself.
@@ -37,6 +39,7 @@ export async function readAuditLines(where: Prisma.AuditLogWhereInput, limit: nu
   return rows.map((row) => ({
     id: row.id,
     action: row.action,
+    entityType: row.entityType,
     recorded: row.changes as Record<string, unknown> | null,
     at: row.createdAt,
     actorName: row.actor?.employeeProfile?.fullName ?? row.actor?.clientUser?.fullName ?? null,

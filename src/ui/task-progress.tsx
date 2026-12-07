@@ -2,13 +2,15 @@
 
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Text } from "@astryxdesign/core/Text";
+import { usePreferences } from "@/i18n/client";
 
 // Share of a project's tasks that are completed, as a bar with its count.
 export function TaskProgress({ label, completed, total }: { label: string; completed: number; total: number }) {
+  const { t } = usePreferences();
   if (total === 0) {
     return (
       <Text type="supporting" color="secondary">
-        No tasks yet
+        {t("task.noTasks")}
       </Text>
     );
   }
@@ -19,7 +21,7 @@ export function TaskProgress({ label, completed, total }: { label: string; compl
       value={completed}
       max={total}
       hasValueLabel
-      formatValueLabel={() => `${completed} of ${total} done`}
+      formatValueLabel={() => t("task.doneOf", { completed, total })}
       variant={completed === total ? "success" : "accent"}
     />
   );

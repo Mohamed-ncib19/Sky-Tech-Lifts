@@ -26,3 +26,5 @@ export {
   type TaskListFilter,
   type TaskView,
 } from "./tasks";
+export { sendTaskDeadlineNotices } from "./reminders";
+export { searchTasks, summarizeTasksOf } from "./work-history";

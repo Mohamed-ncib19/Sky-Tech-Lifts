@@ -1,0 +1,22 @@
+// Public interface of the inventory module.
+export {
+  addLocation,
+  adjustStock,
+  archiveSupplier,
+  issueStock,
+  listLocations,
+  listLowStock,
+  listMaterialsOf,
+  listMovements,
+  listPurchases,
+  listStock,
+  listSupplierOptions,
+  listSuppliers,
+  recordPurchase,
+  saveItem,
+  saveSupplier,
+  sumMaterialCostByProject,
+  transferStock,
+  type ItemInput,
+  type SupplierInput,
+} from "./inventory";

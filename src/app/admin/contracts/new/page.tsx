@@ -28,7 +28,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/admi
     <Page title="New contract" crumbs={[{ label: "Contracts", href: "/admin/contracts" }]}>
       <Panel title="Customer" isRegion>
         {customers.length === 0 ? (
-          <Text color="secondary">Add a customer first. A contract belongs to a customer.</Text>
+          <Text color="secondary">Add a client first. A contract belongs to a customer.</Text>
         ) : (
           <ContractCustomerPicker
             key={customer?.id ?? "none"}

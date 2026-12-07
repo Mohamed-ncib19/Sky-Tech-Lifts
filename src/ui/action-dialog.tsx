@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Drawer } from "@astryxdesign/core/Drawer";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { VStack } from "@astryxdesign/core/Stack";
@@ -22,6 +23,8 @@ const PHONE = "(max-width: 767px)";
 // A button that opens one form. Pages stay short: the form appears only when
 // the person wants it, in a dialog on wide screens and in a sheet rising from
 // the bottom on a phone. It closes by itself once the form is saved.
+// A long form (six fields or more, or lines to add) opens in a drawer from the
+// side instead, so the page it belongs to stays in view (docs/DESIGN_SYSTEM.md §6 D).
 export function ActionDialog({
   label,
   shown,
@@ -31,6 +34,7 @@ export function ActionDialog({
   size = "md",
   icon,
   width = 520,
+  container = "dialog",
   children,
 }: {
   // The button's text.
@@ -44,6 +48,7 @@ export function ActionDialog({
   size?: "sm" | "md" | "lg";
   icon?: IconKey;
   width?: number;
+  container?: "dialog" | "drawer";
   children: ReactNode;
 }) {
   const [isOpen, setOpen] = useState(false);
@@ -97,6 +102,14 @@ export function ActionDialog({
             {isOpen ? body : null}
           </VStack>
         </BottomSheet>
+      ) : container === "drawer" ? (
+        <Drawer isOpen={isOpen} onOpenChange={setOpen} label={heading} purpose="form" width={560} padding={0}>
+          <Layout
+            height="auto"
+            header={<DialogHeader title={heading} subtitle={description} onOpenChange={setOpen} />}
+            content={<LayoutContent>{isOpen ? body : null}</LayoutContent>}
+          />
+        </Drawer>
       ) : (
         <Dialog isOpen={isOpen} onOpenChange={setOpen} purpose="form" width={width}>
           <Layout

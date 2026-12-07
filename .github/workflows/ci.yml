@@ -1,0 +1,36 @@
+# Lint, types, unit and integration tests on every push and pull request (P1-022).
+# Not run yet: it needs the repository on GitHub.
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: elev
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: elev_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U elev" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://elev@localhost:5433/elev_test
+      STORAGE_DIR: .storage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prisma migrate deploy
+      - run: pnpm exec next typegen
+      - run: pnpm typecheck
+      - run: pnpm exec eslint src tests --quiet
+      - run: pnpm test

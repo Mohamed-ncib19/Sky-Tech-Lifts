@@ -413,3 +413,22 @@ export async function listCustomerBuildings(ctx: AccessContext) {
     },
   });
 }
+
+// Names for pickers in other modules (invoices), for people who manage
+// customers or follow the finances.
+export async function listCustomerOptions(ctx: AccessContext) {
+  if (!can(ctx, "customer.manage") && !can(ctx, "finance.view")) throw new ForbiddenError();
+  return prisma.customer.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, take: 1000, select: { id: true, name: true } });
+}
+
+// Customers by name (header search). Nothing for people who do not manage customers.
+export async function searchCustomers(ctx: AccessContext, q: string, most: number) {
+  if (!can(ctx, "customer.manage")) return [];
+  const rows = await prisma.customer.findMany({
+    where: { archivedAt: null, name: { contains: q.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } },
+    orderBy: { name: "asc" },
+    take: most,
+    select: { id: true, name: true, city: true },
+  });
+  return rows.map((row) => ({ id: row.id, name: row.name, detail: row.city ?? "" }));
+}

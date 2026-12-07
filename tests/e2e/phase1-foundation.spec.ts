@@ -54,8 +54,8 @@ test("an administrator creates a project chief with an initial password", async 
   await signIn(page, OWNER.identifier, OWNER.password);
   await expect(page).toHaveURL(/\/admin$/);
 
-  await page.getByRole("link", { name: "Employees" }).first().click();
-  await page.getByRole("link", { name: "Add an employee" }).click();
+  await page.getByRole("link", { name: "People" }).first().click();
+  await page.getByRole("link", { name: "Add a person" }).click();
   await page.getByLabel("Full name").fill("Nadia Chief");
   await field(page, "Email").fill(CHIEF.email);
   await page.getByLabel("Job title").fill("Project chief");
@@ -96,7 +96,7 @@ test("a chief cannot open the administration area", async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL(/\/field$/);
   }
-  await expect(page.getByRole("link", { name: "Employees" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "People" })).toHaveCount(0);
 });
 
 test("deactivating an account ends its open session at once", async ({ browser }) => {

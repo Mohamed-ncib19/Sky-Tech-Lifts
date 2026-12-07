@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppError } from "@/server/errors";
+import { allowAttempt, clientAddress } from "@/server/rate-limit";
 import {
   clearSessionCookie,
   getSessionToken,
@@ -25,10 +26,13 @@ const text = (formData: FormData, name: string) => String(formData.get(name) ?? 
 
 export async function loginAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const requestHeaders = await headers();
+  const ip = clientAddress(requestHeaders);
+  // Twenty tries per address in fifteen minutes, whatever the account.
+  if (!allowAttempt(`login:${ip}`, 20, 15 * 60_000)) return { error: "Too many sign-in attempts from this network. Wait 15 minutes, then try again." };
   const result = await login({
     identifier: text(formData, "identifier"),
     password: text(formData, "password"),
-    ip: requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim(),
+    ip,
     userAgent: requestHeaders.get("user-agent") ?? undefined,
   });
   if (!result.ok) {
@@ -81,6 +85,8 @@ async function setPasswordAndGoToLogin(
   token: string,
   formData: FormData,
 ): Promise<FormState> {
+  // Guessing link tokens is pointless, but each try costs a password hash.
+  if (!allowAttempt(`token:${clientAddress(await headers())}`, 20, 15 * 60_000)) return { error: "Too many attempts from this network. Wait 15 minutes, then try again." };
   const passwords = passwordsFrom(formData);
   if ("error" in passwords) return passwords;
   try {

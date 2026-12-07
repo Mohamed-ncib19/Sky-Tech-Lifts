@@ -32,3 +32,5 @@ export {
 } from "./directory";
 export { hashPassword, verifyPassword } from "./password";
 export { generateToken, hashToken } from "./tokens";
+export { getRoleMatrix, setRolePermissions } from "./roles";
+export { getEmailPreference, setEmailNotifications } from "./preferences";

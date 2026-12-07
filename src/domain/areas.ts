@@ -20,6 +20,7 @@ const ADMIN_AREA_PERMISSIONS: PermissionKey[] = [
   "completion.review",
   "maintenance.request.review",
   "maintenance.view_all",
+  "inventory.manage",
   "finance.view",
   "finance.manage",
   "audit.view",

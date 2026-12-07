@@ -12,12 +12,14 @@ import {
   returnReportAction,
 } from "@/app/maintenance-actions";
 import { INTERVENTION_PRIORITIES, type InterventionPriority } from "@/domain/maintenance-intervention";
+import { getTranslator } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { getMaintenanceRequest, listMaintenanceAssignees } from "@/modules/maintenance";
 import { can } from "@/server/policy/can";
 import { ActionDialog } from "@/ui/action-dialog";
 import { Banner, Button, HStack, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
 import { ButtonForm } from "@/ui/fields";
+import { FloorIndicator } from "@/ui/floor-indicator";
 import { formatDate } from "@/ui/format";
 import { Panel } from "@/ui/kpi";
 import { FollowUpForm } from "@/ui/report-forms";
@@ -33,28 +35,47 @@ import { orNotFound } from "../../form-helpers";
 export const metadata: Metadata = { title: "Maintenance request" };
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
-const when = (date: Date, time: string | null) => (time ? `${formatDate(date)} at ${time}` : formatDate(date));
 
-// One request for the administration (MRQ-03..13): what was asked, the one
-// step that moves it forward (decide, set the appointment, assign), the visit
-// with both dates side by side, and notes the client never sees.
+// One request for the administration (MRQ-03..13): lifecycle floor indicator,
+// what was asked, the next step, the visit, and internal notes.
 export default async function MaintenanceRequestPage({ params }: PageProps<"/admin/maintenance/[id]">) {
-  const session = await requireArea("admin");
+  const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   const { id } = await params;
   const request = await orNotFound(getMaintenanceRequest(session.ctx, id));
+  const when = (date: Date, time: string | null) =>
+    time ? `${formatDate(date, locale)} ${t("portal.atTime", { time })}` : formatDate(date, locale);
   const decides = can(session.ctx, "maintenance.request.review");
   const schedules = can(session.ctx, "maintenance.schedule");
   const assigns = can(session.ctx, "maintenance.assign");
   const validates = can(session.ctx, "maintenance.report.review");
-  // The visit whose report waits for a decision, if any.
   const toValidate = request.visits.find((entry) => entry.status === "pending_admin_validation");
   const reported = request.visits.filter((entry) => entry.reports.length > 0);
   const waitsForClient = request.status === "info_requested";
   const open = request.status === "pending_admin_review" || waitsForClient;
   const visit = request.visit;
   const notStarted = visit?.status === "scheduled" || visit?.status === "assigned";
-  const people = assigns ? (await listMaintenanceAssignees(session.ctx)).map((p) => ({ value: p.id, label: p.jobTitle ? `${p.fullName}, ${p.jobTitle}` : p.fullName })) : [];
+  const people = assigns
+    ? (await listMaintenanceAssignees(session.ctx)).map((p) => ({ value: p.id, label: p.jobTitle ? `${p.fullName}, ${p.jobTitle}` : p.fullName }))
+    : [];
   const today = iso(new Date());
+
+  const lifecycleStep =
+    request.status === "closed" || visit?.status === "completed"
+      ? 4
+      : visit && ["in_progress", "pending_admin_validation", "correction_requested"].includes(visit.status)
+        ? 3
+        : visit
+          ? 2
+          : request.status === "approved"
+            ? 1
+            : 0;
+  const lifecycleSteps = [
+    { key: "submitted", label: t("stepper.request.submitted") },
+    { key: "reviewed", label: t("stepper.request.reviewed") },
+    { key: "scheduled", label: t("stepper.request.scheduled") },
+    { key: "in_progress", label: t("stepper.request.inProgress") },
+    { key: "closed", label: t("stepper.request.closed") },
+  ];
 
   const assignDialog = visit ? (
     <ActionDialog
@@ -84,8 +105,11 @@ export default async function MaintenanceRequestPage({ params }: PageProps<"/adm
   return (
     <Page
       title={request.reference}
-      crumbs={[{ label: "Maintenance", href: "/admin/maintenance" }]}
-      actions={<Button label="Elevator history" href={`/admin/elevators/${request.elevatorId}`} variant="secondary" />}>
+      crumbs={[{ label: t("pages.maintenance.title"), href: "/admin/maintenance" }]}
+      actions={<Button label={locale === "fr" ? "Historique ascenseur" : "Elevator history"} href={`/admin/elevators/${request.elevatorId}`} variant="secondary" />}>
+      {request.status !== "rejected" && request.status !== "cancelled" ? (
+        <FloorIndicator label={t("stepper.request.label")} steps={lifecycleSteps} activeStep={lifecycleStep} />
+      ) : null}
       <RequestView
         request={{ ...request, appointment: visit ? { date: visit.scheduledDate, time: visit.scheduledTime } : null }}
         status={visit ? `visit.${visit.status}` : `request.${request.status}`}

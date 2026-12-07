@@ -31,8 +31,8 @@ export const MODULES = {
     entries: ["session"],
   },
   notifications: {
-    purpose: "In-app notifications of a user",
-    tables: ["notification"],
+    purpose: "Notifications of a user, in the application and by email",
+    tables: ["notification", "emailOutbox"],
     dependsOn: ["identity"],
     entries: [],
   },
@@ -50,7 +50,7 @@ export const MODULES = {
   },
   projects: {
     purpose: "Projects, their lifecycle stages, their elevators and their team",
-    tables: ["project", "projectStage", "projectStageHistory", "elevator", "projectAssignment"],
+    tables: ["project", "projectStage", "projectStageHistory", "elevator", "projectAssignment", "projectMilestone", "projectHandover", "afterSalesNote"],
     dependsOn: ["customers", "identity", "notifications"],
     entries: [],
   },
@@ -90,6 +90,30 @@ export const MODULES = {
       "projectCompletionReview",
     ],
     dependsOn: ["projects", "tasks", "identity", "notifications", "files"],
+    entries: [],
+  },
+  documents: {
+    purpose: "Documents filed under a project or an elevator; access follows the record they are filed under",
+    tables: ["document"],
+    dependsOn: ["projects", "files"],
+    entries: [],
+  },
+  inventory: {
+    purpose: "Suppliers, stock items and places, stock movements and purchases",
+    tables: ["supplier", "stockLocation", "inventoryItem", "stockMovement", "stockLevel", "purchase"],
+    dependsOn: [],
+    entries: [],
+  },
+  finance: {
+    purpose: "Customer invoices and payments, supplier invoices and expenses, and the figures drawn from them",
+    tables: ["invoice", "invoiceLine", "payment", "expense"],
+    dependsOn: ["inventory", "projects"],
+    entries: [],
+  },
+  search: {
+    purpose: "The header search, composed from the modules that own what is searched",
+    tables: [],
+    dependsOn: ["projects", "tasks", "customers"],
     entries: [],
   },
   activity: {

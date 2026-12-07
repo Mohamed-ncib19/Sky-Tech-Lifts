@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { replyToRequestAction } from "@/app/maintenance-actions";
+import { getTranslator } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { getPortalRequest } from "@/modules/maintenance";
 import { AppError } from "@/server/errors";
 import { Banner, Button, Text } from "@/ui/ds";
+import { FloorIndicator } from "@/ui/floor-indicator";
 import { formatDate } from "@/ui/format";
 import { Panel } from "@/ui/kpi";
 import { ReportBody } from "@/ui/report-view";
@@ -16,66 +18,122 @@ export const metadata: Metadata = { title: "Request" };
 
 // One request as its client sees it. Right after sending, the same page is
 // the confirmation screen (CLP-12): reference, requested date, what is next.
-// When a question is asked, answering it is the one thing to do here (CLP-13).
 export default async function PortalRequestPage({ params, searchParams }: PageProps<"/portal/requests/[id]">) {
-  const session = await requireArea("portal");
+  const [session, { locale, t }] = await Promise.all([requireArea("portal"), getTranslator()]);
   const { id } = await params;
   const { submitted } = await searchParams;
   const request = await getPortalRequest(session.ctx, id).catch((error) => {
-    // Another customer's request and a missing one look the same.
     if (error instanceof AppError) notFound();
     throw error;
   });
-  const asked = formatDate(request.preferredDate);
+  const asked = formatDate(request.preferredDate, locale);
   const status = request.status.key;
   const question = [...request.messages].reverse().find((message) => !message.fromClient);
+  const fr = locale === "fr";
+
+  const activeStep =
+    status === "completed"
+      ? 4
+      : status === "in_progress"
+        ? 3
+        : status === "appointment_confirmed"
+          ? 2
+          : status === "awaiting_appointment"
+            ? 1
+            : 0;
+  const lifecycleSteps = [
+    { key: "submitted", label: t("stepper.request.submitted") },
+    { key: "reviewed", label: t("stepper.request.reviewed") },
+    { key: "scheduled", label: t("stepper.request.scheduled") },
+    { key: "in_progress", label: t("stepper.request.inProgress") },
+    { key: "closed", label: t("stepper.request.closed") },
+  ];
 
   return (
     <Page
       title={request.reference}
-      crumbs={[{ label: "Requests", href: "/portal/requests" }]}
-      actions={submitted ? <Button label="All my requests" href="/portal/requests" variant="secondary" /> : null}>
+      crumbs={[{ label: t("nav.requests"), href: "/portal/requests" }]}
+      actions={submitted ? <Button label={fr ? "Toutes mes demandes" : "All my requests"} href="/portal/requests" variant="secondary" /> : null}>
+      {status !== "rejected" && status !== "cancelled" ? (
+        <FloorIndicator label={t("stepper.request.label")} steps={lifecycleSteps} activeStep={activeStep} />
+      ) : null}
       <RequestView request={request} status={`client.${status}`}>
         {submitted && status === "pending_review" ? (
           <Banner
             status="success"
-            title={`Request sent. Your reference is ${request.reference}.`}
-            description={`You asked for ${asked}. This is your preferred date, not an appointment yet: we review the request and confirm the appointment here.`}
+            title={fr ? `Demande envoyée. Votre référence est ${request.reference}.` : `Request sent. Your reference is ${request.reference}.`}
+            description={
+              fr
+                ? `Vous avez souhaité le ${asked}. Nous examinons votre demande et confirmerons le rendez-vous ici.`
+                : `You asked for ${asked}. This is your preferred date, not an appointment yet: we review the request and confirm the appointment here.`
+            }
           />
         ) : status === "pending_review" ? (
           <Banner
             status="info"
-            title="We are reviewing your request"
-            description={`No appointment is set yet. You asked for ${asked}; we confirm the appointment after the review.`}
+            title={fr ? "Nous examinons votre demande" : "We are reviewing your request"}
+            description={
+              fr
+                ? `Aucun rendez-vous n'est encore fixé. Date souhaitée : ${asked}.`
+                : `No appointment is set yet. You asked for ${asked}; we confirm the appointment after the review.`
+            }
           />
         ) : null}
         {status === "info_needed" ? (
-          <Panel title="We need one more thing from you" isRegion regionLabel="Next step">
-            <Text>{question?.body ?? "Please give us more details about your request."}</Text>
-            <ReasonForm action={replyToRequestAction.bind(null, request.id)} label="Your answer" button="Send answer" />
+          <Panel title={fr ? "Information complémentaire demandée" : "We need one more thing from you"} isRegion regionLabel={t("common.nextStep")}>
+            <Text>{question?.body ?? (fr ? "Merci de nous donner plus de précisions sur votre demande." : "Please give us more details about your request.")}</Text>
+            <ReasonForm
+              action={replyToRequestAction.bind(null, request.id)}
+              label={fr ? "Votre réponse" : "Your answer"}
+              button={fr ? "Envoyer la réponse" : "Send answer"}
+            />
           </Panel>
         ) : null}
         {status === "appointment_confirmed" && request.appointment ? (
           <Banner
             status="success"
-            title={`Appointment confirmed: ${request.appointment.time ? `${formatDate(request.appointment.date)} at ${request.appointment.time}` : formatDate(request.appointment.date)}`}
+            title={
+              fr
+                ? `Rendez-vous confirmé : ${request.appointment.time ? `${formatDate(request.appointment.date, locale)} à ${request.appointment.time}` : formatDate(request.appointment.date, locale)}`
+                : `Appointment confirmed: ${request.appointment.time ? `${formatDate(request.appointment.date)} at ${request.appointment.time}` : formatDate(request.appointment.date)}`
+            }
             description={
               request.plannedByCompany
-                ? "We planned this visit under your maintenance contract."
-                : `You asked for ${asked}. The date above is the confirmed appointment.`
+                ? fr
+                  ? "Visite planifiée dans le cadre de votre contrat de maintenance."
+                  : "We planned this visit under your maintenance contract."
+                : fr
+                  ? `Date souhaitée initialement : ${asked}. La date ci-dessus est votre rendez-vous confirmé.`
+                  : `You asked for ${asked}. The date above is the confirmed appointment.`
             }
           />
         ) : null}
         {status === "in_progress" ? (
-          <Banner status="info" title="The visit is in progress" description="We tell you here as soon as the work is completed." />
+          <Banner
+            status="info"
+            title={fr ? "L'intervention est en cours" : "The visit is in progress"}
+            description={fr ? "Vous serez informé ici dès que l'intervention sera terminée." : "We tell you here as soon as the work is completed."}
+          />
         ) : null}
         {status === "completed" ? (
-          <Banner status="success" title="Maintenance completed" description="What was done is below." />
+          <Banner
+            status="success"
+            title={fr ? "Maintenance terminée" : "Maintenance completed"}
+            description={fr ? "Le détail de l'intervention est ci-dessous." : "What was done is below."}
+          />
         ) : null}
         {request.visits.map((visit) => (
           <Panel
             key={visit.reference}
-            title={visit.completedOn ? `Work done on ${formatDate(visit.completedOn)}` : "Work done"}
+            title={
+              visit.completedOn
+                ? fr
+                  ? `Travaux effectués le ${formatDate(visit.completedOn, locale)}`
+                  : `Work done on ${formatDate(visit.completedOn)}`
+                : fr
+                  ? "Travaux effectués"
+                  : "Work done"
+            }
             isRegion
             regionLabel={`Work done ${visit.reference}`}>
             <ReportBody label={`Visit ${visit.reference}`} report={visit} />
@@ -84,12 +142,16 @@ export default async function PortalRequestPage({ params, searchParams }: PagePr
         {status === "awaiting_appointment" ? (
           <Banner
             status="success"
-            title="Request approved"
-            description={`We will confirm the appointment date here. You asked for ${asked}; it is not an appointment yet.`}
+            title={fr ? "Demande approuvée" : "Request approved"}
+            description={
+              fr
+                ? `Nous confirmerons bientôt la date du rendez-vous (date souhaitée : ${asked}).`
+                : `We will confirm the appointment date here. You asked for ${asked}; it is not an appointment yet.`
+            }
           />
         ) : null}
         {status === "rejected" ? (
-          <Banner status="error" title="Request rejected" description={request.rejectionReason ?? undefined} />
+          <Banner status="error" title={fr ? "Demande refusée" : "Request rejected"} description={request.rejectionReason ?? undefined} />
         ) : null}
       </RequestView>
     </Page>

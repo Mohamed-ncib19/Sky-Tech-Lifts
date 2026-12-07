@@ -4,6 +4,7 @@ import { ELEVATOR_STATUS_OPTIONS } from "./elevator-statuses";
 import { useActionState, useState } from "react";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { Thumbnail } from "@astryxdesign/core/Thumbnail";
+import { Lightbox } from "@astryxdesign/core/Lightbox";
 import { Banner, Grid, Heading, Link, Text, VStack } from "./ds";
 import {
   AreaField,
@@ -182,9 +183,13 @@ export function ReturnCompletionForm({ action }: { action: FormAction }) {
 
 // One photo of a submission: preview, name, and what it shows.
 export function EvidencePhoto({ href, name, detail }: { href: string; name: string; detail: string }) {
+  const [isViewing, setViewing] = useState(false);
   return (
     <VStack gap={1}>
-      <Thumbnail src={href} alt={`${detail}: ${name}`} label={name} onClick={() => window.open(href, "_blank", "noopener")} />
+      {/* The gallery shows the small copy; a click opens the photo as it was
+          taken, over the page, with zoom (docs/DESIGN_SYSTEM.md §7.13). */}
+      <Thumbnail src={`${href}?size=small`} alt={`${detail}: ${name}`} label={name} onClick={() => setViewing(true)} />
+      <Lightbox isOpen={isViewing} onOpenChange={setViewing} media={{ src: href, alt: `${detail}: ${name}`, caption: `${name}, ${detail}` }} hasZoom />
       <Link href={href} isExternalLink>
         {name}
       </Link>

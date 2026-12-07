@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
+import { getTranslator } from "@/i18n/server";
 import { listProjectActivity } from "@/modules/activity";
 import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
 import { listAssignableUsers } from "@/modules/identity";
-import { getProject, listProjectStageHistory } from "@/modules/projects";
+import { listDocuments } from "@/modules/documents";
+import { getProjectFinance } from "@/modules/finance";
+import { listMaterialsOf } from "@/modules/inventory";
+import { getHandover, getProject, listMilestones, listProjectStageHistory } from "@/modules/projects";
 import { listProjectTasks, mayManageTasks } from "@/modules/tasks";
 import { createTaskAction } from "@/app/task-actions";
 import { ActionDialog } from "@/ui/action-dialog";
 import { ActivityRows } from "@/ui/activity-rows";
 import { ElevatorStatusForm } from "@/ui/completion-forms";
 import { DataTable } from "@/ui/data-table";
-import { Banner, Button, Card, Grid, HStack, Link, MetadataList, MetadataListItem, Step, Stepper, Text, VStack } from "@/ui/ds";
+import { Banner, Button, Grid, HStack, Link, MetadataList, MetadataListItem, Step, Stepper, Text, VStack, Section } from "@/ui/ds";
 import { ButtonForm } from "@/ui/fields";
 import { formatDate, formatMoney } from "@/ui/format";
 import { EmptyState, Panel } from "@/ui/kpi";
@@ -18,6 +22,7 @@ import { PageTabs } from "@/ui/page-tabs";
 import { ElevatorForm } from "@/ui/record-forms";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
+import { NextStep } from "@/ui/next-step";
 import { MoveStageForm } from "@/ui/stage-forms";
 import { NewTaskForm, TeamForm } from "@/ui/task-forms";
 import { TaskProgress } from "@/ui/task-progress";
@@ -25,17 +30,22 @@ import { TaskTable } from "@/ui/task-table";
 import { DueToken, RecordRows } from "@/ui/work-lists";
 import { orNotFound } from "../../form-helpers";
 import { addElevatorAction, addTeamMemberAction, moveStageAction, removeTeamMemberAction, setElevatorStatusAction } from "../actions";
+import { DocumentsPanel, HandoverPanel, MaterialsPanel, MilestonesPanel, ProjectFinancePanel } from "../panels";
 
 export const metadata: Metadata = { title: "Project" };
 
-const TABS = ["overview", "tasks", "team", "elevators", "completion", "activity"] as const;
+const TABS = ["overview", "milestones", "tasks", "team", "elevators", "documents", "materials", "finance", "completion", "handover", "activity"] as const;
 type TabKey = (typeof TABS)[number];
 const ROLE_LABEL = { chief: "Chief", manager: "Manager", technician: "Technician" } as const;
 
 // One project, one part at a time (?tab=…). The header says where the project
 // stands and what it needs next; every form opens from a button.
 export default async function ProjectPage({ params, searchParams }: PageProps<"/admin/projects/[id]">) {
-  const session = await requireArea("admin");
+  const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
+  const fr = locale === "fr";
+  const roleLabelMap = fr
+    ? ({ chief: "Chef de chantier", manager: "Chef de projet", technician: "Technicien" } as const)
+    : ROLE_LABEL;
   const { id } = await params;
   const { created, tab: requested } = await searchParams;
   const tab: TabKey = TABS.find((key) => key === requested) ?? "overview";
@@ -47,146 +57,190 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     project.canAssign || canManageTasks
       ? (await listAssignableUsers()).map((person) => ({
           value: person.id,
-          label: `${person.fullName} (${person.roles.join(", ") || "no role"})`,
+          label: `${person.fullName} (${person.roles.join(", ") || t("pages.employees.noRole")})`,
         }))
       : [];
   const stageIndex = Math.max(
     0,
     project.stages.findIndex((stage) => stage.key === project.stage.key),
   );
-  const stageHistory = tab === "overview" ? await listProjectStageHistory(session.ctx, id) : [];
+  const stageHistory = await listProjectStageHistory(session.ctx, id);
   const activity = tab === "activity" ? await listProjectActivity(session.ctx, id) : [];
+  // Each part is read only when its tab is open.
+  const seesMaterials = can(session.ctx, "inventory.manage") || can(session.ctx, "project.view_all") || can(session.ctx, "finance.view");
+  const seesFinance = can(session.ctx, "finance.view");
+  const [milestones, documents, materials, finance, handover] = await Promise.all([
+    tab === "milestones" ? listMilestones(session.ctx, id) : null,
+    tab === "documents" ? listDocuments(session.ctx, { projectId: id }) : null,
+    tab === "materials" && seesMaterials ? listMaterialsOf(session.ctx, { projectId: id }) : null,
+    tab === "finance" ? getProjectFinance(session.ctx, id) : null,
+    tab === "handover" ? getHandover(session.ctx, id) : null,
+  ]);
   const site = [project.building.address, project.building.city].filter(Boolean).join(", ");
   const base = `/admin/projects/${project.id}`;
   const chief = project.team.find((member) => member.role === "chief");
   const isOpen = ["draft", "active", "on_hold"].includes(project.status);
   const awaitsReview = project.status === "pending_final_approval";
   const completedTasks = tasks.filter((task) => task.status === "completed").length;
+  const toApprove = tasks.filter((task) => task.status === "pending_approval").length;
 
   const newTask = canManageTasks ? (
     <ActionDialog
-      label="New task"
+      label={fr ? "Nouvelle tâche" : "New task"}
       icon="add"
       variant={awaitsReview ? "secondary" : "primary"}
-      description="A title is enough. The rest can follow.">
+      description={fr ? "Un titre suffit. Les détails peuvent suivre." : "A title is enough. The rest can follow."}>
       <NewTaskForm action={createTaskAction.bind(null, project.id)} people={people} />
     </ActionDialog>
   ) : null;
 
   return (
-    <Page title={project.name} crumbs={[{ label: "Projects", href: "/admin/projects" }]} actions={newTask}>
-      {created ? <Banner status="success" title={`Project ${project.reference} created.`} /> : null}
+    <Page title={project.name} reference={project.reference} crumbs={[{ label: t("pages.projects.title"), href: "/admin/projects" }]} actions={newTask}>
+      {created ? <Banner status="success" title={fr ? `Projet ${project.reference} créé.` : `Project ${project.reference} created.`} /> : null}
 
       <HStack gap={3} vAlign="center" wrap="wrap" role="group" aria-label="Project status">
-        <Text weight="semibold">{project.reference}</Text>
         <StatusBadge status={project.status} />
         {project.status === "completed" ? null : <DueToken date={project.expectedEndDate} overdue={project.delayed} />}
-        <Text color="secondary">{chief ? `Chief: ${chief.fullName}` : "No chief yet"}</Text>
+        <Text color="secondary">
+          {chief ? `${t("col.chief")}: ${chief.fullName}` : fr ? "Aucun chef assigné" : "No chief yet"}
+        </Text>
       </HStack>
 
       {awaitsReview ? (
-        <Banner
-          status="info"
-          title="The final completion waits for a decision"
-          description="The chief has submitted the completion report with photos."
-          endContent={<Button label="Review final completion" href={`${base}/completion`} variant="primary" size="sm" />}
+        <NextStep
+          isMine={project.canMoveStage}
+          title={fr ? "La réception finale attend une décision" : "The final completion waits for a decision"}
+          text={fr ? "Le chef de chantier a soumis le rapport de réception avec photos." : "The chief has submitted the completion report with photos."}
+          action={tab === "completion" ? undefined : { label: fr ? "Examiner la réception" : "Review final completion", href: `${base}/completion` }}
         />
       ) : isOpen && !chief && project.canAssign ? (
-        <Banner
-          status="warning"
-          title="Nobody leads this project on site"
-          description="Assign a chief: only the chief can submit the final completion."
-          endContent={tab === "team" ? undefined : <Button label="Assign a chief" href={`${base}?tab=team`} variant="secondary" size="sm" />}
+        <NextStep
+          isMine
+          title={fr ? "Aucun chef de chantier sur ce projet" : "Nobody leads this project on site"}
+          text={fr ? "Assignez un chef de chantier : lui seul peut soumettre la réception finale." : "Assign a chief: only the chief can submit the final completion."}
+          action={tab === "team" ? undefined : { label: fr ? "Assigner un chef" : "Assign a chief", href: `${base}?tab=team` }}
+        />
+      ) : toApprove > 0 && canManageTasks ? (
+        <NextStep
+          isMine
+          title={
+            fr
+              ? `${toApprove} tâche(s) en attente de validation`
+              : toApprove === 1
+                ? "1 task waits for your approval"
+                : `${toApprove} tasks wait for your approval`
+          }
+          text={fr ? "Approuvez le travail terminé ou renvoyez-le avec un commentaire." : "Approve the work done, or return it with a note."}
+          action={tab === "tasks" ? undefined : { label: fr ? "Vérifier les tâches" : "Review tasks", href: `${base}?tab=tasks` }}
         />
       ) : null}
 
+      <Section role="region" aria-label={t("col.stage")} padding={4}>
+        <VStack gap={4}>
+          <Stepper activeStep={stageIndex} label={fr ? "Étapes du projet" : "Project stages"} density="compact" indicatorPosition="on-track">
+            {project.stages.map((stage, index) => (
+              <Step key={stage.key} step={index} label={stage.label} />
+            ))}
+          </Stepper>
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Text color="secondary">
+              {fr ? "Étape actuelle :" : "Now in:"} {project.stage.label}
+            </Text>
+            {project.canMoveStage ? (
+              <ActionDialog
+                label={fr ? "Changer d'étape" : "Move to another stage"}
+                title={fr ? "Changer l'étape du projet" : "Move the project to another stage"}
+                description={
+                  fr
+                    ? `Actuellement : ${project.stage.label}. Le passage est conservé dans l'historique.`
+                    : `Now in: ${project.stage.label}. The move is kept in the stage history.`
+                }
+                variant="secondary"
+                size="sm">
+                <MoveStageForm
+                  action={moveStageAction.bind(null, project.id)}
+                  stages={project.stages.filter((stage) => stage.id !== project.stage.id).map((stage) => ({ value: stage.id, label: stage.label }))}
+                />
+              </ActionDialog>
+            ) : null}
+            <ActionDialog label={fr ? "Historique des étapes" : "Stage history"} title={fr ? "Historique des étapes" : "Stage history"} variant="ghost" size="sm">
+              <RecordRows
+                label={fr ? "Historique des étapes" : "Stage history"}
+                rows={stageHistory.map((line) => ({
+                  id: line.id,
+                  title: line.fromLabel
+                    ? `${line.fromLabel} → ${line.toLabel}`
+                    : fr
+                      ? `Démarré à ${line.toLabel}`
+                      : `Started in ${line.toLabel}`,
+                  detail: (
+                    <VStack gap={0}>
+                      <Text type="supporting" color="secondary">
+                        {formatDate(line.at, locale)}
+                        {line.actorName ? `, ${line.actorName}` : ""}
+                      </Text>
+                      {line.note ? <Text>{line.note}</Text> : null}
+                    </VStack>
+                  ),
+                }))}
+              />
+            </ActionDialog>
+          </HStack>
+        </VStack>
+      </Section>
+
       <PageTabs
-        label="Parts of the project"
+        label={fr ? "Sections du projet" : "Parts of the project"}
         value={tab}
         tabs={[
-          { value: "overview", label: "Overview", href: base },
-          { value: "tasks", label: "Tasks", href: `${base}?tab=tasks`, count: tasks.length },
-          { value: "team", label: "Team", href: `${base}?tab=team`, count: project.team.length },
-          { value: "elevators", label: "Elevators", href: `${base}?tab=elevators`, count: project.elevators.length },
-          { value: "completion", label: "Final completion", href: `${base}?tab=completion` },
-          { value: "activity", label: "Activity", href: `${base}?tab=activity` },
+          { value: "overview", label: t("nav.overview"), href: base },
+          { value: "tasks", label: t("nav.tasks"), href: `${base}?tab=tasks`, count: tasks.length },
+          { value: "elevators", label: t("nav.elevators"), href: `${base}?tab=elevators`, count: project.elevators.length },
+          ...(awaitsReview ? [{ value: "completion", label: fr ? "Réception finale" : "Final completion", href: `${base}?tab=completion` }] : []),
+          { value: "team", label: fr ? "Équipe" : "Team", href: `${base}?tab=team`, count: project.team.length },
+          { value: "documents", label: "Documents", href: `${base}?tab=documents` },
+          ...(seesFinance ? [{ value: "finance", label: t("nav.finance"), href: `${base}?tab=finance` }] : []),
+          { value: "milestones", label: fr ? "Jalons" : "Milestones", href: `${base}?tab=milestones` },
+          ...(seesMaterials ? [{ value: "materials", label: t("col.materials"), href: `${base}?tab=materials` }] : []),
+          ...(awaitsReview ? [] : [{ value: "completion", label: fr ? "Réception finale" : "Final completion", href: `${base}?tab=completion` }]),
+          ...(project.status === "completed" ? [{ value: "handover", label: fr ? "Remise client" : "Handover", href: `${base}?tab=handover` }] : []),
+          { value: "activity", label: fr ? "Activité" : "Activity", href: `${base}?tab=activity` },
         ]}
       />
 
       {tab === "overview" ? (
         <>
-          <Card role="region" aria-label="Stage">
-            <VStack gap={4}>
-              <Stepper activeStep={stageIndex} label="Project stages" density="compact">
-                {project.stages.map((stage, index) => (
-                  <Step key={stage.key} step={index} label={stage.label} />
-                ))}
-              </Stepper>
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Text color="secondary">Now in: {project.stage.label}</Text>
-                {project.canMoveStage ? (
-                  <ActionDialog
-                    label="Move to another stage"
-                    title="Move the project to another stage"
-                    description={`Now in: ${project.stage.label}. The move is kept in the stage history.`}
-                    variant="secondary"
-                    size="sm">
-                    <MoveStageForm
-                      action={moveStageAction.bind(null, project.id)}
-                      stages={project.stages.filter((stage) => stage.id !== project.stage.id).map((stage) => ({ value: stage.id, label: stage.label }))}
-                    />
-                  </ActionDialog>
-                ) : null}
-                <ActionDialog label="Stage history" title="Stage history" variant="ghost" size="sm">
-                  <RecordRows
-                    label="Stage history"
-                    rows={stageHistory.map((line) => ({
-                      id: line.id,
-                      title: line.fromLabel ? `${line.fromLabel} to ${line.toLabel}` : `Started in ${line.toLabel}`,
-                      detail: (
-                        <VStack gap={0}>
-                          <Text type="supporting" color="secondary">
-                            {formatDate(line.at)}
-                            {line.actorName ? `, ${line.actorName}` : ""}
-                          </Text>
-                          {line.note ? <Text>{line.note}</Text> : null}
-                        </VStack>
-                      ),
-                    }))}
-                  />
-                </ActionDialog>
-              </HStack>
-            </VStack>
-          </Card>
           <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4} align="start">
-            <Panel title="Details">
+            <Panel title={t("common.details")}>
               <MetadataList>
-                <MetadataListItem label="Customer">
+                <MetadataListItem label={t("col.customer")}>
                   {seesCustomers ? (
                     <Link href={`/admin/customers/${project.customer.id}`}>{project.customer.name}</Link>
                   ) : (
                     project.customer.name
                   )}
                 </MetadataListItem>
-                <MetadataListItem label="Building">{site ? `${project.building.name}, ${site}` : project.building.name}</MetadataListItem>
-                <MetadataListItem label="Stage">{project.stage.label}</MetadataListItem>
-                <MetadataListItem label="Start date">{formatDate(project.startDate)}</MetadataListItem>
-                <MetadataListItem label="Expected completion">{formatDate(project.expectedEndDate)}</MetadataListItem>
+                <MetadataListItem label={t("col.buildings")}>{site ? `${project.building.name}, ${site}` : project.building.name}</MetadataListItem>
+                <MetadataListItem label={t("col.stage")}>{project.stage.label}</MetadataListItem>
+                <MetadataListItem label={fr ? "Date de début" : "Start date"}>{formatDate(project.startDate, locale)}</MetadataListItem>
+                <MetadataListItem label={t("col.expectedEnd")}>{formatDate(project.expectedEndDate, locale)}</MetadataListItem>
                 {project.contractValue !== null ? (
-                  <MetadataListItem label="Contract value">{formatMoney(project.contractValue, project.currency)}</MetadataListItem>
+                  <MetadataListItem label={fr ? "Montant du contrat" : "Contract value"}>
+                    {formatMoney(project.contractValue, project.currency)}
+                  </MetadataListItem>
                 ) : null}
                 {project.description ? <MetadataListItem label="Description">{project.description}</MetadataListItem> : null}
               </MetadataList>
             </Panel>
-            <Panel title="Progress" actions={<Link href={`${base}?tab=tasks`}>Open tasks</Link>}>
+            <Panel title={fr ? "Avancement" : "Progress"} actions={<Link href={`${base}?tab=tasks`}>{fr ? "Voir les tâches" : "Open tasks"}</Link>}>
               <VStack gap={4}>
-                <TaskProgress label="Tasks completed" completed={completedTasks} total={tasks.length} />
+                <TaskProgress label={fr ? "Tâches terminées" : "Tasks completed"} completed={completedTasks} total={tasks.length} />
                 <MetadataList>
-                  <MetadataListItem label="Chief">{chief?.fullName ?? "Nobody yet"}</MetadataListItem>
-                  <MetadataListItem label="Team">
-                    {project.team.length === 1 ? "1 person" : `${project.team.length} people`}
+                  <MetadataListItem label={t("col.chief")}>{chief?.fullName ?? t("common.unassigned")}</MetadataListItem>
+                  <MetadataListItem label={fr ? "Équipe" : "Team"}>
+                    {fr ? `${project.team.length} membre(s)` : project.team.length === 1 ? "1 person" : `${project.team.length} people`}
                   </MetadataListItem>
-                  <MetadataListItem label="Elevators">{project.elevators.length}</MetadataListItem>
+                  <MetadataListItem label={t("col.elevators")}>{project.elevators.length}</MetadataListItem>
                 </MetadataList>
               </VStack>
             </Panel>
@@ -198,50 +252,64 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         tasks.length === 0 ? (
           <EmptyState
             compact
-            title="No tasks yet"
-            description={canManageTasks ? "Create the first one with New task: a title is enough." : "Tasks appear here once they are created."}
+            title={t("pages.tasks.emptyTitle")}
+            description={
+              canManageTasks
+                ? fr
+                  ? "Créez la première tâche avec Nouvelle tâche : un titre suffit."
+                  : "Create the first one with New task: a title is enough."
+                : fr
+                  ? "Les tâches apparaissent ici une fois créées."
+                  : "Tasks appear here once they are created."
+            }
           />
         ) : (
-          <Panel title="Tasks">
-            <TaskTable label="Tasks of this project" tasks={tasks} area="admin" showProject={false} />
+          <Panel title={t("nav.tasks")}>
+            <TaskTable label={t("nav.tasks")} tasks={tasks} area="admin" showProject={false} />
           </Panel>
         )
       ) : null}
 
       {tab === "team" ? (
         <Panel
-          title="Team"
+          title={fr ? "Équipe" : "Team"}
           actions={
             project.canAssign ? (
-              <ActionDialog label="Add a person" icon="person" size="sm" description="Choose the person and their role on this project.">
+              <ActionDialog
+                label={fr ? "Ajouter un membre" : "Add a person"}
+                icon="person"
+                size="sm"
+                description={fr ? "Choisissez la personne et son rôle sur ce projet." : "Choose the person and their role on this project."}>
                 <TeamForm action={addTeamMemberAction.bind(null, project.id)} people={people} />
               </ActionDialog>
             ) : null
           }>
           {project.team.length === 0 ? (
             <Text color="secondary">
-              Nobody is assigned yet. {project.canAssign ? "Add the chief and the technicians with Add a person." : ""}
+              {fr
+                ? "Aucun membre affecté pour le moment."
+                : `Nobody is assigned yet. ${project.canAssign ? "Add the chief and the technicians with Add a person." : ""}`}
             </Text>
           ) : (
             <DataTable
-              label="Team of this project"
+              label={fr ? "Équipe du projet" : "Team of this project"}
               density="compact"
               columns={[
-                { key: "person", header: "Person", minWidth: 180, grow: 2 },
-                { key: "role", header: "Role on the project", minWidth: 150 },
-                { key: "since", header: "Since", minWidth: 120 },
-                ...(project.canAssign ? [{ key: "remove", header: "Remove", minWidth: 220 }] : []),
+                { key: "person", header: fr ? "Membre" : "Person", minWidth: 180, grow: 2 },
+                { key: "role", header: fr ? "Rôle sur le projet" : "Role on the project", minWidth: 150 },
+                { key: "since", header: fr ? "Depuis" : "Since", minWidth: 120 },
+                ...(project.canAssign ? [{ key: "remove", header: t("common.remove"), minWidth: 220 }] : []),
               ]}
               rows={project.team.map((member) => ({
                 id: member.id,
                 cells: {
                   person: <Text weight="semibold">{member.fullName}</Text>,
-                  role: ROLE_LABEL[member.role],
-                  since: formatDate(member.assignedAt),
+                  role: roleLabelMap[member.role],
+                  since: formatDate(member.assignedAt, locale),
                   remove: (
                     <ButtonForm
                       action={removeTeamMemberAction.bind(null, project.id, member.id)}
-                      label={`Remove ${member.fullName}`}
+                      label={`${t("common.remove")} ${member.fullName}`}
                     />
                   ),
                 },
@@ -250,9 +318,9 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           )}
           {project.pastTeam.length > 0 ? (
             <Text type="supporting" color="secondary">
-              Left the team:{" "}
+              {fr ? "Anciens membres : " : "Left the team: "}
               {project.pastTeam
-                .map((member) => `${member.fullName} (${ROLE_LABEL[member.role]}, until ${formatDate(member.endedAt)})`)
+                .map((member) => `${member.fullName} (${roleLabelMap[member.role]}, ${fr ? "jusqu'au" : "until"} ${formatDate(member.endedAt, locale)})`)
                 .join("; ")}
             </Text>
           ) : null}
@@ -312,6 +380,14 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           )}
         </Panel>
       ) : null}
+
+      {tab === "milestones" && milestones ? <MilestonesPanel projectId={project.id} data={milestones} /> : null}
+      {tab === "documents" && documents ? (
+        <DocumentsPanel documents={documents} mayUpload={can(session.ctx, "document.upload")} target={{ projectId: project.id }} path={base} />
+      ) : null}
+      {tab === "materials" && materials ? <MaterialsPanel materials={materials} /> : null}
+      {tab === "finance" && finance ? <ProjectFinancePanel finance={finance} /> : null}
+      {tab === "handover" && handover ? <HandoverPanel projectId={project.id} data={handover} /> : null}
 
       {tab === "activity" ? (
         <Panel title="Activity" isRegion>

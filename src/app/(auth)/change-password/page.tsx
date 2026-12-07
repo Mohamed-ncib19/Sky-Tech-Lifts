@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslator } from "@/i18n/server";
 import { requireSession } from "@/modules/identity/session";
 import { AuthFrame } from "@/ui/auth-frame";
 import { ChangePasswordForm } from "./change-password-form";
@@ -6,15 +7,11 @@ import { ChangePasswordForm } from "./change-password-form";
 export const metadata: Metadata = { title: "Change password" };
 
 export default async function ChangePasswordPage() {
-  const session = await requireSession({ allowPendingPasswordChange: true });
+  const [session, { t }] = await Promise.all([requireSession({ allowPendingPasswordChange: true }), getTranslator()]);
   return (
     <AuthFrame
-      title="Choose your own password"
-      intro={
-        session.user.mustChangePassword
-          ? "Your current password was set by an administrator. Replace it before you continue."
-          : undefined
-      }>
+      title={t("auth.changePassword.title")}
+      intro={session.user.mustChangePassword ? t("auth.changePassword.intro") : undefined}>
       <ChangePasswordForm />
     </AuthFrame>
   );

@@ -45,7 +45,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
   return (
     <Page
       title={customer.name}
-      crumbs={[{ label: "Clients & Buildings", href: "/admin/customers" }]}
+      crumbs={[{ label: "Clients & buildings", href: "/admin/customers" }]}
       actions={
         <>
           {manages ? (
@@ -69,7 +69,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
             isRegion
             actions={
               manages ? (
-                <ActionDialog label="Edit details" title={`Edit ${customer.name}`} variant="secondary" width={640}>
+                <ActionDialog container="drawer" label="Edit details" title={`Edit ${customer.name}`} variant="secondary" width={640}>
                   <CustomerForm action={updateCustomerAction.bind(null, customer.id)} customer={customer} />
                 </ActionDialog>
               ) : null

@@ -4,6 +4,7 @@ import { prisma, type Tx } from "@/server/db";
 import { NotFoundError } from "@/server/errors";
 import { publishLive } from "@/server/live";
 import type { AccessContext } from "@/server/policy/can";
+import { queueEmails } from "./email";
 
 export type NotificationMessage = {
   type: string;
@@ -20,14 +21,35 @@ export type NotificationMessage = {
 // Call inside the transaction of the business change, so the notification
 // exists if and only if the change was committed.
 export async function notify(tx: Tx, input: NotificationMessage & { recipientIds: string[] }): Promise<void> {
-  const { recipientIds, ...message } = input;
-  if (recipientIds.length === 0) return;
-  await tx.notification.createMany({
-    data: recipientIds.map((recipientId) => ({ recipientId, ...message })),
+  await notifyMany(tx, [input]);
+}
+
+// Several messages in one statement (the daily notices). Answers how many
+// notifications were created: one that exists already (same recipient, same
+// uniqueness key) is neither created nor announced again.
+export async function notifyMany(tx: Tx, inputs: (NotificationMessage & { recipientIds: string[] })[]): Promise<number> {
+  const data = inputs.flatMap(({ recipientIds, ...message }) => recipientIds.map((recipientId) => ({ recipientId, ...message })));
+  if (data.length === 0) return 0;
+  const created = await tx.notification.createManyAndReturn({
+    data,
     skipDuplicates: true,
+    select: { id: true, recipientId: true, title: true, linkPath: true },
   });
+  // The same messages by email, for the people who want them (./email.ts).
+  await queueEmails(
+    tx,
+    created.map((row) => row.id),
+  );
   // Tells the recipients' open screens at once (src/server/live.ts).
-  await publishLive(tx, { type: "notified", userIds: recipientIds, title: message.title, linkPath: message.linkPath });
+  const announcements = new Map<string, { title: string; linkPath: string; userIds: string[] }>();
+  for (const row of created) {
+    const key = `${row.linkPath}\n${row.title}`;
+    const entry = announcements.get(key) ?? { title: row.title, linkPath: row.linkPath, userIds: [] };
+    entry.userIds.push(row.recipientId);
+    announcements.set(key, entry);
+  }
+  for (const announcement of announcements.values()) await publishLive(tx, { type: "notified", ...announcement });
+  return created.length;
 }
 
 // Notifies every active user whose roles grant the permission.

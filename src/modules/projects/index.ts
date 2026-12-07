@@ -41,3 +41,7 @@ export {
   setProjectStageActive,
 } from "./stages";
 export { findProjectElevator, findVisibleProject, listProjectManagerIds, managesProject, projectScope } from "./scope";
+export { summarizeProjectsOf } from "./work-history";
+export { addMilestone, listMilestones, removeMilestone, setMilestoneDone } from "./milestones";
+export { addAfterSalesNote, getHandover, recordHandover } from "./handover";
+export { listProjectOptions, searchElevators, updateElevatorProfile, type ElevatorProfileInput } from "./elevator-profile";

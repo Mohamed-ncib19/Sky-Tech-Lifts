@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslator } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listProjects } from "@/modules/projects";
 import { summarizeTasksByProject } from "@/modules/tasks";
@@ -13,19 +14,23 @@ export const metadata: Metadata = { title: "Projects" };
 
 // The projects the caller works on, open ones first.
 export default async function FieldProjectsPage() {
-  const session = await requireArea("field");
+  const [session, { locale, t }] = await Promise.all([requireArea("field"), getTranslator()]);
   const [projects, tasks] = await Promise.all([listProjects(session.ctx), summarizeTasksByProject(session.ctx)]);
   const done = (status: string) => (status === "completed" || status === "cancelled" ? 1 : 0);
   const ordered = [...projects].sort((a, b) => done(a.status) - done(b.status));
+  const fr = locale === "fr";
 
   return (
-    <Page title="Projects">
+    <Page title={t("nav.projects")}>
       {ordered.length === 0 ? (
-        <EmptyState title="You are not on a project team yet" description="A project appears here as soon as you are added to its team." />
+        <EmptyState
+          title={fr ? "Vous n'êtes encore affecté à aucun projet" : "You are not on a project team yet"}
+          description={fr ? "Un projet apparaît ici dès que vous rejoignez son équipe." : "A project appears here as soon as you are added to its team."}
+        />
       ) : (
-        <Panel title="My projects" isRegion>
+        <Panel title={t("field.myProjects")} isRegion>
           <RecordRows
-            label="My projects"
+            label={t("field.myProjects")}
             rows={ordered.map((project) => {
               const summary = tasks[project.id] ?? { total: 0, completed: 0 };
               return {
@@ -41,7 +46,7 @@ export default async function FieldProjectsPage() {
                       <StatusBadge status={project.status} />
                       {done(project.status) ? null : <DueToken date={project.expectedEndDate} overdue={project.delayed} />}
                     </HStack>
-                    <TaskProgress label={`Tasks of ${project.name}`} completed={summary.completed} total={summary.total} />
+                    <TaskProgress label={project.name} completed={summary.completed} total={summary.total} />
                   </VStack>
                 ),
               };

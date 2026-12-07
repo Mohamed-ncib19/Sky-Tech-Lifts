@@ -6,6 +6,8 @@ import { Button } from "@astryxdesign/core/Button";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { useToast } from "@astryxdesign/core/Toast";
 import { screenShows } from "@/domain/live-scope";
+import { usePreferences } from "@/i18n/client";
+import { NOTIFICATIONS_EVENT } from "./notification-center";
 
 // Keeps the open screen up to date without a reload (docs/DECISIONS.md D-017).
 // One connection to /api/live: when something is saved anywhere, the page
@@ -14,11 +16,12 @@ import { screenShows } from "@/domain/live-scope";
 export function LiveUpdates() {
   const router = useRouter();
   const toast = useToast();
+  const { t } = usePreferences();
   const [state, setState] = useState<"connecting" | "live" | "offline">("connecting");
-  // The latest router and toast, without reconnecting when they change.
-  const tools = useRef({ router, toast });
+  // The latest router, toast, and translator, without reconnecting when they change.
+  const tools = useRef({ router, toast, t });
   useEffect(() => {
-    tools.current = { router, toast };
+    tools.current = { router, toast, t };
   });
 
   useEffect(() => {
@@ -58,11 +61,12 @@ export function LiveUpdates() {
     });
     source.addEventListener("notified", (message) => {
       const { title, linkPath } = JSON.parse((message as MessageEvent<string>).data) as { title: string; linkPath: string | null };
+      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_EVENT));
       tools.current.toast({
         body: title,
         uniqueID: `notified:${title}`,
         autoHideDuration: 8000,
-        endContent: linkPath ? <Button label="Open" variant="secondary" size="sm" href={linkPath} /> : undefined,
+        endContent: linkPath ? <Button label={tools.current.t("live.open")} variant="secondary" size="sm" href={linkPath} /> : undefined,
       });
       refresh();
     });
@@ -81,12 +85,12 @@ export function LiveUpdates() {
   }, []);
 
   return state === "live" ? (
-    <StatusDot variant="success" label="Live" tooltip="This screen updates by itself when something changes." />
+    <StatusDot variant="success" label={t("live.live")} tooltip={t("live.liveTooltip")} />
   ) : (
     <StatusDot
       variant={state === "offline" ? "warning" : "neutral"}
-      label={state === "offline" ? "Reconnecting" : "Connecting"}
-      tooltip="Live updates are paused. The screen catches up as soon as the connection is back."
+      label={state === "offline" ? t("live.reconnecting") : t("live.connecting")}
+      tooltip={t("live.offlineTooltip")}
       isPulsing
     />
   );

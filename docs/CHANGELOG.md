@@ -1,6 +1,49 @@
 # Changelog
 
-Newest first. Only verified changes are listed.
+Newest first. Only verified changes are listed, unless an entry says "not verified".
+
+## 2026-12-06 — Email notices, photo thumbnails, S3 storage, backups (not verified in a browser)
+
+Checked: type check, lint, unit tests (149), a production build, the stock-level trigger in a rolled-back transaction, one backup and restore of the development database. Not checked: a real mail server, a real bucket, the screens in a browser.
+
+### Added
+- Notifications by email (P7-001): each new notification is queued in `email_outbox` in the same transaction and sent every minute by the job loop, once `SMTP_URL` and `MAIL_FROM` are set. Each person switches it off under "Email" on the Notifications page.
+- Photo thumbnails (X-007): galleries load a small copy (480 px, WebP), made on first request and kept in storage; a click still opens the photo as taken.
+- S3-compatible storage (P7-005): `STORAGE_DRIVER=s3` with the `S3_*` settings in `.env.example`.
+- `pnpm db:backup` and `pnpm db:restore-check` (`scripts/backup.mjs`): dump, restore into a scratch database, compare the row count of every table, drop the scratch database.
+- Server errors are written as one JSON line each (`onRequestError` in `src/instrumentation.ts`), with the route pattern and never the address.
+- `tests/unit/entry-points.test.ts`: fails when a server action or route handler does not check the session (90 entry points today, five public on purpose).
+
+### Changed
+- The stock list reads `stock_levels`, kept by a database trigger on every movement, instead of adding up every movement ever recorded on each page view.
+- Two indexes for the audit log viewer (by kind of record, by person).
+
+### Database
+- `20261206110000_email_outbox`, `20261206120000_stock_levels_audit_indexes`.
+
+## 2026-12-06 — Remaining modules implemented (not verified)
+
+At the user's request this work was written without automated tests and without a browser run. Checked: type check, lint, the unit tests (146), migrations applied to the development database. Not checked: the screens below in a browser, a production build, `astryx doctor`.
+
+### Added
+- Deadline notices (P2-016): the assignee is told when a task is due today or tomorrow; the people who manage tasks and the project's managers are told when it is overdue; once per task and due date. The work runs inside the application every hour (`src/jobs/daily.ts`, on in production, `DAILY_JOBS=on|off`). Verified by `tests/integration/task-reminders.test.ts` and `tests/unit/daily-jobs.test.ts`.
+- Work history of an employee (P2-017): a "Work history" tab on the employee page with projects, tasks, visits and final completions. The figures are verified by `tests/integration/work-history.test.ts`; the screen is not.
+- Dashboard: "Due this week", "Recent activity", money figures for people who see finance, and a low-stock panel.
+- Project page: tabs Milestones, Documents, Materials, Finance and (for a completed project) Handover with after-sales notes.
+- Elevator page: "Edit profile" (type, make, model, capacity, floors, speed, dates, free specifications), documents, materials used.
+- Inventory (`/admin/inventory`): items, places, purchases, taking stock out for a project or a maintenance visit, count corrections, moves, suppliers. A quantity is never typed in: it is the sum of the movements.
+- Finance (`/admin/finance`): customer invoices (draft, issued, payments, cancelled with a reason), expenses, and what each project leaves.
+- Settings, "Roles and permissions": which role may do what; each change is written to the audit log.
+- Audit log (`/admin/audit`) with filters by kind of record and by person; Search (`/admin/search`) across projects, tasks, elevators and customers; Reports (`/admin/reports`) with CSV files of the lists.
+- Security headers on every answer (`next.config.ts`); a CI workflow file (`.github/workflows/ci.yml`, never run).
+
+### Changed
+- Links to stored files and to exports are no longer fetched ahead of the click.
+- Two new permissions: `document.upload` (administrator, project manager, project chief) and `inventory.manage` (administrator). `pnpm db:seed` adds them to a database; it was run on the development database.
+- TypeScript target is ES2020 (exact money arithmetic uses BigInt).
+
+### Database
+- `20261206090000_work_history_indexes`, `20261206100000_business_modules` (13 tables, see `DATABASE_DESIGN.md` §13).
 
 ## 2026-12-06 — Task views and figures for the administration (P2-015)
 

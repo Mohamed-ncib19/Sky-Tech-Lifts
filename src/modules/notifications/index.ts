@@ -5,5 +5,8 @@ export {
   markAllNotificationsRead,
   markNotificationRead,
   notify,
+  notifyMany,
   notifyHolders,
+  type NotificationMessage,
 } from "./notifications";
+export { emailDeliveryOn, pruneSentEmails, sendPendingEmails } from "./email";

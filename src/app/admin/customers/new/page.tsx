@@ -7,13 +7,13 @@ import { CustomerForm } from "@/ui/record-forms";
 import { Page } from "@/ui/shell";
 import { createCustomerAction } from "../actions";
 
-export const metadata: Metadata = { title: "Add a customer" };
+export const metadata: Metadata = { title: "Add a client" };
 
 export default async function NewCustomerPage() {
   const session = await requireArea("admin");
   if (!can(session.ctx, "customer.manage")) notFound();
   return (
-    <Page title="Add a customer" crumbs={[{ label: "Clients & Buildings", href: "/admin/customers" }]}>
+    <Page title="Add a client" crumbs={[{ label: "Clients & buildings", href: "/admin/customers" }]}>
       <Card maxWidth={760}>
         <CustomerForm action={createCustomerAction} />
       </Card>

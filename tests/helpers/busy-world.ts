@@ -1,5 +1,6 @@
 import { listCompletionsToReview } from "@/modules/completions";
 import { listProjectActivity, listRecentActivity } from "@/modules/activity";
+import { getEmployeeWorkHistory } from "@/modules/dashboard";
 import { createBuilding, createCustomer, getCustomer, listCustomers, listPortalBuildings } from "@/modules/customers";
 import { getAdminDashboard, getAttention } from "@/modules/dashboard";
 import { createClientUser, listEmployees, loadAccessContext } from "@/modules/identity";
@@ -205,6 +206,7 @@ export function reads(): Record<string, () => Promise<unknown>> {
     "admin: tasks of one project and person": () => listTasks(admin.ctx, { projectId: firstProjectId, assigneeId: chief.user.id }),
     "admin: task filter choices": () => listTaskFilterOptions(admin.ctx),
     "admin: task figures": () => getTaskStatistics(admin.ctx),
+    "admin: work history of the chief": () => getEmployeeWorkHistory(admin.ctx, chief.user.id),
     "chief: task figures": () => getTaskStatistics(chief.ctx),
     "admin: tasks needing attention": () => listTasksNeedingAttention(admin.ctx),
     "admin: task summary by project": () => summarizeTasksByProject(admin.ctx),

@@ -9,3 +9,4 @@ export {
   submitCompletion,
   type CompletionInput,
 } from "./completions";
+export { summarizeCompletionsOf } from "./work-history";

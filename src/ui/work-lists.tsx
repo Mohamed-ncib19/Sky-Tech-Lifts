@@ -1,6 +1,10 @@
+"use client";
+
 import type { ReactNode } from "react";
 import type { Area } from "@/domain/areas";
 import { dueLabel } from "@/domain/task-order";
+import { usePreferences } from "@/i18n/client";
+import type { Locale } from "@/i18n/types";
 import type { AttentionItem, AttentionKind } from "@/modules/dashboard";
 import type { listMyTasks } from "@/modules/tasks";
 import { HStack, List, ListItem, Text, Token, VStack } from "./ds";
@@ -40,8 +44,9 @@ function RowAction({ label }: { label: string }) {
 
 // "Needs you": one row per decision, each leading to the screen where it is taken.
 export function AttentionList({ items }: { items: AttentionItem[] }) {
+  const { t } = usePreferences();
   return (
-    <List hasDividers density="spacious" edge="flush" aria-label="Needs you">
+    <List hasDividers density="spacious" edge="flush" aria-label={t("dash.needsYou")}>
       {items.map((item) => (
         <ListItem
           key={item.key}
@@ -60,8 +65,10 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
 type TaskRow = Awaited<ReturnType<typeof listMyTasks>>[number];
 
 // When the deadline is, in words; red once it has passed.
-export function DueToken({ date, overdue }: { date: Date | null; overdue: boolean }) {
-  const label = dueLabel(date, startOfToday());
+export function DueToken({ date, overdue, locale }: { date: Date | null; overdue: boolean; locale?: Locale }) {
+  const prefs = usePreferences();
+  const activeLocale = locale ?? prefs.locale;
+  const label = dueLabel(date, startOfToday(), activeLocale);
   return overdue ? (
     <Token label={label} color="red" size="sm" />
   ) : (
@@ -85,13 +92,14 @@ export function TaskRows({
   showProject?: boolean;
   showAssignee?: boolean;
 }) {
+  const { locale, t } = usePreferences();
   return (
     <List hasDividers density="spacious" edge="flush" aria-label={label}>
       {tasks.map((task) => {
         const where = [
           showProject ? task.projectName : null,
-          showAssignee ? (task.assigneeName ?? "Nobody yet") : null,
-          task.requiredForCompletion ? "needed to finish the project" : null,
+          showAssignee ? (task.assigneeName ?? t("common.unassigned")) : null,
+          task.requiredForCompletion ? (locale === "fr" ? "requis pour la réception" : "needed to finish the project") : null,
         ].filter(Boolean);
         return (
           <ListItem
@@ -103,15 +111,15 @@ export function TaskRows({
               <VStack gap={1}>
                 {where.length > 0 ? (
                   <Text type="supporting" color="secondary">
-                    {where.join(", ")}
+                    {where.join(" · ")}
                   </Text>
                 ) : null}
                 <HStack gap={2} vAlign="center" wrap="wrap">
                   <StatusBadge status={task.status} />
                   {task.status === "completed" ? null : <DueToken date={task.dueDate} overdue={task.overdue} />}
                   {task.completionPct > 0 && task.status !== "completed" ? (
-                    <Text type="supporting" color="secondary">
-                      {task.completionPct} %
+                    <Text type="supporting" color="secondary" className="tabular-nums">
+                      {task.completionPct}%
                     </Text>
                   ) : null}
                 </HStack>

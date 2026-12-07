@@ -17,21 +17,25 @@ datasource db {
 // ───────────── Identity and access ─────────────
 
 model User {
-  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email              String    @unique
-  username           String?   @unique
-  passwordHash       String?   @map("password_hash")
-  userType           String    @map("user_type")
+  documentsUploaded  Document[]       @relation("DocumentUploadedBy")
+  stockMovements     StockMovement[]  @relation("StockMovementActor")
+  afterSalesNotes    AfterSalesNote[] @relation("AfterSalesNoteAuthor")
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String           @unique
+  username           String?          @unique
+  passwordHash       String?          @map("password_hash")
+  userType           String           @map("user_type")
   status             String
-  mustChangePassword Boolean   @default(false) @map("must_change_password")
-  failedLoginCount   Int       @default(0) @map("failed_login_count")
-  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz
-  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz
-  createdById        String?   @map("created_by") @db.Uuid
-  deactivatedAt      DateTime? @map("deactivated_at") @db.Timestamptz
-  deactivatedById    String?   @map("deactivated_by") @db.Uuid
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  mustChangePassword Boolean          @default(false) @map("must_change_password")
+  emailNotifications Boolean          @default(true) @map("email_notifications")
+  failedLoginCount   Int              @default(0) @map("failed_login_count")
+  lockedUntil        DateTime?        @map("locked_until") @db.Timestamptz
+  lastLoginAt        DateTime?        @map("last_login_at") @db.Timestamptz
+  createdById        String?          @map("created_by") @db.Uuid
+  deactivatedAt      DateTime?        @map("deactivated_at") @db.Timestamptz
+  deactivatedById    String?          @map("deactivated_by") @db.Uuid
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
   createdBy        User?  @relation("UserCreatedBy", fields: [createdById], references: [id])
   deactivatedBy    User?  @relation("UserDeactivatedBy", fields: [deactivatedById], references: [id])
@@ -227,17 +231,18 @@ model ClientUserBuilding {
 // ───────────── Cross-cutting ─────────────
 
 model File {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  storageKey   String    @unique @map("storage_key")
-  originalName String    @map("original_name")
-  mimeType     String    @map("mime_type")
-  sizeBytes    BigInt    @map("size_bytes")
+  documents    Document[]
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storageKey   String     @unique @map("storage_key")
+  originalName String     @map("original_name")
+  mimeType     String     @map("mime_type")
+  sizeBytes    BigInt     @map("size_bytes")
   sha256       String
   width        Int?
   height       Int?
-  capturedAt   DateTime? @map("captured_at") @db.Timestamptz
-  uploadedById String    @map("uploaded_by") @db.Uuid
-  uploadedAt   DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz
+  capturedAt   DateTime?  @map("captured_at") @db.Timestamptz
+  uploadedById String     @map("uploaded_by") @db.Uuid
+  uploadedAt   DateTime   @default(now()) @map("uploaded_at") @db.Timestamptz
 
   uploadedBy             User                           @relation(fields: [uploadedById], references: [id])
   taskAttachments        TaskAttachment[]
@@ -291,6 +296,9 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@index([projectId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
+  // The audit log viewer: newest first within a kind of record, or for one person.
+  @@index([entityType, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
   @@map("audit_log")
 }
 
@@ -317,6 +325,7 @@ model SystemSetting {
 // ───────────── Customers, buildings, projects, elevators ─────────────
 
 model Customer {
+  invoices     Invoice[]
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name         String
   customerType String?   @map("customer_type")
@@ -396,9 +405,9 @@ model ProjectStage {
   sortOrder Int     @map("sort_order")
   isActive  Boolean @default(true) @map("is_active")
 
-  projects    Project[]
-  movesFrom   ProjectStageHistory[] @relation("ProjectStageHistoryFrom")
-  movesTo     ProjectStageHistory[] @relation("ProjectStageHistoryTo")
+  projects  Project[]
+  movesFrom ProjectStageHistory[] @relation("ProjectStageHistoryFrom")
+  movesTo   ProjectStageHistory[] @relation("ProjectStageHistoryTo")
 
   @@map("project_stages")
 }
@@ -424,23 +433,30 @@ model ProjectStageHistory {
 }
 
 model Project {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  reference       String    @unique
+  milestones      ProjectMilestone[]
+  documents       Document[]
+  stockMovements  StockMovement[]
+  invoices        Invoice[]
+  expenses        Expense[]
+  handover        ProjectHandover?
+  afterSalesNotes AfterSalesNote[]
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference       String             @unique
   name            String
   description     String?
-  customerId      String    @map("customer_id") @db.Uuid
-  buildingId      String    @map("building_id") @db.Uuid
-  stageId         String    @map("stage_id") @db.Uuid
-  status          String    @default("active")
-  startDate       DateTime? @map("start_date") @db.Date
-  expectedEndDate DateTime? @map("expected_end_date") @db.Date
-  contractValue   Decimal?  @map("contract_value") @db.Decimal(14, 3)
-  currency        String    @default("TND")
-  completedAt     DateTime? @map("completed_at") @db.Timestamptz
-  createdById     String?   @map("created_by") @db.Uuid
-  archivedAt      DateTime? @map("archived_at") @db.Timestamptz
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  customerId      String             @map("customer_id") @db.Uuid
+  buildingId      String             @map("building_id") @db.Uuid
+  stageId         String             @map("stage_id") @db.Uuid
+  status          String             @default("active")
+  startDate       DateTime?          @map("start_date") @db.Date
+  expectedEndDate DateTime?          @map("expected_end_date") @db.Date
+  contractValue   Decimal?           @map("contract_value") @db.Decimal(14, 3)
+  currency        String             @default("TND")
+  completedAt     DateTime?          @map("completed_at") @db.Timestamptz
+  createdById     String?            @map("created_by") @db.Uuid
+  archivedAt      DateTime?          @map("archived_at") @db.Timestamptz
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
   customer              Customer                      @relation(fields: [customerId], references: [id])
   building              Building                      @relation(fields: [buildingId, customerId], references: [id, customerId])
@@ -460,25 +476,27 @@ model Project {
 }
 
 model Elevator {
-  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  reference          String    @unique
-  serialNumber       String?   @map("serial_number")
-  buildingId         String    @map("building_id") @db.Uuid
-  projectId          String?   @map("project_id") @db.Uuid
-  elevatorType       String?   @map("elevator_type")
+  documents          Document[]
+  stockMovements     StockMovement[]
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference          String          @unique
+  serialNumber       String?         @map("serial_number")
+  buildingId         String          @map("building_id") @db.Uuid
+  projectId          String?         @map("project_id") @db.Uuid
+  elevatorType       String?         @map("elevator_type")
   manufacturer       String?
   model              String?
-  capacityKg         Int?      @map("capacity_kg")
-  capacityPassengers Int?      @map("capacity_passengers")
-  floorsServed       Int?      @map("floors_served")
-  speedMps           Decimal?  @map("speed_mps") @db.Decimal(4, 2)
-  installationDate   DateTime? @map("installation_date") @db.Date
-  warrantyStart      DateTime? @map("warranty_start") @db.Date
-  warrantyEnd        DateTime? @map("warranty_end") @db.Date
-  specifications     Json      @default("{}")
-  status             String    @default("planned")
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  capacityKg         Int?            @map("capacity_kg")
+  capacityPassengers Int?            @map("capacity_passengers")
+  floorsServed       Int?            @map("floors_served")
+  speedMps           Decimal?        @map("speed_mps") @db.Decimal(4, 2)
+  installationDate   DateTime?       @map("installation_date") @db.Date
+  warrantyStart      DateTime?       @map("warranty_start") @db.Date
+  warrantyEnd        DateTime?       @map("warranty_end") @db.Date
+  specifications     Json            @default("{}")
+  status             String          @default("planned")
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
   building            Building                 @relation(fields: [buildingId], references: [id])
   project             Project?                 @relation(fields: [projectId], references: [id])
@@ -520,6 +538,8 @@ model ProjectAssignment {
 
   @@unique([projectId, userId, assignmentRole], where: raw("ended_at IS NULL"))
   @@index([userId], where: raw("ended_at IS NULL"))
+  // The work history of a person: current and past assignments, newest first.
+  @@index([userId, assignedAt(sort: Desc)], map: "project_assignments_user_history_idx")
   @@index([projectId])
   @@map("project_assignments")
 }
@@ -659,6 +679,7 @@ model ProjectCompletionSubmission {
   @@unique([projectId, submissionNo])
   @@unique([projectId], where: raw("status = 'pending_review'"), map: "project_completion_one_pending")
   @@unique([projectId], where: raw("status = 'approved'"), map: "project_completion_one_approved")
+  @@index([submittedById])
   @@map("project_completion_submissions")
 }
 
@@ -738,10 +759,10 @@ model MaintenanceRequest {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   contract    MaintenanceContract? @relation(fields: [contractId], references: [id])
-  customer    Customer @relation(fields: [customerId], references: [id])
-  building    Building @relation(fields: [buildingId, customerId], references: [id, customerId])
-  elevator    Elevator @relation(fields: [elevatorId, buildingId], references: [id, buildingId])
-  submittedBy User     @relation("MaintenanceRequestSubmittedBy", fields: [submittedById], references: [id])
+  customer    Customer             @relation(fields: [customerId], references: [id])
+  building    Building             @relation(fields: [buildingId, customerId], references: [id, customerId])
+  elevator    Elevator             @relation(fields: [elevatorId, buildingId], references: [id, buildingId])
+  submittedBy User                 @relation("MaintenanceRequestSubmittedBy", fields: [submittedById], references: [id])
 
   attachments     MaintenanceRequestAttachment[]
   messages        MaintenanceRequestMessage[]
@@ -816,21 +837,22 @@ model MaintenanceEvent {
 // One visit to the elevator: the work order. Created when the appointment is
 // confirmed. The elevator, building and customer come from the request.
 model MaintenanceIntervention {
-  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  reference            String    @unique
-  requestId            String    @map("request_id") @db.Uuid
-  parentInterventionId String?   @map("parent_intervention_id") @db.Uuid
+  stockMovements       StockMovement[]
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference            String          @unique
+  requestId            String          @map("request_id") @db.Uuid
+  parentInterventionId String?         @map("parent_intervention_id") @db.Uuid
   // The confirmed appointment, distinct from the request's preferred date.
-  scheduledDate        DateTime  @map("scheduled_date") @db.Date
-  scheduledTime        DateTime? @map("scheduled_time") @db.Time(0)
+  scheduledDate        DateTime        @map("scheduled_date") @db.Date
+  scheduledTime        DateTime?       @map("scheduled_time") @db.Time(0)
   instructions         String?
-  priority             String    @default("normal")
-  status               String    @default("scheduled")
-  startedAt            DateTime? @map("started_at") @db.Timestamptz
-  endedAt              DateTime? @map("ended_at") @db.Timestamptz
-  createdById          String    @map("created_by") @db.Uuid
-  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  priority             String          @default("normal")
+  status               String          @default("scheduled")
+  startedAt            DateTime?       @map("started_at") @db.Timestamptz
+  endedAt              DateTime?       @map("ended_at") @db.Timestamptz
+  createdById          String          @map("created_by") @db.Uuid
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
   request   MaintenanceRequest        @relation(fields: [requestId], references: [id])
   parent    MaintenanceIntervention?  @relation("InterventionFollowUp", fields: [parentInterventionId], references: [id])
@@ -920,6 +942,7 @@ model MaintenanceInterventionReport {
   photos       MaintenanceInterventionPhoto[]
 
   @@unique([interventionId, versionNo])
+  @@index([submittedById])
   @@map("maintenance_intervention_reports")
 }
 
@@ -1024,4 +1047,326 @@ model MaintenanceContractElevator {
   @@id([contractId, elevatorId])
   @@index([elevatorId])
   @@map("maintenance_contract_elevators")
+}
+
+// ───────────── Milestones (P3-002) ─────────────
+
+// A step of a project with an optional date. The progress of a project is the
+// share of its milestones that are done.
+model ProjectMilestone {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String    @map("project_id") @db.Uuid
+  title     String
+  dueDate   DateTime? @map("due_date") @db.Date
+  position  Int       @default(0)
+  doneAt    DateTime? @map("done_at") @db.Timestamptz
+  doneById  String?   @map("done_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@index([projectId, position])
+  @@map("project_milestones")
+}
+
+// ───────────── Documents (Module I, P3-008) ─────────────
+
+// A stored file filed under a project or an elevator. Who may open it follows
+// the record it is linked to.
+model Document {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fileId       String    @map("file_id") @db.Uuid
+  title        String
+  category     String
+  projectId    String?   @map("project_id") @db.Uuid
+  elevatorId   String?   @map("elevator_id") @db.Uuid
+  uploadedById String    @map("uploaded_by") @db.Uuid
+  removedAt    DateTime? @map("removed_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  file       File      @relation(fields: [fileId], references: [id])
+  project    Project?  @relation(fields: [projectId], references: [id])
+  elevator   Elevator? @relation(fields: [elevatorId], references: [id])
+  uploadedBy User      @relation("DocumentUploadedBy", fields: [uploadedById], references: [id])
+
+  @@index([projectId])
+  @@index([elevatorId])
+  @@index([fileId])
+  @@map("documents")
+}
+
+// ───────────── Suppliers and inventory (Module F) ─────────────
+
+model Supplier {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  contactName String?   @map("contact_name")
+  phone       String?
+  email       String?
+  address     String?
+  taxId       String?   @map("tax_id")
+  notes       String?
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  items     InventoryItem[]
+  purchases Purchase[]
+  expenses  Expense[]
+
+  @@map("suppliers")
+}
+
+// Quantity on hand per item and place: the sum of the movements, kept by a
+// database trigger on every new movement and never written by the application.
+// It exists so that a stock list does not add up every movement ever recorded.
+model StockLevel {
+  itemId     String  @map("item_id") @db.Uuid
+  locationId String  @map("location_id") @db.Uuid
+  quantity   Decimal @default(0) @db.Decimal(14, 3)
+
+  item     InventoryItem @relation(fields: [itemId], references: [id])
+  location StockLocation @relation(fields: [locationId], references: [id])
+
+  @@id([itemId, locationId])
+  @@map("stock_levels")
+}
+
+model StockLocation {
+  levels    StockLevel[]
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  movements StockMovement[]
+
+  @@map("stock_locations")
+}
+
+model InventoryItem {
+  levels      StockLevel[]
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sku         String    @unique
+  name        String
+  unit        String    @default("piece")
+  category    String?
+  // Below this quantity (all locations together) the item shows as low.
+  minQuantity Decimal   @default(0) @map("min_quantity") @db.Decimal(14, 3)
+  supplierId  String?   @map("supplier_id") @db.Uuid
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  supplier  Supplier?       @relation(fields: [supplierId], references: [id])
+  movements StockMovement[]
+
+  @@map("inventory_items")
+}
+
+// One line per change of stock, never edited: the quantity on hand is the sum
+// of the lines. In: purchase, return, adjustment up, transfer in. Out
+// (negative): project allocation, intervention use, adjustment down, transfer out.
+model StockMovement {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itemId         String   @map("item_id") @db.Uuid
+  locationId     String   @map("location_id") @db.Uuid
+  kind           String
+  quantity       Decimal  @db.Decimal(14, 3)
+  unitCost       Decimal? @map("unit_cost") @db.Decimal(14, 3)
+  purchaseId     String?  @map("purchase_id") @db.Uuid
+  projectId      String?  @map("project_id") @db.Uuid
+  elevatorId     String?  @map("elevator_id") @db.Uuid
+  interventionId String?  @map("intervention_id") @db.Uuid
+  note           String?
+  actorId        String   @map("actor_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  item         InventoryItem            @relation(fields: [itemId], references: [id])
+  location     StockLocation            @relation(fields: [locationId], references: [id])
+  purchase     Purchase?                @relation(fields: [purchaseId], references: [id])
+  project      Project?                 @relation(fields: [projectId], references: [id])
+  elevator     Elevator?                @relation(fields: [elevatorId], references: [id])
+  intervention MaintenanceIntervention? @relation(fields: [interventionId], references: [id])
+  actor        User                     @relation("StockMovementActor", fields: [actorId], references: [id])
+
+  @@index([itemId, locationId])
+  @@index([createdAt(sort: Desc)])
+  @@index([projectId])
+  @@index([elevatorId])
+  @@index([purchaseId])
+  @@map("stock_movements")
+}
+
+model Purchase {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference    String   @unique
+  supplierId   String   @map("supplier_id") @db.Uuid
+  purchaseDate DateTime @map("purchase_date") @db.Date
+  total        Decimal  @db.Decimal(14, 3)
+  note         String?
+  createdById  String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  supplier  Supplier        @relation(fields: [supplierId], references: [id])
+  movements StockMovement[]
+
+  @@index([supplierId])
+  @@index([purchaseDate(sort: Desc)])
+  @@map("purchases")
+}
+
+// ───────────── Finance (Module G) ─────────────
+
+model Invoice {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference    String    @unique
+  customerId   String    @map("customer_id") @db.Uuid
+  projectId    String?   @map("project_id") @db.Uuid
+  issueDate    DateTime  @map("issue_date") @db.Date
+  dueDate      DateTime? @map("due_date") @db.Date
+  currency     String    @default("TND")
+  // draft, issued, cancelled. "Paid" is derived from the payments.
+  status       String    @default("draft")
+  subtotal     Decimal   @db.Decimal(14, 3)
+  taxTotal     Decimal   @map("tax_total") @db.Decimal(14, 3)
+  total        Decimal   @db.Decimal(14, 3)
+  notes        String?
+  cancelReason String?   @map("cancel_reason")
+  createdById  String    @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer Customer      @relation(fields: [customerId], references: [id])
+  project  Project?      @relation(fields: [projectId], references: [id])
+  lines    InvoiceLine[]
+  payments Payment[]
+
+  @@index([customerId])
+  @@index([projectId])
+  @@index([status, issueDate(sort: Desc)])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId   String  @map("invoice_id") @db.Uuid
+  position    Int
+  description String
+  quantity    Decimal @db.Decimal(12, 3)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(14, 3)
+  taxRate     Decimal @map("tax_rate") @db.Decimal(5, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(14, 3)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId, position])
+  @@map("invoice_lines")
+}
+
+model Payment {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId    String   @map("invoice_id") @db.Uuid
+  paidOn       DateTime @map("paid_on") @db.Date
+  amount       Decimal  @db.Decimal(14, 3)
+  method       String
+  reference    String?
+  note         String?
+  recordedById String   @map("recorded_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
+  @@map("payments")
+}
+
+// A supplier invoice (with a supplier) or another expense. With a project it
+// counts against that project; without one it is an operational expense.
+model Expense {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplierId     String?   @map("supplier_id") @db.Uuid
+  documentNumber String?   @map("document_number")
+  projectId      String?   @map("project_id") @db.Uuid
+  category       String
+  description    String
+  amount         Decimal   @db.Decimal(14, 3)
+  currency       String    @default("TND")
+  expenseDate    DateTime  @map("expense_date") @db.Date
+  dueDate        DateTime? @map("due_date") @db.Date
+  paidOn         DateTime? @map("paid_on") @db.Date
+  recordedById   String    @map("recorded_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  supplier Supplier? @relation(fields: [supplierId], references: [id])
+  project  Project?  @relation(fields: [projectId], references: [id])
+
+  @@index([projectId])
+  @@index([supplierId])
+  @@index([expenseDate(sort: Desc)])
+  @@map("expenses")
+}
+
+// ───────────── Handover and after-sales (P6-009) ─────────────
+
+// The handover of a completed project to its customer: once per project.
+model ProjectHandover {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId      String    @unique @map("project_id") @db.Uuid
+  handoverDate   DateTime  @map("handover_date") @db.Date
+  receivedByName String    @map("received_by_name")
+  receivedByRole String?   @map("received_by_role")
+  warrantyStart  DateTime? @map("warranty_start") @db.Date
+  warrantyEnd    DateTime? @map("warranty_end") @db.Date
+  notes          String?
+  recordedById   String    @map("recorded_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@map("project_handovers")
+}
+
+// What happened with the customer after the handover (a call, a visit, a claim).
+model AfterSalesNote {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  body        String
+  createdById String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  project   Project @relation(fields: [projectId], references: [id])
+  createdBy User    @relation("AfterSalesNoteAuthor", fields: [createdById], references: [id])
+
+  @@index([projectId, createdAt(sort: Desc)])
+  @@map("after_sales_notes")
+}
+
+// Emails waiting to be sent, one per notification (NTF-05). Written in the
+// transaction of the notification; sent afterwards by the job loop.
+model EmailOutbox {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  toAddress     String    @map("to_address")
+  subject       String
+  body          String
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([sentAt, nextAttemptAt])
+  @@map("email_outbox")
+}
+model EmailConfig {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  smtpHost  String   @map("smtp_host")
+  smtpPort  Int      @map("smtp_port")
+  smtpUser  String?  @map("smtp_user")
+  smtpPass  String?  @map("smtp_pass")
+  mailFrom  String   @map("mail_from")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  @@map("email_config")
 }

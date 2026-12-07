@@ -81,6 +81,31 @@ export async function openFile(ctx: AccessContext, fileId: string) {
   };
 }
 
+const THUMBNAIL_EDGE = 480;
+
+// The small copy of a photo, for galleries (X-007): at most 480 pixels on its
+// longer side, WebP. Made the first time it is asked for and kept in storage
+// next to the original, so photos stored before this existed get one too.
+async function thumbnailOf(storageKey: string): Promise<Buffer> {
+  const storage = getStorage();
+  const key = `t/${storageKey}`;
+  try {
+    return await storage.get(key);
+  } catch {
+    // Not made yet.
+  }
+  const original = await storage.get(storageKey);
+  const { default: sharp } = await import("sharp");
+  const small = await sharp(original)
+    .autoOrient()
+    .resize(THUMBNAIL_EDGE, THUMBNAIL_EDGE, { fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 72 })
+    .toBuffer();
+  // Another request may have stored it a moment ago: the copy is the same.
+  await storage.put(key, small).catch(() => undefined);
+  return small;
+}
+
 const notFound = () => new Response("Not found", { status: 404 });
 
 // The answer to a download. A stored file never changes, so its checksum is
@@ -88,7 +113,7 @@ const notFound = () => new Response("Not found", { status: 404 });
 // and is answered "unchanged" (304) without the content being read or sent.
 // "no-cache" makes the browser ask every time, so access is checked on every
 // request and nothing is shown from a cache after access is lost.
-export async function serveFile(ctx: AccessContext, fileId: string, ifNoneMatch: string | null): Promise<Response> {
+export async function serveFile(ctx: AccessContext, fileId: string, ifNoneMatch: string | null, small = false): Promise<Response> {
   let file: Awaited<ReturnType<typeof readableFile>>;
   try {
     file = await readableFile(ctx, fileId);
@@ -96,17 +121,19 @@ export async function serveFile(ctx: AccessContext, fileId: string, ifNoneMatch:
     if (error instanceof NotFoundError) return notFound();
     throw error;
   }
-  const etag = `"${file.sha256}"`;
+  // The small copy exists for photos only; a document is always sent whole.
+  const asThumbnail = small && file.mimeType.startsWith("image/");
+  const etag = asThumbnail ? `"${file.sha256}-s"` : `"${file.sha256}"`;
   const caching = { ETag: etag, "Cache-Control": "private, no-cache" };
   const known = (ifNoneMatch ?? "").split(",").map((value) => value.trim().replace("W/", ""));
   if (known.includes(etag)) return new Response(null, { status: 304, headers: caching });
 
-  const bytes = await getStorage().get(file.storageKey);
+  const bytes = asThumbnail ? await thumbnailOf(file.storageKey) : await getStorage().get(file.storageKey);
   return new Response(new Uint8Array(bytes), {
     headers: {
       ...caching,
-      "Content-Type": file.mimeType,
-      "Content-Length": String(file.sizeBytes),
+      "Content-Type": asThumbnail ? "image/webp" : file.mimeType,
+      "Content-Length": String(bytes.length),
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
       "X-Content-Type-Options": "nosniff",
     },

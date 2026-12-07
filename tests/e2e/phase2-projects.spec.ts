@@ -30,10 +30,10 @@ test("a visitor without a session cannot open projects or customers", async ({ p
 
 test("an administrator records a customer and its building", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("link", { name: "Clients & Buildings" }).first().click();
+  await page.getByRole("link", { name: "Clients & buildings" }).first().click();
   await expect(page.getByRole("heading", { name: "No customers yet" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Add a customer" }).click();
+  await page.getByRole("link", { name: "Add a client" }).click();
   await page.getByLabel("Customer name").fill("Royal Palace Hotel");
   await choose(page, "Type", "Hotel or resort");
   await page.getByLabel("City").fill("Tunis");

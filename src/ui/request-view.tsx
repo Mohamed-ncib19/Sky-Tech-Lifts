@@ -1,16 +1,17 @@
+"use client";
+
 import type { ReactNode } from "react";
-import { REQUEST_CATEGORIES, type RequestCategory, type RequestUrgency } from "@/domain/maintenance-request";
+import { type RequestCategory, type RequestUrgency } from "@/domain/maintenance-request";
+import { categoryLabel } from "@/i18n/dictionaries";
+import { usePreferences } from "@/i18n/client";
 import { EvidencePhoto } from "./completion-forms";
 import { Grid, HStack, Link, MetadataList, MetadataListItem, Text, VStack } from "./ds";
-import { formatDate } from "./format";
+import { formatDate, formatDateTime } from "./format";
 import { Panel } from "./kpi";
 import { StatusBadge } from "./status-badge";
 import { RecordRows } from "./work-lists";
 
-const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
-
-// What each step of a request is called on screen.
-const EVENT_LABEL: Record<string, string> = {
+const EVENT_LABEL_EN: Record<string, string> = {
   request_submitted: "Request submitted",
   inspection_planned: "Visit planned by the company",
   request_approved: "Request approved",
@@ -20,12 +21,30 @@ const EVENT_LABEL: Record<string, string> = {
   appointment_confirmed: "Appointment confirmed",
   appointment_rescheduled: "Appointment moved",
   intervention_assigned: "Visit assigned",
-  intervention_reassigned: "Visit given to someone else",
+  intervention_reassigned: "Visit reassigned",
   intervention_started: "Visit started",
   report_submitted: "Report sent",
   report_returned: "Report returned",
   intervention_completed: "Visit completed",
   follow_up_planned: "Follow-up visit planned",
+};
+
+const EVENT_LABEL_FR: Record<string, string> = {
+  request_submitted: "Demande envoyée",
+  inspection_planned: "Visite planifiée par l'entreprise",
+  request_approved: "Demande approuvée",
+  request_rejected: "Demande refusée",
+  info_requested: "Précisions demandées",
+  client_replied: "Réponse du client",
+  appointment_confirmed: "Rendez-vous confirmé",
+  appointment_rescheduled: "Rendez-vous déplacé",
+  intervention_assigned: "Visite assignée",
+  intervention_reassigned: "Visite réassignée",
+  intervention_started: "Intervention démarrée",
+  report_submitted: "Rapport envoyé",
+  report_returned: "Rapport renvoyé",
+  intervention_completed: "Intervention terminée",
+  follow_up_planned: "Visite de suivi planifiée",
 };
 
 export type RequestMessage = { id: string; body: string; at: Date; authorName: string | null; fromClient: boolean };
@@ -43,18 +62,16 @@ export type RequestDetail = {
   elevatorReference: string;
   elevatorType: string | null;
   submittedByName: string | null;
-  // The company planned this visit itself (under a contract): nobody asked for it.
   plannedByCompany?: boolean;
   attachments: { fileId: string; name: string; mimeType: string }[];
   events: { id: string; type: string; at: Date; actorName: string | null; note?: string | null }[];
-  // The confirmed appointment, when there is one. A fact of its own next to the preferred date.
   appointment?: { date: Date; time: string | null } | null;
   messages: RequestMessage[];
 };
 
-// Questions and answers between the company and the client, oldest first.
-// An employee's name is absent on the client's side: "Our team" stands for it.
 export function MessageRows({ label, messages }: { label: string; messages: RequestMessage[] }) {
+  const { locale } = usePreferences();
+  const fr = locale === "fr";
   return (
     <RecordRows
       label={label}
@@ -63,7 +80,8 @@ export function MessageRows({ label, messages }: { label: string; messages: Requ
         title: <Text>{message.body}</Text>,
         detail: (
           <Text type="supporting" color="secondary">
-            {message.authorName ?? (message.fromClient ? "Client" : "Our team")}, {dateTime.format(message.at)}
+            {message.authorName ?? (message.fromClient ? (fr ? "Client" : "Client") : fr ? "Notre équipe" : "Our team")},{" "}
+            {formatDateTime(message.at, locale)}
           </Text>
         ),
       }))}
@@ -72,8 +90,6 @@ export function MessageRows({ label, messages }: { label: string; messages: Requ
 }
 
 // One maintenance request: its state, what was asked, the files, what happened.
-// The same view serves the client and the administration; the status wording
-// differs and is passed in.
 export function RequestView({
   request,
   status,
@@ -82,29 +98,43 @@ export function RequestView({
   children,
 }: {
   request: RequestDetail;
-  // Key of the status in the status badge ("client.…" or "request.…").
   status: string;
   showCustomer?: boolean;
-  // Extra blocks under "What happened" (internal notes, for the administration).
   aside?: ReactNode;
-  // Messages above the details (confirmation, what happens next).
   children?: ReactNode;
 }) {
+  const { locale, t } = usePreferences();
+  const fr = locale === "fr";
+  const eventLabels = fr ? EVENT_LABEL_FR : EVENT_LABEL_EN;
+
   const preferred = request.preferredTime
-    ? `${formatDate(request.preferredDate)}, around ${request.preferredTime}`
-    : formatDate(request.preferredDate);
+    ? `${formatDate(request.preferredDate, locale)}, ${fr ? "vers" : "around"} ${request.preferredTime}`
+    : formatDate(request.preferredDate, locale);
   const details: [string, string][] = [
-    ...(showCustomer ? ([["Client", request.customerName]] as [string, string][]) : []),
-    ["Building", request.buildingName],
-    ["Elevator", [request.elevatorReference, request.elevatorType].filter(Boolean).join(", ")],
-    ["Category", REQUEST_CATEGORIES[request.category]],
-    ...(request.plannedByCompany ? [] : ([["Preferred date", preferred]] as [string, string][])),
+    ...(showCustomer ? ([[t("col.customer"), request.customerName]] as [string, string][]) : []),
+    [t("col.buildings"), request.buildingName],
+    [t("col.elevator"), [request.elevatorReference, request.elevatorType].filter(Boolean).join(", ")],
+    [fr ? "Catégorie" : "Category", categoryLabel(request.category, locale)],
+    ...(request.plannedByCompany ? [] : ([[t("col.askedFor"), preferred]] as [string, string][])),
     ...(request.appointment
-      ? ([["Appointment", request.appointment.time ? `${formatDate(request.appointment.date)} at ${request.appointment.time}` : formatDate(request.appointment.date)]] as [string, string][])
+      ? ([
+          [
+            t("col.appointment"),
+            request.appointment.time
+              ? `${formatDate(request.appointment.date, locale)} ${t("portal.atTime", { time: request.appointment.time })}`
+              : formatDate(request.appointment.date, locale),
+          ],
+        ] as [string, string][])
       : []),
     [
-      request.plannedByCompany ? "Planned" : "Submitted",
-      `${dateTime.format(request.createdAt)}${request.submittedByName ? ` by ${request.submittedByName}` : request.plannedByCompany ? " by our team" : ""}`,
+      request.plannedByCompany ? (fr ? "Planifiée" : "Planned") : fr ? "Envoyée" : "Submitted",
+      `${formatDateTime(request.createdAt, locale)}${
+        request.submittedByName
+          ? ` ${fr ? "par" : "by"} ${request.submittedByName}`
+          : request.plannedByCompany
+            ? ` ${fr ? "par notre équipe" : "by our team"}`
+            : ""
+      }`,
     ],
   ];
 
@@ -117,7 +147,18 @@ export function RequestView({
       {children}
       <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4} align="start">
         <VStack gap={4}>
-          <Panel title={request.plannedByCompany ? "What is planned" : "What was asked"} isRegion regionLabel="What was asked">
+          <Panel
+            title={
+              request.plannedByCompany
+                ? fr
+                  ? "Intervention prévue"
+                  : "What is planned"
+                : fr
+                  ? "Demande du client"
+                  : "What was asked"
+            }
+            isRegion
+            regionLabel="What was asked">
             <Text>{request.description}</Text>
             <MetadataList>
               {details.map(([label, value]) => (
@@ -128,12 +169,12 @@ export function RequestView({
             </MetadataList>
           </Panel>
           {request.messages.length > 0 ? (
-            <Panel title="Questions and answers" isRegion>
-              <MessageRows label="Questions and answers" messages={request.messages} />
+            <Panel title={fr ? "Questions et réponses" : "Questions and answers"} isRegion>
+              <MessageRows label={fr ? "Questions et réponses" : "Questions and answers"} messages={request.messages} />
             </Panel>
           ) : null}
           {request.attachments.length > 0 ? (
-            <Panel title="Photos and documents" isRegion>
+            <Panel title={fr ? "Photos et documents" : "Photos and documents"} isRegion>
               <HStack gap={4} wrap="wrap" vAlign="start">
                 {request.attachments.map((file) =>
                   file.mimeType.startsWith("image/") ? (
@@ -149,23 +190,23 @@ export function RequestView({
           ) : null}
         </VStack>
         <VStack gap={4}>
-        <Panel title="What happened" isRegion>
-          <RecordRows
-            label="Steps of this request"
-            rows={request.events.map((event) => ({
-              id: event.id,
-              title: EVENT_LABEL[event.type] ?? event.type,
-              detail: (
-                <Text type="supporting" color="secondary">
-                  {dateTime.format(event.at)}
-                  {event.actorName ? `, ${event.actorName}` : ""}
-                  {event.note ? `. ${event.note}` : ""}
-                </Text>
-              ),
-            }))}
-          />
-        </Panel>
-        {aside}
+          <Panel title={fr ? "Historique de la demande" : "What happened"} isRegion>
+            <RecordRows
+              label={fr ? "Étapes de la demande" : "Steps of this request"}
+              rows={request.events.map((event) => ({
+                id: event.id,
+                title: eventLabels[event.type] ?? event.type,
+                detail: (
+                  <Text type="supporting" color="secondary">
+                    {formatDateTime(event.at, locale)}
+                    {event.actorName ? `, ${event.actorName}` : ""}
+                    {event.note ? `. ${event.note}` : ""}
+                  </Text>
+                ),
+              }))}
+            />
+          </Panel>
+          {aside}
         </VStack>
       </Grid>
     </VStack>

@@ -42,3 +42,4 @@ export {
   submitMaintenanceRequest,
   type SubmitRequestInput,
 } from "./requests";
+export { summarizeVisitsOf } from "./work-history";

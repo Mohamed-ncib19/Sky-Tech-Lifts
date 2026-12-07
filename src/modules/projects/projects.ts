@@ -394,6 +394,8 @@ export async function getElevator(ctx: AccessContext, elevatorId: string) {
       capacityKg: true,
       capacityPassengers: true,
       floorsServed: true,
+      speedMps: true,
+      specifications: true,
       installationDate: true,
       warrantyStart: true,
       warrantyEnd: true,
@@ -403,9 +405,11 @@ export async function getElevator(ctx: AccessContext, elevatorId: string) {
     },
   });
   if (!row) throw new NotFoundError();
-  const { building, project, ...elevator } = row;
+  const { building, project, speedMps, specifications, ...elevator } = row;
   return {
     ...elevator,
+    speedMps: speedMps?.toString() ?? null,
+    specifications: Object.entries((specifications ?? {}) as Record<string, unknown>).map(([name, value]) => ({ name, value: String(value) })),
     buildingName: building.name,
     buildingAddress: [building.address, building.city].filter(Boolean).join(", ") || null,
     customerId: building.customer.id,

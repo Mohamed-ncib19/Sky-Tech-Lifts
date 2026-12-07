@@ -1,40 +1,41 @@
 import type { Metadata } from "next";
+import { getTranslator } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listCustomers } from "@/modules/customers";
-import { DataTable } from "@/ui/data-table";
-import { Button, Card, Link, Text, VStack } from "@/ui/ds";
+import { DataTable, TableRegion } from "@/ui/data-table";
+import { Button, Link, Text, VStack } from "@/ui/ds";
 import { EmptyState } from "@/ui/kpi";
 import { CUSTOMER_TYPES } from "@/ui/record-forms";
 import { Page } from "@/ui/shell";
 import { orNotFound } from "../form-helpers";
 
-export const metadata: Metadata = { title: "Clients & Buildings" };
+export const metadata: Metadata = { title: "Clients & buildings" };
 
 export default async function CustomersPage() {
-  const session = await requireArea("admin");
+  const [session, { t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   const customers = await orNotFound(listCustomers(session.ctx));
 
   return (
     <Page
-      title="Clients & Buildings"
-      actions={<Button label="Add a customer" href="/admin/customers/new" variant="primary" />}>
+      title={t("pages.customers.title")}
+      actions={<Button label={t("pages.customers.new")} href="/admin/customers/new" variant="primary" />}>
       {customers.length === 0 ? (
         <EmptyState
-          title="No customers yet"
-          description="Add a customer here, or create one together with its first project."
-          actionLabel="New project"
+          title={t("pages.customers.emptyTitle")}
+          description={t("pages.customers.emptyDesc")}
+          actionLabel={t("pages.projects.new")}
           actionHref="/admin/projects/new"
         />
       ) : (
-        <Card>
+        <TableRegion label={t("pages.customers.title")}>
           <DataTable
-            label="Customers"
+            label={t("pages.customers.title")}
             columns={[
-              { key: "customer", header: "Customer" },
-              { key: "type", header: "Type" },
-              { key: "city", header: "City" },
-              { key: "buildings", header: "Buildings", align: "end" },
-              { key: "projects", header: "Projects", align: "end" },
+              { key: "customer", header: t("col.customer"), grow: 2, minWidth: 200 },
+              { key: "type", header: t("col.type"), minWidth: 130 },
+              { key: "city", header: t("col.city"), minWidth: 130 },
+              { key: "buildings", header: t("col.buildings"), align: "end", minWidth: 100 },
+              { key: "projects", header: t("col.projects"), align: "end", minWidth: 100 },
             ]}
             rows={customers.map((customer) => ({
               id: customer.id,
@@ -56,7 +57,7 @@ export default async function CustomersPage() {
               },
             }))}
           />
-        </Card>
+        </TableRegion>
       )}
     </Page>
   );

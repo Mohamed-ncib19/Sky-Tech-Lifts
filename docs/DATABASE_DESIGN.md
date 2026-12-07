@@ -570,3 +570,26 @@ Concurrent reviews of the same item are prevented by locking the submission or r
 7. Seed: roles, permissions, default role-permission matrix, default evidence categories, first Super Admin
 
 Triggers and partial indexes ship in the same migration as the tables they protect.
+
+## 13. Business modules (2026-12-06, not covered by tests)
+
+Migrations `20261206090000_work_history_indexes` (three indexes for the work history) and `20261206100000_business_modules`.
+
+| Table | Module | Holds |
+|---|---|---|
+| `project_milestones` | projects | Title, expected date, done at and by. |
+| `project_handovers` | projects | One per project: date, who received it, warranty dates, notes. |
+| `after_sales_notes` | projects | Free notes after the handover, with their author. |
+| `documents` | documents | A stored file filed under one project or one elevator (check `documents_linked`), with a kind. |
+| `suppliers` | inventory | Name and contact; archived, never deleted. |
+| `stock_locations` | inventory | Places that hold stock; "Main warehouse" is created by the migration. |
+| `inventory_items` | inventory | Code (unique), name, unit, minimum to keep, usual supplier. |
+| `stock_movements` | inventory | Append-only (trigger `forbid_update_delete`), quantity never zero. Kinds: purchase, allocation, intervention_use, adjustment, transfer. The quantity of an item is the sum of its movements. |
+| `purchases` | inventory | Reference `PO-YYYY-NNNN`, supplier, date, total. |
+| `invoices`, `invoice_lines` | finance | Reference `INV-YYYY-NNNN`, customer, optional project, status (draft, issued, cancelled), totals in `Decimal(14,3)`. |
+| `payments` | finance | Amount above zero, method, date, against one invoice. |
+| `expenses` | finance | Amount above zero, category, optional supplier and project, paid on. |
+| `stock_levels` | inventory | Quantity per item and place, kept by the trigger `stock_movements_apply_level` (migration `20261206120000`); read by the stock list, never written by the application. |
+| `email_outbox` | notifications | Emails waiting to be sent: address, subject, text, attempts, next attempt, sent at (migration `20261206110000`). `users.email_notifications` holds each person's choice. |
+
+Money is computed in whole thousandths (`src/domain/money.ts`); the "paid" and "overdue" states of an invoice are derived from its payments, not stored.

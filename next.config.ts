@@ -15,6 +15,26 @@ const nextConfig: NextConfig = {
   // final completion up to 20 (its form refuses more than 90 MB in total). The
   // files module still caps every file at 15 MB and checks its type.
   experimental: { serverActions: { bodySizeLimit: "100mb" } },
+  // Loaded by Node at run time, not bundled: the mail client, the image
+  // library (native code) and the S3 client.
+  serverExternalPackages: ["nodemailer", "sharp", "@aws-sdk/client-s3"],
+  poweredByHeader: false,
+  // Sent with every answer (P7-006). No content security policy yet: it needs
+  // a pass over every screen before it can be switched on without breaking one.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+          ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

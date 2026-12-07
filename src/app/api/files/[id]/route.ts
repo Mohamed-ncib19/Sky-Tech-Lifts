@@ -5,6 +5,7 @@ import { serveFile } from "@/modules/files";
 import "@/modules/tasks";
 import "@/modules/completions";
 import "@/modules/maintenance";
+import "@/modules/documents";
 
 // The only way file content leaves the server. Access is checked against the
 // record the file is attached to, on every request; a file the caller may not
@@ -16,5 +17,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/files
 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Not found", { status: 404 });
-  return serveFile(session.ctx, id, request.headers.get("if-none-match"));
+  // "?size=small" asks for the small copy of a photo (galleries).
+  const small = new URL(request.url).searchParams.get("size") === "small";
+  return serveFile(session.ctx, id, request.headers.get("if-none-match"), small);
 }

@@ -31,6 +31,8 @@ export const PERMISSIONS = {
   "maintenance.view_all": "View all maintenance requests, interventions and history",
   "maintenance.contract.manage": "Create and end maintenance contracts",
   "portal.access": "Use the client portal",
+  "document.upload": "File documents under projects and elevators",
+  "inventory.manage": "Manage suppliers, stock and purchases",
   "finance.view": "View financial records",
   "finance.manage": "Manage financial records",
   "audit.view": "View the audit log",
@@ -72,6 +74,8 @@ const ADMIN_PERMISSIONS: PermissionKey[] = [
   "maintenance.report.review",
   "maintenance.view_all",
   "maintenance.contract.manage",
+  "document.upload",
+  "inventory.manage",
   "audit.view",
 ];
 
@@ -85,8 +89,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, PermissionKey[]> = {
     "finance.manage",
   ],
   admin: ADMIN_PERMISSIONS,
-  project_manager: ["project.assign_own", "task.manage_own_projects", "task.execute", "task.review_own_projects"],
-  project_chief: ["task.execute", "completion.submit", "maintenance.execute"],
+  project_manager: ["project.assign_own", "task.manage_own_projects", "task.execute", "task.review_own_projects", "document.upload"],
+  project_chief: ["task.execute", "completion.submit", "maintenance.execute", "document.upload"],
   technician: ["task.execute", "maintenance.execute"],
   client: ["portal.access", "maintenance.request.submit"],
   finance: ["finance.view", "finance.manage"],
