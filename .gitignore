@@ -79,3 +79,6 @@ next-env.d.ts
 
 # local security audit output (not published)
 /WORKSPACE_AUDIT_REPORT.md
+
+# deployment descriptor (kept local)
+/railway.json
