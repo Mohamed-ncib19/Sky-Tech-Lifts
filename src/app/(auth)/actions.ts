@@ -1,5 +1,6 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppError } from "@/server/errors";
@@ -28,7 +29,7 @@ export async function loginAction(_previous: FormState, formData: FormData): Pro
   const requestHeaders = await headers();
   const ip = clientAddress(requestHeaders);
   // Twenty tries per address in fifteen minutes, whatever the account.
-  if (!allowAttempt(`login:${ip}`, 20, 15 * 60_000)) return { error: "Too many sign-in attempts from this network. Wait 15 minutes, then try again." };
+  if (!allowAttempt(`login:${ip}`, 20, 15 * 60_000)) return { error: await say("toast.err.tooManySignIns") };
   const result = await login({
     identifier: text(formData, "identifier"),
     password: text(formData, "password"),
@@ -56,15 +57,15 @@ export async function logoutAction() {
   redirect("/login");
 }
 
-function passwordsFrom(formData: FormData): { newPassword: string } | { error: string } {
+async function passwordsFrom(formData: FormData): Promise<{ newPassword: string } | { error: string }> {
   const newPassword = text(formData, "newPassword");
-  if (newPassword !== text(formData, "confirmPassword")) return { error: "The two passwords are not the same." };
+  if (newPassword !== text(formData, "confirmPassword")) return { error: await say("toast.err.passwordsDiffer") };
   return { newPassword };
 }
 
 export async function changePasswordAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession({ allowPendingPasswordChange: true });
-  const passwords = passwordsFrom(formData);
+  const passwords = await passwordsFrom(formData);
   if ("error" in passwords) return passwords;
   try {
     await changePassword({
@@ -86,8 +87,8 @@ async function setPasswordAndGoToLogin(
   formData: FormData,
 ): Promise<FormState> {
   // Guessing link tokens is pointless, but each try costs a password hash.
-  if (!allowAttempt(`token:${clientAddress(await headers())}`, 20, 15 * 60_000)) return { error: "Too many attempts from this network. Wait 15 minutes, then try again." };
-  const passwords = passwordsFrom(formData);
+  if (!allowAttempt(`token:${clientAddress(await headers())}`, 20, 15 * 60_000)) return { error: await say("toast.err.tooMany") };
+  const passwords = await passwordsFrom(formData);
   if ("error" in passwords) return passwords;
   try {
     await apply({ token, newPassword: passwords.newPassword });

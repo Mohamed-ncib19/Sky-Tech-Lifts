@@ -24,6 +24,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors"
 import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
+import { leadLink, leads } from "./leads";
 import { clientRecipientsOf } from "./recipients";
 import { mine, nameOf, person, startOfToday, timeOf, timeValue, whenText } from "./shared";
 
@@ -46,7 +47,7 @@ const myVisitSelect = {
   startedAt: true,
   endedAt: true,
   request: {
-    select: { id: true, reference: true, customer: { select: { name: true } }, building: { select: { name: true } } },
+    select: { id: true, reference: true, leadId: true, customer: { select: { name: true } }, building: { select: { name: true } } },
   },
 } satisfies Prisma.MaintenanceInterventionSelect;
 
@@ -224,6 +225,55 @@ export async function removeInterventionPhoto(ctx: AccessContext, photoId: strin
   });
 }
 
+// ── The client's signature ──
+
+const signatureSchema = z.object({
+  interventionId: id("Unknown visit."),
+  signerName: z.string().trim().min(1, "Write the name of the person who signs.").max(200),
+});
+
+// The client signs on the technician's phone at the end of the visit. The
+// drawn signature is kept as a PNG image with the draft report; signing again
+// replaces it. It is optional and frozen with the report when it is sent.
+export async function saveClientSignature(ctx: AccessContext, rawInput: z.input<typeof signatureSchema> & { image: Buffer }) {
+  const { image, ...fields } = rawInput;
+  const input = parseInput(signatureSchema, fields);
+  if (image.length === 0 || image.length > 2_000_000) throw new ValidationError("signature_invalid", "The signature could not be read. Sign again.");
+  const visit = await myVisit(prisma, ctx, input.interventionId);
+  const check = checkReportEdit(visit.status);
+  if (!check.ok) throw refused(check);
+  const file = await storeFile(ctx, { name: `signature-${visit.reference}.png`, bytes: image });
+  if (file.mimeType !== "image/png") throw new ValidationError("signature_invalid", "The signature could not be read. Sign again.");
+  await prisma.$transaction(async (tx) => {
+    const now = await myVisit(tx, ctx, visit.id);
+    const still = checkReportEdit(now.status);
+    if (!still.ok) throw refused(still);
+    const draft = await draftOf(tx, visit.id);
+    await tx.maintenanceInterventionReport.update({
+      where: { id: draft.id },
+      data: { signerName: input.signerName, signatureFileId: file.id, signedAt: new Date() },
+    });
+    await writeAudit(tx, {
+      actorId: ctx.userId,
+      action: "maintenance_report.signed",
+      entityType: "maintenance_intervention",
+      entityId: visit.id,
+      changes: { reference: visit.reference, signerName: input.signerName },
+    });
+  });
+}
+
+export async function clearClientSignature(ctx: AccessContext, interventionId: string) {
+  await prisma.$transaction(async (tx) => {
+    const visit = await myVisit(tx, ctx, interventionId);
+    const check = checkReportEdit(visit.status);
+    if (!check.ok) throw refused(check);
+    const draft = await draftOf(tx, visit.id);
+    await tx.maintenanceInterventionReport.update({ where: { id: draft.id }, data: { signerName: null, signatureFileId: null, signedAt: null } });
+    await writeAudit(tx, { actorId: ctx.userId, action: "maintenance_report.signature_cleared", entityType: "maintenance_intervention", entityId: visit.id });
+  });
+}
+
 // ── Sending ──
 
 // Saves what is given, then sends the report: it is frozen with its parts and
@@ -275,13 +325,15 @@ export async function submitReport(ctx: AccessContext, rawInput: z.input<typeof 
       entityId: visit.id,
       changes: { reference: visit.reference, version: draft.versionNo, outcome: draft.completionStatus },
     });
-    const reviewers = await listActiveUserIdsWithPermission(tx, "maintenance.report.review");
+    // The chief who leads the work approves it; without one, the administration.
+    const leadId = visit.request.leadId;
+    const reviewers = leadId ? [leadId] : await listActiveUserIdsWithPermission(tx, "maintenance.report.review");
     await notify(tx, {
       recipientIds: reviewers.filter((userId) => userId !== ctx.userId),
       type: "maintenance_report.submitted",
       title: `Report to validate: ${visit.reference}`,
       body: `${visit.request.customer.name}, ${visit.request.building.name}. ${REPORT_OUTCOMES[draft.completionStatus as ReportOutcome]}.`,
-      linkPath: `/admin/maintenance/${visit.request.id}`,
+      linkPath: leadId ? leadLink(visit.request.id) : `/admin/maintenance/${visit.request.id}`,
     });
   });
 }
@@ -298,9 +350,7 @@ const reviewSchema = z.object({
 });
 
 export async function reviewReport(ctx: AccessContext, rawInput: z.input<typeof reviewSchema>) {
-  if (ctx.userType !== "internal" || !can(ctx, "maintenance.report.review")) {
-    throw new ForbiddenError("You may not validate maintenance reports.");
-  }
+  if (ctx.userType !== "internal") throw new ForbiddenError("You may not validate maintenance reports.");
   const input = parseInput(reviewSchema, rawInput);
   const followUpTime = parsePreferredTime(input.followUpTime);
 
@@ -312,12 +362,16 @@ export async function reviewReport(ctx: AccessContext, rawInput: z.input<typeof 
         reference: true,
         status: true,
         priority: true,
-        request: { select: { id: true, reference: true, submittedById: true, building: { select: { name: true } } } },
+        request: { select: { id: true, reference: true, submittedById: true, leadId: true, building: { select: { name: true } } } },
         assignments: { where: { endedAt: null }, select: { assigneeId: true } },
         reports: { where: { status: "pending_validation" }, include: { parts: true } },
       },
     });
     if (!visit) throw new NotFoundError();
+    // The administration, or the chief who leads the work.
+    if (!can(ctx, "maintenance.report.review") && !leads(ctx, visit.request.leadId)) {
+      throw new ForbiddenError("You may not validate maintenance reports.");
+    }
     const report = visit.reports[0];
     const check = checkReportReview({
       status: visit.status,
@@ -480,6 +534,9 @@ const reportSelect = {
   completionStatus: true,
   submittedAt: true,
   submittedBy: person,
+  signerName: true,
+  signatureFileId: true,
+  signedAt: true,
   parts: { orderBy: { createdAt: "asc" }, select: { id: true, partName: true, partNumber: true, quantity: true, unit: true, note: true } },
   review: { select: { decision: true, reason: true, createdAt: true, reviewer: person, followUp: { select: { reference: true } } } },
 } satisfies Prisma.MaintenanceInterventionReportSelect;
@@ -535,6 +592,7 @@ async function versionsOf(interventionIds: string[]) {
     outcome: report.completionStatus as ReportOutcome | null,
     submittedAt: report.submittedAt,
     submittedByName: nameOf(report.submittedBy),
+    signature: report.signatureFileId ? { name: report.signerName!, fileId: report.signatureFileId, at: report.signedAt! } : null,
     parts: report.parts.map((part) => ({
       name: part.partName,
       number: part.partNumber,
@@ -625,6 +683,7 @@ export async function completedVisitsForClient(requestId: string) {
         workPerformed: report.workPerformed,
         recommendations: report.recommendations,
         outcome: report.outcome,
+        signature: report.signature,
         parts: report.parts.map(({ name, quantity, unit }) => ({ name, quantity, unit })),
         photos: report.photos
           .filter((photo) => photo.clientVisible)
@@ -668,6 +727,10 @@ export async function listReportsToValidate(ctx: AccessContext) {
   }));
 }
 
+// The visits of the work a chief leads.
+const ledBy = (ctx: AccessContext): Prisma.MaintenanceInterventionWhereInput[] =>
+  ctx.userType === "internal" && can(ctx, "maintenance.lead") ? [{ request: { leadId: ctx.userId } }] : [];
+
 // A photograph of a visit opens for the administration, for the person who
 // carries out the visit, and, once the report is validated, for the client of
 // that building when the photograph is meant for them.
@@ -681,7 +744,20 @@ registerFileAccessRule(async (ctx, fileId) => {
         }
       : can(ctx, "maintenance.report.review") || can(ctx, "maintenance.view_all") || can(ctx, "maintenance.request.review")
         ? {}
-        : { intervention: mine(ctx) };
+        : { intervention: { OR: [mine(ctx), ...ledBy(ctx)] } };
   const photo = await prisma.maintenanceInterventionPhoto.findFirst({ where: { fileId, ...where }, select: { id: true } });
   return photo !== null;
+});
+
+// The client's signature on a report: seen by the people who see the report,
+// and by the client once the visit is completed.
+registerFileAccessRule(async (ctx, fileId) => {
+  const where: Prisma.MaintenanceInterventionReportWhereInput =
+    ctx.userType === "client"
+      ? { status: "approved", intervention: { status: "completed", request: { building: clientBuildingScope(ctx) } } }
+      : can(ctx, "maintenance.report.review") || can(ctx, "maintenance.view_all") || can(ctx, "maintenance.request.review")
+        ? {}
+        : { intervention: { OR: [mine(ctx), ...ledBy(ctx)] } };
+  const report = await prisma.maintenanceInterventionReport.findFirst({ where: { signatureFileId: fileId, ...where }, select: { id: true } });
+  return report !== null;
 });

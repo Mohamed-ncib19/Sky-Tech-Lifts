@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { TASK_VIEWS, getTaskStatistics, listTaskFilterOptions, listTasks, type TaskView } from "@/modules/tasks";
 import { isUuid } from "@/server/validation";
@@ -13,7 +12,7 @@ import { TaskProgress } from "@/ui/task-progress";
 import { TaskTable } from "@/ui/task-table";
 import { orNotFound } from "../form-helpers";
 
-export const metadata: Metadata = { title: "Tasks" };
+export const generateMetadata = pageTitle("pages.tasks.title");
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 const uuid = (value: string | undefined) => (value && isUuid(value) ? value : undefined);
@@ -146,7 +145,7 @@ export default async function AdminTasksPage({ searchParams }: PageProps<"/admin
           />
         )
       ) : (
-        <TableRegion label={`${t("pages.tasks.title")} (${tasks.length})`}>
+        <TableRegion label={t("pages.tasks.title")} count={tasks.length}>
           <TaskTable label={t("pages.tasks.title")} tasks={tasks} area="admin" />
         </TableRegion>
       )}

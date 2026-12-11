@@ -1,10 +1,9 @@
-import type { Metadata } from "next";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireSession } from "@/modules/identity/session";
 import { AuthFrame } from "@/ui/auth-frame";
 import { ChangePasswordForm } from "./change-password-form";
 
-export const metadata: Metadata = { title: "Change password" };
+export const generateMetadata = pageTitle("auth.changePassword.title");
 
 export default async function ChangePasswordPage() {
   const [session, { t }] = await Promise.all([requireSession({ allowPendingPasswordChange: true }), getTranslator()]);

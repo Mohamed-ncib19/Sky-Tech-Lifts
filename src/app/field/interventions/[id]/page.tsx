@@ -1,15 +1,15 @@
-import type { Metadata } from "next";
 import {
   addPartAction,
   addVisitPhotosAction,
+  clearSignatureAction,
   removePartAction,
   removeVisitPhotoAction,
   reportAction,
+  signVisitAction,
   startVisitAction,
 } from "@/app/maintenance-actions";
-import { INTERVENTION_PRIORITIES } from "@/domain/maintenance-intervention";
-import { PHOTO_PHASES } from "@/domain/maintenance-report";
-import { REQUEST_CATEGORIES } from "@/domain/maintenance-request";
+import { categoryLabel, labelFor, priorityLabel, elevatorTypeLabel } from "@/i18n/dictionaries";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { getMyIntervention } from "@/modules/maintenance";
 import { ActionDialog } from "@/ui/action-dialog";
@@ -21,46 +21,52 @@ import { Panel } from "@/ui/kpi";
 import { PartForm, ReportForm, VisitPhotosForm } from "@/ui/report-forms";
 import { ReportBody, partText } from "@/ui/report-view";
 import { Page } from "@/ui/shell";
+import { SignaturePad } from "@/ui/signature-pad";
 import { StatusBadge } from "@/ui/status-badge";
 import { RecordRows } from "@/ui/work-lists";
 import { orNotFound } from "../../../admin/form-helpers";
 
-export const metadata: Metadata = { title: "Intervention" };
+export const generateMetadata = pageTitle("meta.visit");
 
-// One maintenance visit as the person who carries it out sees it (MEX-01..05):
-// the one step that comes next (start, write and send the report), then when
-// and where, what to do, and what the client reported.
+// One maintenance visit as the person who carries it out sees it (MEX-01..05),
+// on a phone first: the one step that comes next (start, write and send the
+// report), then when and where, what to do, and what the client reported.
 export default async function FieldInterventionPage({ params }: PageProps<"/field/interventions/[id]">) {
-  const session = await requireArea("field");
+  const [session, { locale, t }] = await Promise.all([requireArea("field"), getTranslator()]);
   const { id } = await params;
   const visit = await orNotFound(getMyIntervention(session.ctx, id));
-  const when = visit.scheduledTime ? `${formatDate(visit.scheduledDate)} at ${visit.scheduledTime}` : formatDate(visit.scheduledDate);
+  const date = (value: Date | null) => formatDate(value, locale);
+  const when = visit.scheduledTime ? t("ui.dateAtTime", { date: date(visit.scheduledDate), time: visit.scheduledTime }) : date(visit.scheduledDate);
   const writing = visit.status === "in_progress" || visit.status === "correction_requested";
   const report = visit.report;
   const bound = [visit.requestId, visit.id] as const;
+  const none = t("common.notRecorded");
+  const reportTitle = report && report.versionNo > 1 ? t("fv.reportVersion", { n: report.versionNo }) : t("fv.report");
 
   return (
-    <Page title={visit.reference} crumbs={[{ label: "Today", href: "/field" }]}>
-      <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label="Visit status">
-        <StatusBadge status={`visit.${visit.status}`} />
-        <StatusBadge status={`urgency.${visit.urgency}`} />
-      </HStack>
-
+    <Page
+      title={visit.reference}
+      crumbs={[{ label: t("nav.today"), href: "/field" }]}
+      meta={
+        <>
+          <StatusBadge status={`visit.${visit.status}`} />
+          <StatusBadge status={`urgency.${visit.urgency}`} />
+          <Text color="secondary">{when}</Text>
+        </>
+      }>
       {visit.status === "assigned" ? (
-        <Panel title="Next step" isRegion>
-          <Text color="secondary">Confirm when you begin the work on site. The client then reads that the visit is in progress.</Text>
-          <ButtonForm action={startVisitAction.bind(null, ...bound)} label="Start the visit" variant="primary" size="lg" />
+        <Panel title={t("common.nextStep")} isRegion>
+          <Text color="secondary">{t("fv.startHint")}</Text>
+          <ButtonForm action={startVisitAction.bind(null, ...bound)} label={t("fv.start")} variant="primary" size="lg" />
         </Panel>
       ) : null}
 
-      {visit.status === "pending_admin_validation" ? (
-        <Banner status="info" title="Report sent" description="It waits for validation by the office. You are told the result." />
-      ) : null}
-      {visit.status === "completed" ? <Banner status="success" title="Visit completed" description="The report was approved." /> : null}
+      {visit.status === "pending_admin_validation" ? <Banner status="info" title={t("fv.sentTitle")} description={t("fv.sentDesc")} /> : null}
+      {visit.status === "completed" ? <Banner status="success" title={t("fv.doneTitle")} description={t("fv.doneDesc")} /> : null}
       {visit.status === "correction_requested" && report?.returned ? (
         <Banner
           status="warning"
-          title={report.returned.decision === "info_requested" ? "The office has a question" : "The report was returned"}
+          title={report.returned.decision === "info_requested" ? t("fv.question") : t("fv.returned")}
           description={report.returned.reason ?? undefined}
         />
       ) : null}
@@ -68,26 +74,26 @@ export default async function FieldInterventionPage({ params }: PageProps<"/fiel
       {writing && report ? (
         <>
           <Panel
-            title="Photographs"
+            title={t("rf.photos")}
             isRegion
             actions={
-              <ActionDialog label="Add photographs" title="Add photographs" description="Before, during or after the work." variant="secondary" icon="add">
+              <ActionDialog label={t("rf.addPhotos")} title={t("rf.addPhotos")} description={t("fv.photosDesc")} variant="secondary" icon="add">
                 <VisitPhotosForm action={addVisitPhotosAction.bind(null, ...bound)} />
               </ActionDialog>
             }>
             {visit.photos.length === 0 ? (
-              <Text color="secondary">No photograph yet. Take one before and one after the work.</Text>
+              <Text color="secondary">{t("fv.photosEmpty")}</Text>
             ) : (
               <HStack gap={4} wrap="wrap" vAlign="start">
                 {visit.photos.map((photo) => (
                   <VStack gap={2} key={photo.id}>
-                    <EvidencePhoto href={`/api/files/${photo.fileId}`} name={photo.name} detail={PHOTO_PHASES[photo.phase]} />
+                    <EvidencePhoto href={`/api/files/${photo.fileId}`} name={photo.name} detail={labelFor("photoPhase", photo.phase, locale)} />
                     {photo.frozen ? (
                       <Text type="supporting" color="secondary">
-                        Sent with an earlier version
+                        {t("fv.frozen")}
                       </Text>
                     ) : (
-                      <ButtonForm action={removeVisitPhotoAction.bind(null, ...bound, photo.id)} label={`Remove ${photo.name}`} />
+                      <ButtonForm action={removeVisitPhotoAction.bind(null, ...bound, photo.id)} label={t("fv.remove", { name: photo.name })} />
                     )}
                   </VStack>
                 ))}
@@ -96,41 +102,68 @@ export default async function FieldInterventionPage({ params }: PageProps<"/fiel
           </Panel>
 
           <Panel
-            title="Parts used"
+            title={t("rv.parts")}
             isRegion
             actions={
-              <ActionDialog label="Add a part" title="Add a part" description="A part you replaced or consumed." variant="secondary" icon="add">
+              <ActionDialog label={t("fv.addPart")} title={t("fv.addPart")} description={t("fv.addPartDesc")} variant="secondary" icon="add">
                 <PartForm action={addPartAction.bind(null, ...bound)} />
               </ActionDialog>
             }>
             {report.parts.length === 0 ? (
-              <Text color="secondary">No part listed. Add each part you replaced or consumed.</Text>
+              <Text color="secondary">{t("fv.partsEmpty")}</Text>
             ) : (
               <RecordRows
-                label="Parts used"
+                label={t("rv.parts")}
                 rows={report.parts.map((part, index) => ({
                   id: `${index}:${part.name}`,
-                  title: partText(part),
-                  end: <ButtonForm action={removePartAction.bind(null, ...bound, index)} label={`Remove ${part.name}`} />,
+                  title: partText(part, t),
+                  end: <ButtonForm action={removePartAction.bind(null, ...bound, index)} label={t("fv.remove", { name: part.name })} />,
                 }))}
               />
             )}
           </Panel>
 
-          <Panel title={report.versionNo > 1 ? `Report, version ${report.versionNo}` : "Report"} isRegion regionLabel="Report">
-            <Text color="secondary">Add the photographs and the parts first. Sending the report hands it to the office; it can no longer be changed.</Text>
-            <ReportForm key={`${report.versionNo}:${visit.status}`} action={reportAction.bind(null, ...bound)} report={report} />
+          <Panel
+            title={t("sign.title")}
+            isRegion
+            actions={
+              <ActionDialog
+                label={report.signature ? t("sign.again") : t("sign.open")}
+                title={t("sign.title")}
+                description={t("sign.desc")}
+                variant={report.signature ? "secondary" : "primary"}
+                container="drawer">
+                <SignaturePad action={signVisitAction.bind(null, ...bound)} />
+              </ActionDialog>
+            }>
+            {report.signature ? (
+              <HStack gap={4} wrap="wrap" vAlign="end">
+                <EvidencePhoto
+                  href={`/api/files/${report.signature.fileId}`}
+                  name={report.signature.name}
+                  detail={t("sign.signedAt", { date: formatDate(report.signature.at, locale) })}
+                />
+                <ButtonForm action={clearSignatureAction.bind(null, ...bound)} label={t("sign.remove")} variant="ghost" />
+              </HStack>
+            ) : (
+              <Text color="secondary">{t("sign.none")}</Text>
+            )}
+          </Panel>
+
+          <Panel title={reportTitle} isRegion regionLabel={t("fv.report")}>
+            <Text color="secondary">{t("fv.reportHint")}</Text>
+            <ReportForm key={`${report.versionNo}:${visit.status}`} action={reportAction.bind(null, ...bound)} report={report} draftKey={`report:${visit.id}:${report.versionNo}`} />
           </Panel>
         </>
       ) : null}
 
       {!writing && report && report.status !== "draft" ? (
-        <Panel title={report.versionNo > 1 ? `Report, version ${report.versionNo}` : "Report"} isRegion regionLabel="Report">
-          <ReportBody label={`Report ${visit.reference}`} report={report} />
+        <Panel title={reportTitle} isRegion regionLabel={t("fv.report")}>
+          <ReportBody label={t("maint.reportOf", { visit: visit.reference })} report={report} />
         </Panel>
       ) : null}
 
-      <Panel title="Appointment" isRegion>
+      <Panel title={t("col.appointment")} isRegion>
         <VStack gap={1}>
           <Text weight="semibold">{when}</Text>
           <Text color="secondary">
@@ -138,36 +171,36 @@ export default async function FieldInterventionPage({ params }: PageProps<"/fiel
           </Text>
         </VStack>
         <MetadataList>
-          <MetadataListItem label="Address">{visit.buildingAddress ?? "Not recorded"}</MetadataListItem>
-          <MetadataListItem label="On-site contact">{visit.siteContact ?? "Not recorded"}</MetadataListItem>
-          <MetadataListItem label="Elevator">
-            {[visit.elevatorReference, visit.elevatorType, visit.elevatorMake].filter(Boolean).join(", ")}
+          <MetadataListItem label={t("form.address")}>{visit.buildingAddress ?? none}</MetadataListItem>
+          <MetadataListItem label={t("rec.siteContact")}>{visit.siteContact ?? none}</MetadataListItem>
+          <MetadataListItem label={t("col.elevator")}>
+            {[visit.elevatorReference, elevatorTypeLabel(visit.elevatorType, locale), visit.elevatorMake].filter(Boolean).join(", ")}
           </MetadataListItem>
-          <MetadataListItem label="Priority">{INTERVENTION_PRIORITIES[visit.priority]}</MetadataListItem>
+          <MetadataListItem label={t("maint.priority")}>{priorityLabel(visit.priority, locale)}</MetadataListItem>
         </MetadataList>
       </Panel>
 
-      <Panel title="What to do" isRegion>
-        <Text>{visit.instructions ?? "No instructions were given."}</Text>
+      <Panel title={t("fv.whatToDo")} isRegion>
+        <Text>{visit.instructions ?? t("fv.noInstructions")}</Text>
         {visit.internalNotes ? (
           <Text type="supporting" color="secondary">
-            Note from the office: {visit.internalNotes}
+            {t("fv.officeNote", { note: visit.internalNotes })}
           </Text>
         ) : null}
       </Panel>
 
-      <Panel title="What the client reported" isRegion>
+      <Panel title={t("fv.clientReported")} isRegion>
         <Text>{visit.description}</Text>
         <MetadataList>
-          <MetadataListItem label="Request">{visit.requestReference}</MetadataListItem>
-          <MetadataListItem label="Category">{REQUEST_CATEGORIES[visit.category]}</MetadataListItem>
-          <MetadataListItem label="Client asked for">{formatDate(visit.preferredDate)}</MetadataListItem>
+          <MetadataListItem label={t("col.request")}>{visit.requestReference}</MetadataListItem>
+          <MetadataListItem label={t("maint.category")}>{categoryLabel(visit.category, locale)}</MetadataListItem>
+          <MetadataListItem label={t("maint.clientAsked")}>{date(visit.preferredDate)}</MetadataListItem>
         </MetadataList>
         {visit.attachments.length > 0 ? (
           <HStack gap={4} wrap="wrap" vAlign="start">
             {visit.attachments.map((file) =>
               file.mimeType.startsWith("image/") ? (
-                <EvidencePhoto key={file.fileId} href={`/api/files/${file.fileId}`} name={file.name} detail="Client photo" />
+                <EvidencePhoto key={file.fileId} href={`/api/files/${file.fileId}`} name={file.name} detail={t("fv.clientPhoto")} />
               ) : (
                 <Link key={file.fileId} href={`/api/files/${file.fileId}`} isExternalLink>
                   {file.name}
@@ -178,26 +211,26 @@ export default async function FieldInterventionPage({ params }: PageProps<"/fiel
         ) : null}
       </Panel>
 
-      <Panel title="Earlier maintenance of this elevator" isRegion>
+      <Panel title={t("fv.history")} isRegion>
         {visit.history.length === 0 ? (
-          <Text color="secondary">No earlier maintenance on record for {visit.elevatorReference}.</Text>
+          <Text color="secondary">{t("fv.historyEmpty", { reference: visit.elevatorReference })}</Text>
         ) : (
           <RecordRows
-            label="Earlier maintenance of this elevator"
+            label={t("fv.history")}
             rows={visit.history.map((entry) => ({
               id: entry.id,
-              title: `${formatDate(entry.completedOn)}, ${REQUEST_CATEGORIES[entry.category]}`,
+              title: `${date(entry.completedOn)}, ${categoryLabel(entry.category, locale)}`,
               detail: (
                 <VStack gap={1}>
                   <Text>{entry.workPerformed}</Text>
                   {entry.technicalFindings ? (
                     <Text type="supporting" color="secondary">
-                      Findings: {entry.technicalFindings}
+                      {t("fv.findings", { text: entry.technicalFindings })}
                     </Text>
                   ) : null}
                   {entry.recommendations ? (
                     <Text type="supporting" color="secondary">
-                      Recommended: {entry.recommendations}
+                      {t("fv.recommended", { text: entry.recommendations })}
                     </Text>
                   ) : null}
                 </VStack>
@@ -208,26 +241,26 @@ export default async function FieldInterventionPage({ params }: PageProps<"/fiel
       </Panel>
 
       {visit.versions.length > 0 && (writing || visit.versions.length > 1) ? (
-        <Panel title="Versions already sent" isRegion>
+        <Panel title={t("fv.versions")} isRegion>
           <RecordRows
-            label="Versions already sent"
+            label={t("fv.versions")}
             rows={visit.versions
               .filter((version) => writing || version.versionNo !== report?.versionNo)
               .map((version) => ({
                 id: version.id,
-                title: `Version ${version.versionNo}`,
+                title: t("ui.version", { n: version.versionNo }),
                 detail: (
                   <VStack gap={2}>
                     <HStack gap={2} vAlign="center" wrap="wrap">
                       <StatusBadge status={`report.${version.status}`} />
                       <Text type="supporting" color="secondary">
-                        {formatDate(version.submittedAt)}
+                        {date(version.submittedAt)}
                       </Text>
                     </HStack>
                     <Text>{version.workPerformed}</Text>
                     {version.review?.reason ? (
                       <Text type="supporting" color="secondary">
-                        Answer from the office: {version.review.reason}
+                        {t("fv.officeAnswer", { text: version.review.reason })}
                       </Text>
                     ) : null}
                   </VStack>

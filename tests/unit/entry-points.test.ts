@@ -16,6 +16,8 @@ const SETTINGS = ["dynamic", "runtime", "revalidate", "metadata", "maxDuration"]
 const PUBLIC: Record<string, string[]> = {
   "app/(auth)/actions.ts": ["loginAction", "logoutAction", "acceptInvitationAction", "resetPasswordAction"],
   "app/api/health/route.ts": ["GET"],
+  // The quote form of the public website: limited per address, with a robot trap.
+  "app/_site/actions.ts": ["sendQuoteRequestAction"],
 };
 
 const walk = (dir: string): string[] =>

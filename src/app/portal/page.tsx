@@ -1,6 +1,5 @@
-import type { Metadata } from "next";
 import { categoryLabel, statusLabel } from "@/i18n/dictionaries";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { getPortalCustomer, listPortalBuildings } from "@/modules/customers";
 import { requireArea } from "@/modules/identity/session";
 import { getPortalOverview, listPortalRequests } from "@/modules/maintenance";
@@ -12,7 +11,7 @@ import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { RecordRows } from "@/ui/work-lists";
 
-export const metadata: Metadata = { title: "Overview" };
+export const generateMetadata = pageTitle("nav.overview");
 
 // The client's home: clear fleet status, quick request CTA, recent requests
 // with appointment info, and company/buildings summary.

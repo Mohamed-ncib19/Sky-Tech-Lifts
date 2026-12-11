@@ -16,8 +16,17 @@ export async function getThemeMode(): Promise<ThemeMode> {
     const store = await cookies();
     return normalizeThemeMode(store.get(THEME_COOKIE)?.value);
   } catch {
-    return "dark";
+    return "system";
   }
+}
+
+// A page title in the reader's language, for `generateMetadata`:
+//   export const generateMetadata = pageTitle("nav.projects");
+export function pageTitle(key: TranslationKey) {
+  return async () => {
+    const { t } = await getTranslator();
+    return { title: t(key) };
+  };
 }
 
 export async function getTranslator() {
@@ -26,4 +35,10 @@ export async function getTranslator() {
     locale,
     t: (key: TranslationKey, vars?: Record<string, string | number>) => translate(locale, key, vars),
   };
+}
+
+// One message in the reader's language, for the result of a server action.
+export async function say(key: TranslationKey, vars?: Record<string, string | number>) {
+  const { t } = await getTranslator();
+  return t(key, vars);
 }

@@ -1,8 +1,9 @@
+import { MESSAGES_EN, MESSAGES_FR } from "./messages";
 import type { Locale } from "./types";
 
-const EN = {
+const CORE_EN = {
   // Brand & Areas
-  "app.name": "Elevator Operations",
+  "app.name": "Sky Tech Lifts",
   "area.admin": "Administration",
   "area.field": "Field work",
   "area.portal": "Client portal",
@@ -19,6 +20,7 @@ const EN = {
   "nav.elevators": "Elevators",
   "nav.maintenance": "Maintenance",
   "nav.contracts": "Contracts",
+  "nav.chiefWork": "My maintenance work",
   "nav.customers": "Clients & buildings",
   "nav.inventory": "Inventory",
   "nav.finance": "Finance",
@@ -435,6 +437,8 @@ const EN = {
   "role.admin": "Admin",
   "role.project_manager": "Project Manager",
   "role.project_chief": "Project Chief",
+  "role.maintenance_chief": "Maintenance Chief",
+  "role.repair_chief": "Repair Chief",
   "role.technician": "Technician",
   "role.client": "Client",
   "role.finance": "Finance",
@@ -534,11 +538,13 @@ const EN = {
   "pages.notifications.email": "Email notifications",
 } as const;
 
+// The core strings above, then one file per part of the product (./messages).
+const EN = { ...CORE_EN, ...MESSAGES_EN };
 export type TranslationKey = keyof typeof EN;
 
-const FR: Record<TranslationKey, string> = {
+const CORE_FR: Record<keyof typeof CORE_EN, string> = {
   // Brand & Areas
-  "app.name": "Elevator Operations",
+  "app.name": "Sky Tech Lifts",
   "area.admin": "Administration",
   "area.field": "Terrain",
   "area.portal": "Portail client",
@@ -555,6 +561,7 @@ const FR: Record<TranslationKey, string> = {
   "nav.elevators": "Ascenseurs",
   "nav.maintenance": "Maintenance",
   "nav.contracts": "Contrats",
+  "nav.chiefWork": "Mes interventions à piloter",
   "nav.customers": "Clients & immeubles",
   "nav.inventory": "Stock",
   "nav.finance": "Finances",
@@ -971,6 +978,8 @@ const FR: Record<TranslationKey, string> = {
   "role.admin": "Administrateur",
   "role.project_manager": "Chef de projet",
   "role.project_chief": "Chef de chantier",
+  "role.maintenance_chief": "Chef maintenance",
+  "role.repair_chief": "Chef réparation",
   "role.technician": "Technicien",
   "role.client": "Client",
   "role.finance": "Finances",
@@ -1070,6 +1079,8 @@ const FR: Record<TranslationKey, string> = {
   "pages.notifications.email": "Notifications par email",
 };
 
+const FR: Record<TranslationKey, string> = { ...CORE_FR, ...MESSAGES_FR };
+
 export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = { en: EN, fr: FR };
 
 export function translate(locale: Locale, key: TranslationKey, vars?: Record<string, string | number>): string {
@@ -1105,4 +1116,35 @@ export function priorityLabel(priority: string, locale: Locale): string {
   const key = `priority.${priority}` as TranslationKey;
   if (key in EN) return translate(locale, key);
   return priority;
+}
+
+// The label of one value of a fixed list (a customer type, an expense category,
+// a permission…), from the dictionary key `${group}.${value}`. The domain's
+// English label, when given, is the fallback for a value the dictionary lacks.
+export type LabelGroup =
+  | "auditKind"
+  | "customerType"
+  | "document"
+  | "elevType"
+  | "expense"
+  | "movement"
+  | "outcome"
+  | "payment"
+  | "permission"
+  | "photoPhase"
+  | "teamRole"
+  | "service"
+  | "specialty"
+  | "export";
+
+// An elevator's type as words; null when none was given. A value outside the
+// list (none exist today) is shown as it was written.
+export function elevatorTypeLabel(type: string | null | undefined, locale: Locale): string | null {
+  return type ? labelFor("elevType", type, locale) : null;
+}
+
+export function labelFor(group: LabelGroup, value: string, locale: Locale, fallback?: string): string {
+  const key = `${group}.${value}` as TranslationKey;
+  if (key in EN) return translate(locale, key);
+  return fallback ?? value;
 }

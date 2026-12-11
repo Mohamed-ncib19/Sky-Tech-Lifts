@@ -25,7 +25,7 @@ const ADMIN_AREA_PERMISSIONS: PermissionKey[] = [
   "finance.manage",
   "audit.view",
 ];
-const FIELD_AREA_PERMISSIONS: PermissionKey[] = ["task.execute", "completion.submit", "maintenance.execute"];
+const FIELD_AREA_PERMISSIONS: PermissionKey[] = ["task.execute", "completion.submit", "maintenance.execute", "maintenance.lead"];
 
 const holdsAny = (ctx: AccessContext, permissions: PermissionKey[]) => permissions.some((p) => ctx.permissions.has(p));
 

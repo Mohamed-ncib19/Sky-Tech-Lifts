@@ -3,7 +3,7 @@ import { prisma } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { createBuilding, createCustomer, getCustomer, listCustomers } from "@/modules/customers";
 import { getAdminDashboard } from "@/modules/dashboard";
-import { addElevator, createProject, getProject, listProjects, setElevatorStatus } from "@/modules/projects";
+import { addElevator, createProject, getProject, listProjectBilling, listProjects, setElevatorStatus } from "@/modules/projects";
 import { actor } from "../helpers/factories";
 import { resetDb, seedAccessControl } from "../helpers/db";
 
@@ -159,16 +159,62 @@ describe("elevators", () => {
     const { customer, building } = await hotel(admin.ctx);
     const project = await createProject(admin.ctx, { name: "Lifts", customerId: customer.id, buildingId: building.id });
 
-    await addElevator(admin.ctx, { projectId: project.id, elevatorType: "Passenger", capacityKg: 1000, floorsServed: 12 });
-    await addElevator(admin.ctx, { projectId: project.id, elevatorType: "Service", manufacturer: "Example Lifts" });
+    await addElevator(admin.ctx, { projectId: project.id, elevatorType: "traction_mr", capacityKg: 1000, floorsServed: 12 });
+    await addElevator(admin.ctx, { projectId: project.id, elevatorType: "goods", manufacturer: "Example Lifts" });
 
     const detail = await getProject(admin.ctx, project.id);
     expect(detail.elevators.map((e) => [e.reference, e.elevatorType, e.status])).toEqual([
-      [`ELV-${YEAR}-0001`, "Passenger", "planned"],
-      [`ELV-${YEAR}-0002`, "Service", "planned"],
+      [`ELV-${YEAR}-0001`, "traction_mr", "planned"],
+      [`ELV-${YEAR}-0002`, "goods", "planned"],
     ]);
     const stored = await prisma.elevator.findMany();
     expect(stored.every((e) => e.buildingId === building.id)).toBe(true);
+  });
+
+  it("creates the elevators with the project, each with its type and serial number", async () => {
+    const admin = await actor("admin");
+    const { customer, building } = await hotel(admin.ctx);
+    const project = await createProject(admin.ctx, {
+      name: "Lifts",
+      customerId: customer.id,
+      buildingId: building.id,
+      elevators: [
+        { elevatorType: "traction_mrl", serialNumber: "SN-1", manufacturer: "Example Lifts" },
+        { elevatorType: "hydraulic" },
+      ],
+    });
+    const detail = await getProject(admin.ctx, project.id);
+    expect(detail.elevators.map((e) => [e.elevatorType, e.serialNumber, e.status])).toEqual([
+      ["traction_mrl", "SN-1", "planned"],
+      ["hydraulic", null, "planned"],
+    ]);
+  });
+
+  it("refuses an elevator type outside the list and a serial number given twice", async () => {
+    const admin = await actor("admin");
+    const { customer, building } = await hotel(admin.ctx);
+    const base = { name: "Lifts", customerId: customer.id, buildingId: building.id };
+    await expect(createProject(admin.ctx, { ...base, elevators: [{ elevatorType: "Passenger" as never }] })).rejects.toThrow(/type of the elevator/);
+    await expect(
+      createProject(admin.ctx, { ...base, elevators: [{ elevatorType: "goods", serialNumber: "A1" }, { elevatorType: "goods", serialNumber: "a1" }] }),
+    ).rejects.toThrow(/same serial number/);
+    expect(await prisma.project.count()).toBe(0);
+  });
+
+  it("keeps each elevator's price for the invoice and hides it from a chief", async () => {
+    const admin = await actor("admin");
+    const chief = await actor("project_chief");
+    const { customer, building } = await hotel(admin.ctx);
+    const project = await createProject(admin.ctx, {
+      name: "Lifts",
+      customerId: customer.id,
+      buildingId: building.id,
+      elevators: [{ elevatorType: "hydraulic", unitPrice: "26400.500" }],
+    });
+    expect((await getProject(admin.ctx, project.id)).elevators[0].unitPrice).toBe("26400.500");
+    const billing = await listProjectBilling(admin.ctx);
+    expect(billing.find((row) => row.id === project.id)?.elevators[0]).toMatchObject({ elevatorType: "hydraulic", unitPrice: "26400.500" });
+    await expect(listProjectBilling(chief.ctx)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("refuses a project chief who tries to add an elevator", async () => {
@@ -176,7 +222,7 @@ describe("elevators", () => {
     const chief = await actor("project_chief");
     const { customer, building } = await hotel(admin.ctx);
     const project = await createProject(admin.ctx, { name: "Lifts", customerId: customer.id, buildingId: building.id });
-    await expect(addElevator(chief.ctx, { projectId: project.id, elevatorType: "Passenger" })).rejects.toBeInstanceOf(
+    await expect(addElevator(chief.ctx, { projectId: project.id, elevatorType: "traction_mr" })).rejects.toBeInstanceOf(
       ForbiddenError,
     );
   });
@@ -189,8 +235,8 @@ describe("admin dashboard", () => {
     const input = { customerId: customer.id, buildingId: building.id };
     const onTime = await createProject(admin.ctx, { ...input, name: "On time", expectedEndDate: day(30) });
     await createProject(admin.ctx, { ...input, name: "Late", startDate: day(-60), expectedEndDate: day(-5) });
-    await addElevator(admin.ctx, { projectId: onTime.id, elevatorType: "Passenger" });
-    await addElevator(admin.ctx, { projectId: onTime.id, elevatorType: "Passenger" });
+    await addElevator(admin.ctx, { projectId: onTime.id, elevatorType: "traction_mr" });
+    await addElevator(admin.ctx, { projectId: onTime.id, elevatorType: "traction_mr" });
 
     const dashboard = await getAdminDashboard(admin.ctx);
 

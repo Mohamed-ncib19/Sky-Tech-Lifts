@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import { elevatorTypeLabel } from "@/i18n/dictionaries";
 import { notFound } from "next/navigation";
 import { createContractAction } from "@/app/contract-actions";
 import { listCustomers } from "@/modules/customers";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listContractElevators } from "@/modules/maintenance";
 import { can } from "@/server/policy/can";
@@ -12,12 +13,12 @@ import { Panel } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
 import { orNotFound } from "../../form-helpers";
 
-export const metadata: Metadata = { title: "New contract" };
+export const generateMetadata = pageTitle("meta.newContract");
 
 // A new contract in two steps: whose it is, then which of that customer's
 // elevators it covers and its dates.
 export default async function NewContractPage({ searchParams }: PageProps<"/admin/contracts/new">) {
-  const session = await requireArea("admin");
+  const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   if (!can(session.ctx, "maintenance.contract.manage")) notFound();
   const { customer: chosen } = await searchParams;
   const customers = await orNotFound(listCustomers(session.ctx));
@@ -25,10 +26,10 @@ export default async function NewContractPage({ searchParams }: PageProps<"/admi
   const elevators = customer ? await orNotFound(listContractElevators(session.ctx, customer.id)) : [];
 
   return (
-    <Page title="New contract" crumbs={[{ label: "Contracts", href: "/admin/contracts" }]}>
-      <Panel title="Customer" isRegion>
+    <Page title={t("meta.newContract")} crumbs={[{ label: t("pages.contracts.title"), href: "/admin/contracts" }]}>
+      <Panel title={t("ctr.step1")} isRegion>
         {customers.length === 0 ? (
-          <Text color="secondary">Add a client first. A contract belongs to a customer.</Text>
+          <Text color="secondary">{t("ctr.noCustomers")}</Text>
         ) : (
           <ContractCustomerPicker
             key={customer?.id ?? "none"}
@@ -39,15 +40,16 @@ export default async function NewContractPage({ searchParams }: PageProps<"/admi
       </Panel>
 
       {customer ? (
-        <Panel title={`Contract for ${customer.name}`} isRegion regionLabel="Contract">
+        <Panel title={t("ctr.step2", { name: customer.name })} isRegion regionLabel={t("meta.contract")}>
           {elevators.length === 0 ? (
-            <Text color="secondary">{customer.name} has no elevator on record yet. Elevators are added on a project of this customer.</Text>
+            <Text color="secondary">{t("ctr.noElevators", { name: customer.name })}</Text>
           ) : (
             <ContractForm
+              cancelHref="/admin/contracts"
               action={createContractAction.bind(null, customer.id)}
               elevators={elevators.map((elevator) => ({
                 value: elevator.id,
-                label: `${elevator.reference}, ${elevator.buildingName}${elevator.elevatorType ? `, ${elevator.elevatorType}` : ""}`,
+                label: `${elevator.reference}, ${elevator.buildingName}${elevatorTypeLabel(elevator.elevatorType, locale) ? `, ${elevatorTypeLabel(elevator.elevatorType, locale)}` : ""}`,
               }))}
               today={new Date().toISOString().slice(0, 10)}
             />

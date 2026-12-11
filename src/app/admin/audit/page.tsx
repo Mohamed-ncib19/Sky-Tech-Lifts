@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { AUDIT_KINDS, listAuditEntries } from "@/modules/activity";
 import { listEmployees } from "@/modules/identity";
 import { requireArea } from "@/modules/identity/session";
@@ -12,7 +11,7 @@ import { EmptyState } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
 import { orNotFound } from "../form-helpers";
 
-export const metadata: Metadata = { title: "Audit log" };
+export const generateMetadata = pageTitle("pages.audit.title");
 
 const PAGE = 100;
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);

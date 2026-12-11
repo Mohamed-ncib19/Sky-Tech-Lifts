@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslator } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { addProjectStage, renameProjectStage, reorderProjectStage, setProjectStageActive } from "@/modules/projects";
 import type { FormState } from "@/ui/form-state";
@@ -26,7 +27,8 @@ export async function saveStageAction(stageId: string | null, _previous: FormSta
     return failure(error);
   }
   revalidatePath(PATH);
-  return { ok: stageId === null ? `${label} added at the end of the list.` : "Stage saved." };
+  const { t } = await getTranslator();
+  return { ok: stageId === null ? t("stage.added", { name: label }) : t("stage.saved") };
 }
 
 export async function reorderStageAction(stageId: string, direction: "up" | "down"): Promise<FormState> {

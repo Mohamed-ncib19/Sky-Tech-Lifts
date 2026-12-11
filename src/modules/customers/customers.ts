@@ -22,6 +22,8 @@ const customerSchema = z.object({
   email: optionalText(200),
   address: optionalText(300),
   city: optionalText(100),
+  // The matricule fiscal, printed on quotes, invoices and statements.
+  taxId: optionalText(50),
   notes: optionalText(2000),
 });
 
@@ -156,7 +158,7 @@ export async function getCustomer(ctx: AccessContext, customerId: string) {
 
 // ───────────── Editing and archiving (CUS-01) ─────────────
 
-const CUSTOMER_FIELDS = ["name", "customerType", "phone", "email", "address", "city", "notes"] as const;
+const CUSTOMER_FIELDS = ["name", "customerType", "phone", "email", "address", "city", "taxId", "notes"] as const;
 
 // Replaces the details of a customer with what the form holds: a field left
 // empty is emptied. Only what changed is recorded.
@@ -431,4 +433,53 @@ export async function searchCustomers(ctx: AccessContext, q: string, most: numbe
     select: { id: true, name: true, city: true },
   });
   return rows.map((row) => ({ id: row.id, name: row.name, detail: row.city ?? "" }));
+}
+
+// Where a customer is written to about money (payment reminders): the main
+// contact's email and phone when there is one, otherwise the customer's own.
+// For modules that send on the company's behalf; no right is needed to read
+// it, so callers check their own.
+export async function getBillingContact(customerId: string) {
+  if (!isUuid(customerId)) return null;
+  const customer = await prisma.customer.findUnique({
+    where: { id: customerId },
+    select: {
+      name: true,
+      phone: true,
+      email: true,
+      contacts: { where: { removedAt: null, isPrimary: true }, take: 1, select: { fullName: true, phone: true, email: true } },
+    },
+  });
+  if (!customer) return null;
+  const main = customer.contacts[0];
+  return {
+    customerName: customer.name,
+    contactName: main?.fullName ?? null,
+    email: main?.email || customer.email || null,
+    phone: main?.phone || customer.phone || null,
+  };
+}
+
+// The details printed at the top of a quote, invoice or statement.
+export async function getBillingDetails(customerId: string) {
+  if (!isUuid(customerId)) return null;
+  return prisma.customer.findUnique({
+    where: { id: customerId },
+    select: { id: true, name: true, address: true, city: true, phone: true, email: true, taxId: true },
+  });
+}
+
+// Customers of the year for the annual report: names and cities of some
+// customers, how many there are in all, and how many were added in the year.
+export async function getCustomerYear(ctx: AccessContext, year: number, ids: string[]) {
+  if (ctx.userType !== "internal") throw new ForbiddenError();
+  const from = new Date(Date.UTC(year, 0, 1));
+  const to = new Date(Date.UTC(year + 1, 0, 1));
+  const [named, total, added, buildings] = await Promise.all([
+    prisma.customer.findMany({ where: { id: { in: ids.filter(isUuid) } }, select: { id: true, name: true, city: true, customerType: true } }),
+    prisma.customer.count({ where: { archivedAt: null } }),
+    prisma.customer.count({ where: { createdAt: { gte: from, lt: to } } }),
+    prisma.building.count({ where: { archivedAt: null } }),
+  ]);
+  return { names: new Map(named.map((row) => [row.id, row])), total, added, buildings };
 }

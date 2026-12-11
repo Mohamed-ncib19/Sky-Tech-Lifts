@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { writeAudit } from "@/server/audit";
-import { prisma } from "@/server/db";
+import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
 import { isUuid, parseInput } from "@/server/validation";
@@ -56,6 +56,49 @@ export async function moveProjectToStage(ctx: AccessContext, input: z.input<type
       changes: { from: project.stage.label, to: stage.label },
     });
   });
+}
+
+// ───────────── Steps carried by tasks ─────────────
+
+// The step an open project stands in, for the tasks module, which gives each
+// step to the project chief as a task. Not a screen's read: the caller decides
+// who may act on it.
+export async function findProjectStepIn(db: Tx, projectId: string) {
+  return db.project.findFirst({
+    where: { id: projectId, archivedAt: null },
+    select: { id: true, name: true, reference: true, status: true, stage: { select: { id: true, key: true, label: true, description: true } } },
+  });
+}
+
+// The approval of a step: the project goes to the next step in use, in the
+// caller's transaction, written in its history like any other move. Null when
+// the project is no longer in that step (moved by hand meanwhile) or the step
+// was the last one. The caller has checked that the actor may move projects.
+export async function advanceProjectStageIn(tx: Tx, actorId: string, projectId: string, fromStageId: string, note: string) {
+  const project = await tx.project.findFirst({
+    where: { id: projectId, stageId: fromStageId, archivedAt: null },
+    select: { stage: { select: { label: true, sortOrder: true } } },
+  });
+  if (!project) return null;
+  const next = await tx.projectStage.findFirst({
+    where: { isActive: true, sortOrder: { gt: project.stage.sortOrder } },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, key: true, label: true },
+  });
+  if (!next) return null;
+  // Guarded update, as for a move by hand.
+  const moved = await tx.project.updateMany({ where: { id: projectId, stageId: fromStageId }, data: { stageId: next.id } });
+  if (moved.count !== 1) return null;
+  await tx.projectStageHistory.create({ data: { projectId, fromStageId, toStageId: next.id, actorId, note } });
+  await writeAudit(tx, {
+    actorId,
+    action: "project.stage_changed",
+    entityType: "project",
+    entityId: projectId,
+    projectId,
+    changes: { from: project.stage.label, to: next.label },
+  });
+  return next;
 }
 
 // The moves of a project, newest first, for anyone who sees the project.
@@ -201,4 +244,37 @@ export async function reorderProjectStage(ctx: AccessContext, stageId: string, d
       changes: { label: stage.label, direction },
     });
   });
+}
+
+// The projects standing in the "maintenance" stage, for the maintenance
+// module, which opens their maintenance contract: the customer, the elevators
+// and who moved the project there. With an id, that project only. Not a
+// screen's read: the caller decides who may act on it.
+export async function listProjectsInMaintenance(db: Tx, projectId?: string) {
+  const rows = await db.project.findMany({
+    where: { archivedAt: null, stage: { key: "maintenance" }, ...(projectId ? { id: projectId } : {}) },
+    orderBy: { reference: "asc" },
+    select: {
+      id: true,
+      reference: true,
+      name: true,
+      customerId: true,
+      createdById: true,
+      elevators: { orderBy: { reference: "asc" }, select: { id: true } },
+      stageHistory: {
+        where: { toStage: { key: "maintenance" } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 1,
+        select: { actorId: true },
+      },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    reference: row.reference,
+    name: row.name,
+    customerId: row.customerId,
+    elevatorIds: row.elevators.map((elevator) => elevator.id),
+    movedById: row.stageHistory[0]?.actorId ?? row.createdById,
+  }));
 }

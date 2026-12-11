@@ -1,9 +1,11 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { RoleKey } from "@/domain/permissions";
+import { CHIEF_SERVICE, SERVICE_ROLES, isService, isSpecialty } from "@/domain/services";
 import { AppError } from "@/server/errors";
 import { requireArea } from "@/modules/identity/session";
 import {
@@ -28,6 +30,21 @@ async function origin(): Promise<string> {
   return `${protocol}://${host}`;
 }
 
+// The service and trade chosen in the form. The form asks for them: a person
+// in a service role needs a service (a chief role gives it), and a project
+// chief needs their trade. The module checks that they fit the roles.
+async function placementOf(formData: FormData, roles: RoleKey[]) {
+  const service = text(formData, "service");
+  const specialty = text(formData, "specialty");
+  const placed = { service: isService(service) ? service : null, specialty: isSpecialty(specialty) ? specialty : null };
+  const headed = roles.some((role) => CHIEF_SERVICE[role]);
+  if (roles.some((role) => SERVICE_ROLES.includes(role)) && !placed.service && !headed) {
+    return { error: await say("acct.chooseService") };
+  }
+  if (roles.includes("project_chief") && !placed.specialty) return { error: await say("acct.chooseSpecialty") };
+  return placed;
+}
+
 function failure(error: unknown): AccountFormState {
   if (error instanceof AppError) return { error: error.message };
   throw error;
@@ -36,6 +53,9 @@ function failure(error: unknown): AccountFormState {
 export async function createEmployeeAction(_previous: AccountFormState, formData: FormData): Promise<AccountFormState> {
   const session = await requireArea("admin");
   const byInvitation = text(formData, "access") === "invitation";
+  const roles = formData.getAll("roles").map(String) as RoleKey[];
+  const placed = await placementOf(formData, roles);
+  if ("error" in placed) return placed;
   let result;
   try {
     result = await createEmployee(session.ctx, {
@@ -44,7 +64,9 @@ export async function createEmployeeAction(_previous: AccountFormState, formData
       fullName: text(formData, "fullName"),
       phone: optional(formData, "phone"),
       jobTitle: optional(formData, "jobTitle"),
-      roles: formData.getAll("roles").map(String) as RoleKey[],
+      roles,
+      service: placed.service ?? undefined,
+      specialty: placed.specialty ?? undefined,
       access: byInvitation ? { kind: "invitation" } : { kind: "password", password: String(formData.get("password") ?? "") },
     });
   } catch (error) {
@@ -53,7 +75,7 @@ export async function createEmployeeAction(_previous: AccountFormState, formData
   revalidatePath("/admin/employees");
   if (result.invitationToken) {
     return {
-      ok: `Account created for ${result.user.email}. Send this invitation link to them. It works once and expires in 7 days.`,
+      ok: await say("toast.accountInvite", { email: result.user.email }),
       link: `${await origin()}/invite/${result.invitationToken}`,
     };
   }
@@ -79,7 +101,7 @@ export async function updateProfileAction(
     return failure(error);
   }
   revalidatePath(`/admin/employees/${userId}`);
-  return { ok: "Profile saved." };
+  return { ok: await say("toast.profileSaved") };
 }
 
 export async function setRolesAction(
@@ -88,13 +110,16 @@ export async function setRolesAction(
   formData: FormData,
 ): Promise<AccountFormState> {
   const session = await requireArea("admin");
+  const roles = formData.getAll("roles").map(String) as RoleKey[];
+  const placed = await placementOf(formData, roles);
+  if ("error" in placed) return placed;
   try {
-    await setUserRoles(session.ctx, userId, formData.getAll("roles").map(String) as RoleKey[]);
+    await setUserRoles(session.ctx, userId, roles, placed);
   } catch (error) {
     return failure(error);
   }
   revalidatePath(`/admin/employees/${userId}`);
-  return { ok: "Roles saved." };
+  return { ok: await say("toast.rolesSaved") };
 }
 
 export async function setActiveAction(
@@ -111,7 +136,7 @@ export async function setActiveAction(
     return failure(error);
   }
   revalidatePath(`/admin/employees/${userId}`);
-  return { ok: active ? "Account activated." : "Account deactivated. All of this person's sessions have ended." };
+  return { ok: active ? await say("toast.activated") : await say("toast.deactivated") };
 }
 
 export async function temporaryPasswordAction(
@@ -129,7 +154,7 @@ export async function temporaryPasswordAction(
     return failure(error);
   }
   revalidatePath(`/admin/employees/${userId}`);
-  return { ok: "Temporary password set. They must choose their own at the next sign-in." };
+  return { ok: await say("toast.tempPassword") };
 }
 
 export async function resetLinkAction(userId: string): Promise<AccountFormState> {
@@ -141,7 +166,7 @@ export async function resetLinkAction(userId: string): Promise<AccountFormState>
     return failure(error);
   }
   return {
-    ok: "Send this reset link to them. It works once and expires in 24 hours.",
+    ok: await say("toast.resetLink"),
     link: `${await origin()}/reset/${result.resetToken}`,
   };
 }

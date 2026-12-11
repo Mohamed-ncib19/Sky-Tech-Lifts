@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { saveCategoryAction } from "@/app/completion-actions";
 import { listEvidenceCategories } from "@/modules/completions";
@@ -12,37 +11,36 @@ import { Panel } from "@/ui/kpi";
 import { SettingsTabs } from "@/ui/settings-tabs";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
+import { getTranslator, pageTitle } from "@/i18n/server";
 
-export const metadata: Metadata = { title: "Completion evidence" };
+export const generateMetadata = pageTitle("settings.tab.evidence");
 
 // CMP-05: which photos a chief must provide to submit a final completion.
 export default async function CompletionEvidencePage() {
-  const session = await requireArea("admin");
+  const [session, { t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   if (!can(session.ctx, "completion.configure_categories")) notFound();
   const categories = await listEvidenceCategories(session.ctx);
 
   return (
     <Page
-      title="Completion evidence"
+      title={t("settings.tab.evidence")}
       actions={
-        <ActionDialog label="Add a category" icon="add" variant="primary" description="A kind of photo the chief can attach to a final completion.">
+        <ActionDialog label={t("evid.add")} icon="add" variant="primary" description={t("evid.addDesc")}>
           <CategoryForm action={saveCategoryAction.bind(null, null)} />
         </ActionDialog>
       }>
       <SettingsTabs ctx={session.ctx} value="completion-evidence" />
       <Text color="secondary" textWrap="pretty">
-        The photos a project chief provides when submitting the final completion of a project. A submission is refused
-        until every required category has a photo. Changes apply to the next submissions; earlier ones keep what was
-        required when they were sent.
+        {t("evid.intro")}
       </Text>
-      <Panel title="Photo categories">
+      <Panel title={t("evid.categories")} isRegion flush>
         <DataTable
-          label="Photo categories"
+          label={t("evid.categories")}
           columns={[
-            { key: "category", header: "Category", minWidth: 240, grow: 3 },
-            { key: "required", header: "Photo", minWidth: 110 },
-            { key: "scope", header: "How many", minWidth: 150, grow: 1.4 },
-            { key: "edit", header: "Change", minWidth: 110 },
+            { key: "category", header: t("form.category"), minWidth: 240, grow: 3 },
+            { key: "required", header: t("maint.photo"), minWidth: 110 },
+            { key: "scope", header: t("evid.howMany"), minWidth: 150, grow: 1.4 },
+            { key: "edit", header: t("stage.change"), minWidth: 110 },
           ]}
           rows={categories.map((category) => ({
             id: category.id,
@@ -62,9 +60,9 @@ export default async function CompletionEvidencePage() {
               ) : (
                 <StatusBadge status="evidence.off" />
               ),
-              scope: category.perElevator ? "One per elevator" : "One for the project",
+              scope: category.perElevator ? t("evid.perElevator") : t("evid.perProject"),
               edit: (
-                <ActionDialog label="Edit" title={`Edit: ${category.label}`} size="sm">
+                <ActionDialog label={t("cust.editNamed", { name: category.label })} shown={t("ui.edit")} title={t("cust.editNamed", { name: category.label })} size="sm">
                   <CategoryForm action={saveCategoryAction.bind(null, category.id)} category={category} />
                 </ActionDialog>
               ),

@@ -1,7 +1,9 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/modules/identity/session";
+import { startProjectMaintenance } from "@/modules/maintenance";
 import {
   approveTask,
   assignTask,
@@ -42,7 +44,7 @@ export async function createTaskAction(projectId: string, _previous: FormState, 
     return failure(error);
   }
   revalidatePath(`/admin/projects/${projectId}`);
-  return { ok: `Task ${task.reference} created.` };
+  return { ok: await say("toast.taskCreated", { reference: task.reference }) };
 }
 
 export async function assignTaskAction(taskId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -53,7 +55,7 @@ export async function assignTaskAction(taskId: string, _previous: FormState, for
     return failure(error);
   }
   refresh(taskId);
-  return { ok: "Task assigned. The person has been notified." };
+  return { ok: await say("toast.taskAssigned") };
 }
 
 export async function reportProgressAction(taskId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -73,29 +75,45 @@ export async function reportProgressAction(taskId: string, _previous: FormState,
     return failure(error);
   }
   refresh(taskId);
-  return { ok: "Progress saved." };
+  return { ok: await say("toast.progress") };
 }
 
 // The actions that need nothing but the click.
 const SIMPLE = {
-  start: { run: startTask, done: "Task started." },
-  unblock: { run: unblockTask, done: "Task unblocked." },
-  complete: { run: completeTask, done: "Task submitted." },
-  approve: { run: approveTask, done: "Task approved." },
-  resume: { run: resumeTask, done: "Work resumed." },
+  start: { run: startTask, done: "toast.taskStarted" },
+  unblock: { run: unblockTask, done: "toast.taskUnblocked" },
+  complete: { run: completeTask, done: "toast.taskSubmitted" },
+  approve: { run: approveTask, done: "toast.taskApproved" },
+  resume: { run: resumeTask, done: "toast.workResumed" },
 } as const;
 
 export async function simpleTaskAction(taskId: string, action: keyof typeof SIMPLE): Promise<FormState> {
   const session = await requireSession();
   const step = SIMPLE[action];
   if (!step) return { error: "Unknown action." };
+  let result;
   try {
-    await step.run(session.ctx, { taskId });
+    result = await step.run(session.ctx, { taskId });
   } catch (error) {
     return failure(error);
   }
   refresh(taskId);
-  return { ok: step.done };
+  // An approved step moved the project on: its pages change, and reaching
+  // "maintenance" opens the maintenance contract, as a move by hand does.
+  const movedTo = "movedTo" in result ? result.movedTo : null;
+  if (movedTo) {
+    revalidatePath(`/admin/projects/${result.projectId}`);
+    revalidatePath("/admin/projects");
+    if (movedTo.key === "maintenance") {
+      try {
+        if (await startProjectMaintenance(session.ctx, result.projectId)) revalidatePath("/admin/contracts");
+      } catch (error) {
+        console.error("[maintenance] opening the contract of the project failed", error);
+      }
+    }
+    return { ok: await say(movedTo.toChief ? "toast.stepApproved" : "toast.stepApprovedNoChief", { step: movedTo.label }) };
+  }
+  return { ok: await say(step.done) };
 }
 
 // The actions that need a reason.
@@ -115,5 +133,5 @@ export async function reasonTaskAction(
     return failure(error);
   }
   refresh(taskId);
-  return { ok: action === "block" ? "Blocker reported." : "Task returned for correction." };
+  return { ok: action === "block" ? await say("toast.blocked") : await say("toast.taskReturned") };
 }

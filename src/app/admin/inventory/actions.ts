@@ -1,5 +1,6 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { requireArea } from "@/modules/identity/session";
 import { addLocation, adjustStock, archiveSupplier, issueStock, recordPurchase, saveItem, saveSupplier, transferStock } from "@/modules/inventory";
@@ -30,7 +31,7 @@ export async function saveSupplierAction(supplierId: string | null, _previous: F
   } catch (error) {
     return failure(error);
   }
-  return done(supplierId ? "Supplier saved." : "Supplier added.");
+  return done(supplierId ? await say("toast.supplierSaved") : await say("toast.supplierAdded"));
 }
 
 export async function archiveSupplierAction(supplierId: string): Promise<FormState> {
@@ -40,7 +41,7 @@ export async function archiveSupplierAction(supplierId: string): Promise<FormSta
   } catch (error) {
     return failure(error);
   }
-  return done("Supplier archived.");
+  return done(await say("toast.supplierArchived"));
 }
 
 export async function saveItemAction(itemId: string | null, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -57,7 +58,7 @@ export async function saveItemAction(itemId: string | null, _previous: FormState
   } catch (error) {
     return failure(error);
   }
-  return done(itemId ? "Item saved." : "Item added.");
+  return done(itemId ? await say("toast.itemSaved") : await say("toast.itemAdded"));
 }
 
 export async function addLocationAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -67,13 +68,13 @@ export async function addLocationAction(_previous: FormState, formData: FormData
   } catch (error) {
     return failure(error);
   }
-  return done("Place added.");
+  return done(await say("toast.placeAdded"));
 }
 
 export async function recordPurchaseAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
   const purchaseDate = optionalDate(formData, "purchaseDate");
-  if (!purchaseDate) return { error: "Choose the day of the purchase." };
+  if (!purchaseDate) return { error: await say("toast.err.purchaseDate") };
   try {
     await recordPurchase(session.ctx, {
       supplierId: text(formData, "supplierId"),
@@ -84,7 +85,7 @@ export async function recordPurchaseAction(_previous: FormState, formData: FormD
   } catch (error) {
     return failure(error);
   }
-  return done("Purchase recorded. The stock is in.");
+  return done(await say("toast.purchase"));
 }
 
 export async function issueStockAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -101,7 +102,7 @@ export async function issueStockAction(_previous: FormState, formData: FormData)
   } catch (error) {
     return failure(error);
   }
-  return done("Stock taken out.");
+  return done(await say("toast.issued"));
 }
 
 export async function adjustStockAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -111,7 +112,7 @@ export async function adjustStockAction(_previous: FormState, formData: FormData
   } catch (error) {
     return failure(error);
   }
-  return done("Count saved.");
+  return done(await say("toast.counted"));
 }
 
 export async function transferStockAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -126,5 +127,5 @@ export async function transferStockAction(_previous: FormState, formData: FormDa
   } catch (error) {
     return failure(error);
   }
-  return done("Stock moved.");
+  return done(await say("toast.moved"));
 }

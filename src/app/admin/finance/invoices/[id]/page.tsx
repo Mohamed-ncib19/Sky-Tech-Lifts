@@ -1,12 +1,11 @@
-import type { Metadata } from "next";
-import { PAYMENT_METHODS } from "@/domain/money";
-import { getTranslator } from "@/i18n/server";
-import { getInvoice } from "@/modules/finance";
+import { labelFor } from "@/i18n/dictionaries";
+import { getTranslator, pageTitle } from "@/i18n/server";
+import { getInvoice, listInvoiceReminders } from "@/modules/finance";
 import { requireArea } from "@/modules/identity/session";
 import { ActionDialog } from "@/ui/action-dialog";
 import { NoteForm, PaymentForm } from "@/ui/business-forms";
-import { DataTable, TableRegion } from "@/ui/data-table";
-import { HStack, MetadataList, MetadataListItem, ProgressBar, Text, VStack } from "@/ui/ds";
+import { DataTable } from "@/ui/data-table";
+import { Button, HStack, MetadataList, MetadataListItem, ProgressBar, Text, VStack } from "@/ui/ds";
 import { ButtonForm } from "@/ui/fields";
 import { FloorIndicator } from "@/ui/floor-indicator";
 import { formatDate, formatMoney, formatQuantity } from "@/ui/format";
@@ -16,8 +15,9 @@ import { StatusBadge } from "@/ui/status-badge";
 import { RecordRows } from "@/ui/work-lists";
 import { orNotFound } from "../../../form-helpers";
 import { cancelInvoiceAction, issueInvoiceAction, recordPaymentAction } from "../../actions";
+import { sendReminderAction } from "../../quote-actions";
 
-export const metadata: Metadata = { title: "Invoice" };
+export const generateMetadata = pageTitle("meta.invoice");
 
 const amount = formatQuantity;
 
@@ -25,10 +25,9 @@ const amount = formatQuantity;
 export default async function InvoicePage({ params }: PageProps<"/admin/finance/invoices/[id]">) {
   const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   const { id } = await params;
-  const invoice = await orNotFound(getInvoice(session.ctx, id));
+  const [invoice, reminders] = await orNotFound(Promise.all([getInvoice(session.ctx, id), listInvoiceReminders(session.ctx, id)]));
   const money = (value: string) => formatMoney(value, invoice.currency);
   const open = invoice.status === "issued" && invoice.owed !== "0.000";
-  const fr = locale === "fr";
 
   const totalNum = Number.parseFloat(invoice.total) || 0;
   const paidNum = Number.parseFloat(invoice.paid) || 0;
@@ -40,45 +39,48 @@ export default async function InvoicePage({ params }: PageProps<"/admin/finance/
       title={invoice.reference}
       crumbs={[{ label: t("pages.finance.title"), href: "/admin/finance" }]}
       actions={
-        invoice.mayManage ? (
-          <HStack gap={2} wrap="wrap">
+        <HStack gap={2} wrap="wrap">
+          <Button label={t("inv.pdf")} href={`/admin/finance/invoices/${invoice.id}/pdf?download`} variant="secondary" />
+          {invoice.mayManage ? (
+          <>
             {invoice.status !== "cancelled" && invoice.payments.length === 0 ? (
               <ActionDialog
-                label={fr ? "Annuler la facture" : "Cancel invoice"}
+                label={t("inv.cancel")}
                 variant="ghost"
-                description={fr ? "La facture reste conservée comme annulée." : "The invoice stays on record as cancelled."}>
+                description={t("inv.cancelDesc")}>
                 <NoteForm
                   action={cancelInvoiceAction.bind(null, invoice.id)}
                   name="reason"
-                  label={fr ? "Motif" : "Reason"}
-                  button={fr ? "Confirmer l'annulation" : "Cancel the invoice"}
+                  label={t("form.reason")}
+                  button={t("inv.cancelConfirm")}
                   variant="destructive"
                 />
               </ActionDialog>
             ) : null}
             {invoice.status === "draft" ? (
-              <ButtonForm action={issueInvoiceAction.bind(null, invoice.id)} label={fr ? "Émettre la facture" : "Issue invoice"} variant="primary" />
+              <ButtonForm action={issueInvoiceAction.bind(null, invoice.id)} label={t("inv.issue")} variant="primary" />
             ) : null}
             {open ? (
               <ActionDialog
-                label={fr ? "Enregistrer un paiement" : "Record a payment"}
+                label={t("inv.recordPayment")}
                 variant="primary"
-                description={fr ? `Reste dû : ${money(invoice.owed)}.` : `${money(invoice.owed)} is still owed.`}>
+                description={t("inv.stillOwed", { amount: money(invoice.owed) })}>
                 <PaymentForm action={recordPaymentAction.bind(null, invoice.id)} owed={invoice.owed} />
               </ActionDialog>
             ) : null}
-          </HStack>
-        ) : null
+            {open ? <ButtonForm action={sendReminderAction.bind(null, invoice.id)} label={t("remind.send")} variant="secondary" /> : null}
+          </>
+          ) : null}
+        </HStack>
+      }
+      meta={
+        <>
+          <StatusBadge status={`invoice.${invoice.state}`} />
+          <Text color="secondary">{invoice.customer.name}</Text>
+          {invoice.status === "draft" ? <Text color="secondary">{t("inv.draftNote")}</Text> : null}
+          {invoice.cancelReason ? <Text color="secondary">{t("inv.cancelled", { reason: invoice.cancelReason })}</Text> : null}
+        </>
       }>
-      <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label="Invoice state">
-        <StatusBadge status={`invoice.${invoice.state}`} />
-        {invoice.status === "draft" ? (
-          <Text color="secondary">
-            {fr ? "Brouillon : vérifiez les montants puis émettez la facture." : "A draft is not owed yet. Check it, then issue it."}
-          </Text>
-        ) : null}
-        {invoice.cancelReason ? <Text color="secondary">{fr ? `Annulée : ${invoice.cancelReason}` : `Cancelled: ${invoice.cancelReason}`}</Text> : null}
-      </HStack>
 
       {invoice.status !== "cancelled" ? (
         <FloorIndicator
@@ -119,29 +121,25 @@ export default async function InvoicePage({ params }: PageProps<"/admin/finance/
             {invoice.project ? <MetadataListItem label={t("col.project")}>{invoice.project.name}</MetadataListItem> : null}
             <MetadataListItem label={t("col.date")}>{formatDate(invoice.issueDate, locale)}</MetadataListItem>
             <MetadataListItem label={t("col.due")}>{invoice.dueDate ? formatDate(invoice.dueDate, locale) : t("common.notSet")}</MetadataListItem>
-            <MetadataListItem label={fr ? "Montant HT" : "Before tax"}>{money(invoice.subtotal)}</MetadataListItem>
-            <MetadataListItem label={fr ? "TVA" : "Tax"}>{money(invoice.taxTotal)}</MetadataListItem>
+            <MetadataListItem label={t("inv.beforeTax")}>{money(invoice.subtotal)}</MetadataListItem>
+            <MetadataListItem label={t("inv.tax")}>{money(invoice.taxTotal)}</MetadataListItem>
             <MetadataListItem label={t("col.total")}>{money(invoice.total)}</MetadataListItem>
-            <MetadataListItem label={fr ? "Payé" : "Paid"}>{money(invoice.paid)}</MetadataListItem>
+            <MetadataListItem label={t("inv.paidLabel")}>{money(invoice.paid)}</MetadataListItem>
             <MetadataListItem label={t("col.owed")}>{money(invoice.owed)}</MetadataListItem>
           </MetadataList>
           {invoice.notes ? <Text color="secondary">{invoice.notes}</Text> : null}
         </VStack>
       </Panel>
 
-      <VStack gap={2}>
-        <Text type="large" weight="semibold">
-          {fr ? "Lignes de facture" : "Lines"}
-        </Text>
-        <TableRegion label={fr ? "Lignes de facture" : "Invoice lines"}>
+      <Panel title={t("inv.lines")} isRegion flush>
           <DataTable
-            label="Invoice lines"
+            label={t("inv.lines")}
             columns={[
-              { key: "description", header: "Description", grow: 3, minWidth: 220 },
-              { key: "quantity", header: fr ? "Quantité" : "Quantity", align: "end", minWidth: 90 },
-              { key: "unitPrice", header: fr ? "Prix unitaire" : "Unit price", align: "end", minWidth: 130 },
-              { key: "tax", header: fr ? "TVA" : "Tax", align: "end", minWidth: 80 },
-              { key: "total", header: fr ? "Total HT" : "Before tax", align: "end", minWidth: 130 },
+              { key: "description", header: t("project.description"), grow: 3, minWidth: 220 },
+              { key: "quantity", header: t("form.quantity"), align: "end", minWidth: 90 },
+              { key: "unitPrice", header: t("form.unitPrice"), align: "end", minWidth: 130 },
+              { key: "tax", header: t("inv.tax"), align: "end", minWidth: 80 },
+              { key: "total", header: t("inv.beforeTax"), align: "end", minWidth: 130 },
             ]}
             rows={invoice.lines.map((line) => ({
               id: line.id,
@@ -154,15 +152,42 @@ export default async function InvoicePage({ params }: PageProps<"/admin/finance/
               },
             }))}
           />
-        </TableRegion>
-      </VStack>
+      </Panel>
 
-      <Panel title={fr ? "Paiements" : "Payments"} isRegion>
+      {reminders.length > 0 || open ? (
+        <Panel title={t("remind.title")} isRegion>
+          {reminders.length === 0 ? (
+            <Text color="secondary">{t("remind.none")}</Text>
+          ) : (
+            <RecordRows
+              label={t("remind.title")}
+              rows={reminders.map((reminder) => ({
+                id: reminder.id,
+                title: <Text>{t(`remind.kind.${reminder.kind}` as "remind.kind.manual")}</Text>,
+                detail: (
+                  <Text type="supporting" color="secondary">
+                    {[
+                      formatDate(reminder.createdAt, locale),
+                      reminder.toEmail,
+                      reminder.toPhone ? `WhatsApp +${reminder.toPhone}` : null,
+                      reminder.sentBy ? reminder.sentBy.employeeProfile?.fullName ?? reminder.sentBy.email : t("remind.automatic"),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </Text>
+                ),
+              }))}
+            />
+          )}
+        </Panel>
+      ) : null}
+
+      <Panel title={t("inv.payments")} isRegion>
         {invoice.payments.length === 0 ? (
-          <Text color="secondary">{fr ? "Aucun paiement enregistré." : "No payment recorded."}</Text>
+          <Text color="secondary">{t("inv.noPayments")}</Text>
         ) : (
           <RecordRows
-            label="Payments"
+            label={t("inv.payments")}
             rows={invoice.payments.map((payment) => ({
               id: payment.id,
               title: <Text>{money(payment.amount)}</Text>,
@@ -170,7 +195,7 @@ export default async function InvoicePage({ params }: PageProps<"/admin/finance/
                 <Text type="supporting" color="secondary">
                   {[
                     formatDate(payment.paidOn, locale),
-                    PAYMENT_METHODS[payment.method as keyof typeof PAYMENT_METHODS] ?? payment.method,
+                    labelFor("payment", payment.method, locale),
                     payment.reference,
                     payment.note,
                   ]

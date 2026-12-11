@@ -31,8 +31,8 @@ export const MODULES = {
     entries: ["session"],
   },
   notifications: {
-    purpose: "Notifications of a user, in the application and by email",
-    tables: ["notification", "emailOutbox"],
+    purpose: "Notifications of a user, in the application, by email and by WhatsApp; messages to customers",
+    tables: ["notification", "emailOutbox", "emailConfig", "whatsappOutbox"],
     dependsOn: ["identity"],
     entries: [],
   },
@@ -57,11 +57,11 @@ export const MODULES = {
   tasks: {
     purpose: "Project tasks: assignment, execution, review and their history",
     tables: ["task", "taskComment", "taskAttachment", "taskStatusHistory"],
-    dependsOn: ["projects", "identity", "notifications", "files"],
+    dependsOn: ["projects", "identity", "notifications", "files", "maintenance"],
     entries: [],
   },
   maintenance: {
-    purpose: "Maintenance requests of clients and the visits that answer them: decision, appointment, assignment, report, validation; contracts and the inspections planned under them",
+    purpose: "Maintenance requests of clients and the visits that answer them: decision, appointment, assignment, report, validation; contracts and the inspections planned under them; the chiefs who lead the work and the monthly visits of a contract",
     tables: [
       "maintenanceRequest",
       "maintenanceRequestAttachment",
@@ -77,7 +77,7 @@ export const MODULES = {
       "maintenanceContract",
       "maintenanceContractElevator",
     ],
-    dependsOn: ["customers", "identity", "notifications", "files"],
+    dependsOn: ["customers", "identity", "notifications", "files", "projects"],
     entries: [],
   },
   completions: {
@@ -105,9 +105,9 @@ export const MODULES = {
     entries: [],
   },
   finance: {
-    purpose: "Customer invoices and payments, supplier invoices and expenses, and the figures drawn from them",
-    tables: ["invoice", "invoiceLine", "payment", "expense"],
-    dependsOn: ["inventory", "projects"],
+    purpose: "Quotes, customer invoices, payments and payment reminders, supplier invoices and expenses, and the figures drawn from them",
+    tables: ["invoice", "invoiceLine", "payment", "expense", "quote", "quoteLine", "invoiceReminder"],
+    dependsOn: ["inventory", "projects", "customers", "notifications"],
     entries: [],
   },
   search: {
@@ -126,6 +126,12 @@ export const MODULES = {
     purpose: "Figures and the 'needs you' list of the administration dashboard, composed from other modules",
     tables: [],
     dependsOn: ["projects", "identity", "tasks", "completions", "maintenance"],
+    entries: [],
+  },
+  website: {
+    purpose: "The public website: quote requests from visitors, passed to the staff who handle customers",
+    tables: [],
+    dependsOn: ["notifications"],
     entries: [],
   },
 } as const;

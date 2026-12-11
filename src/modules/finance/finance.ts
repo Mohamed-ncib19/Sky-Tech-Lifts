@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { EXPENSE_CATEGORIES, PAYMENT_METHODS, computeInvoice, fromMillis, invoiceState, toMillis } from "@/domain/money";
+import { EXPENSE_CATEGORIES, LINE_ITEMS_MAX, PAYMENT_METHODS, computeInvoice, fromMillis, invoiceState, toMillis } from "@/domain/money";
 import { sumMaterialCostByProject } from "@/modules/inventory";
 import { listProjectOptions } from "@/modules/projects";
 import { writeAudit } from "@/server/audit";
-import { prisma } from "@/server/db";
+import { prisma, type Tx } from "@/server/db";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
@@ -13,38 +13,41 @@ import { isUuid, parseInput } from "@/server/validation";
 // figures drawn from them (Module G). Reads need "finance.view", changes
 // "finance.manage": no other role sees any of it (RBAC-08).
 
-function assertViews(ctx: AccessContext) {
+export function assertViews(ctx: AccessContext) {
   if (!can(ctx, "finance.view")) throw new ForbiddenError();
 }
-function assertManages(ctx: AccessContext) {
+export function assertManages(ctx: AccessContext) {
   if (!can(ctx, "finance.manage")) throw new ForbiddenError();
 }
-const id = (message: string) => z.string().refine(isUuid, message);
-const text = (max: number) => z.string().trim().max(max).optional().transform((value) => value || null);
-const money = (message: string) => z.string().trim().regex(/^\d{1,11}(\.\d{1,3})?$/, message);
-const today = () => new Date(new Date().toISOString().slice(0, 10));
+export const id = (message: string) => z.string().refine(isUuid, message);
+export const text = (max: number) => z.string().trim().max(max).optional().transform((value) => value || null);
+export const money = (message: string) => z.string().trim().regex(/^\d{1,11}(\.\d{1,3})?$/, message);
+export const today = () => new Date(new Date().toISOString().slice(0, 10));
 const keys = <T extends Record<string, string>>(record: T) => Object.keys(record) as [keyof T & string, ...(keyof T & string)[]];
 
 // ───────────── Customer invoices ─────────────
 
-const invoiceSchema = z
+// The lines of an invoice or a quote.
+export const lineItemsSchema = z
+  .array(
+    z.object({
+      description: z.string().trim().min(1, "Each line needs a description.").max(300),
+      quantity: money("The quantity is a number.").refine((value) => toMillis(value) > 0n, "The quantity must be above zero."),
+      unitPrice: money("The unit price is a number."),
+      taxRate: z.string().trim().regex(/^\d{1,2}(\.\d{1,2})?$/, "The tax rate is a percentage, for example 19."),
+    }),
+  )
+  .min(1, "Add at least one line.")
+  .max(LINE_ITEMS_MAX);
+
+export const invoiceSchema = z
   .object({
     customerId: id("Choose a customer."),
     projectId: id("Unknown project.").optional(),
     issueDate: z.date({ error: "Choose the date of the invoice." }),
     dueDate: z.date().optional(),
     notes: text(2000),
-    lines: z
-      .array(
-        z.object({
-          description: z.string().trim().min(1, "Each line needs a description.").max(300),
-          quantity: money("The quantity is a number.").refine((value) => toMillis(value) > 0n, "The quantity must be above zero."),
-          unitPrice: money("The unit price is a number."),
-          taxRate: z.string().trim().regex(/^\d{1,2}(\.\d{1,2})?$/, "The tax rate is a percentage, for example 19."),
-        }),
-      )
-      .min(1, "Add at least one line.")
-      .max(30),
+    lines: lineItemsSchema,
   })
   .refine((data) => !data.dueDate || data.dueDate >= data.issueDate, { message: "The due date cannot be before the invoice date." });
 export type InvoiceInput = z.input<typeof invoiceSchema>;
@@ -52,8 +55,14 @@ export type InvoiceInput = z.input<typeof invoiceSchema>;
 export async function createInvoice(ctx: AccessContext, input: InvoiceInput) {
   assertManages(ctx);
   const data = parseInput(invoiceSchema, input);
+  return prisma.$transaction((tx) => insertInvoice(tx, ctx, data));
+}
+
+// Writes a draft invoice and its lines in the caller's transaction: a new
+// invoice, or the invoice made from an accepted quote (./quotes.ts).
+export async function insertInvoice(tx: Tx, ctx: AccessContext, data: z.output<typeof invoiceSchema>) {
   const totals = computeInvoice(data.lines);
-  return prisma.$transaction(async (tx) => {
+  {
     const reference = await nextReference(tx, "INV", { width: 4 });
     let invoice;
     try {
@@ -79,7 +88,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput) {
     }
     await writeAudit(tx, { actorId: ctx.userId, action: "invoice.created", entityType: "invoice", entityId: invoice.id, changes: { reference, total: totals.total } });
     return invoice;
-  });
+  }
 }
 
 async function changeInvoice(ctx: AccessContext, invoiceId: string, from: string[], data: { status: string; cancelReason?: string }, action: string) {
@@ -171,7 +180,7 @@ export async function getInvoice(ctx: AccessContext, invoiceId: string) {
   const row = await prisma.invoice.findUnique({
     where: { id: invoiceId },
     include: {
-      customer: { select: { id: true, name: true, address: true, city: true } },
+      customer: { select: { id: true, name: true, address: true, city: true, phone: true, email: true, taxId: true } },
       project: { select: { id: true, name: true } },
       lines: { orderBy: { position: "asc" } },
       payments: { orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] },
@@ -357,4 +366,80 @@ export async function getProjectFinance(ctx: AccessContext, projectId: string) {
     expenses: expenses.filter((expense) => expense.project?.id === projectId),
     figures: profitability.find((line) => line.projectId === projectId) ?? null,
   };
+}
+
+// ───────────── Trends (dashboard) ─────────────
+
+// The first day of each of the last `span` months, this month last, as
+// "YYYY-MM" keys. Months with no money still get a key, so a chart has no gap.
+function lastMonths(span: number, now: Date) {
+  return Array.from({ length: span }, (_, i) => {
+    const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (span - 1 - i), 1));
+    return { key: day.toISOString().slice(0, 7), first: day };
+  });
+}
+
+type MonthRow = { month: string; amount: { toFixed(digits: number): string } | null };
+
+// Month by month, the last 12 months by default: what was invoiced (issued
+// invoices, tax included, by invoice date), what was collected (payments on
+// issued invoices, by payment date) and what was spent (expenses, by date).
+export async function getMonthlyCashflow(ctx: AccessContext, months = 12) {
+  assertViews(ctx);
+  const span = Math.min(Math.max(Math.trunc(months) || 12, 1), 36);
+  const keys = lastMonths(span, today());
+  const from = keys[0].first;
+  const [invoiced, collected, spent] = await Promise.all([
+    prisma.$queryRaw<MonthRow[]>`
+      SELECT to_char(i."issue_date", 'YYYY-MM') AS "month", sum(i."total") AS "amount"
+      FROM "invoices" i
+      WHERE i."status" = 'issued' AND i."issue_date" >= ${from}
+      GROUP BY 1`,
+    prisma.$queryRaw<MonthRow[]>`
+      SELECT to_char(p."paid_on", 'YYYY-MM') AS "month", sum(p."amount") AS "amount"
+      FROM "payments" p JOIN "invoices" i ON i."id" = p."invoice_id"
+      WHERE i."status" = 'issued' AND p."paid_on" >= ${from}
+      GROUP BY 1`,
+    prisma.$queryRaw<MonthRow[]>`
+      SELECT to_char(e."expense_date", 'YYYY-MM') AS "month", sum(e."amount") AS "amount"
+      FROM "expenses" e
+      WHERE e."expense_date" >= ${from}
+      GROUP BY 1`,
+  ]);
+  const byMonth = (rows: MonthRow[]) => new Map(rows.map((row) => [row.month, fromMillis(sum(row.amount))]));
+  const [inv, col, exp] = [byMonth(invoiced), byMonth(collected), byMonth(spent)];
+  return keys.map(({ key }) => ({
+    month: key,
+    invoiced: inv.get(key) ?? "0.000",
+    collected: col.get(key) ?? "0.000",
+    expenses: exp.get(key) ?? "0.000",
+  }));
+}
+
+// What customers still owe on issued invoices, by how late it is: not yet due
+// (or no due date), 1-30, 31-60 and more than 60 days past the due date.
+export async function getReceivablesAging(ctx: AccessContext) {
+  assertViews(ctx);
+  const rows = await prisma.$queryRaw<{ bucket: string; owed: { toFixed(digits: number): string } | null; invoices: bigint }[]>`
+    WITH owed AS (
+      SELECT i."id", i."due_date",
+             i."total" - COALESCE((SELECT sum(p."amount") FROM "payments" p WHERE p."invoice_id" = i."id"), 0) AS "owed"
+      FROM "invoices" i
+      WHERE i."status" = 'issued'
+    )
+    SELECT CASE
+             WHEN "due_date" IS NULL OR "due_date" >= ${today()} THEN 'current'
+             WHEN ${today()}::date - "due_date" <= 30 THEN 'late30'
+             WHEN ${today()}::date - "due_date" <= 60 THEN 'late60'
+             ELSE 'late90'
+           END AS "bucket",
+           sum("owed") AS "owed", count(*) AS "invoices"
+    FROM owed WHERE "owed" > 0
+    GROUP BY 1`;
+  const found = new Map(rows.map((row) => [row.bucket, row]));
+  return (["current", "late30", "late60", "late90"] as const).map((bucket) => ({
+    bucket,
+    owed: fromMillis(sum(found.get(bucket)?.owed)),
+    invoices: Number(found.get(bucket)?.invoices ?? 0),
+  }));
 }

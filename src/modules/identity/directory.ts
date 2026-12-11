@@ -1,4 +1,5 @@
 import { ROLES, type PermissionKey, type RoleKey } from "@/domain/permissions";
+import type { Specialty } from "@/domain/services";
 import { prisma, type Tx } from "@/server/db";
 import { can, type AccessContext } from "@/server/policy/can";
 
@@ -13,6 +14,15 @@ export async function listActiveUserIdsWithPermission(tx: Tx, permission: Permis
         some: { revokedAt: null, role: { permissions: { some: { permission: { key: permission } } } } },
       },
     },
+    select: { id: true },
+  });
+  return holders.map((holder) => holder.id);
+}
+
+// Active employees who hold the role (the chiefs of one kind of work).
+export async function listActiveUserIdsWithRole(tx: Tx, role: RoleKey): Promise<string[]> {
+  const holders = await tx.user.findMany({
+    where: { status: "active", userType: "internal", roleAssignments: { some: { revokedAt: null, role: { key: role } } } },
     select: { id: true },
   });
   return holders.map((holder) => holder.id);
@@ -53,6 +63,22 @@ export async function listAssignableUsers() {
       fullName: user.employeeProfile?.fullName ?? "Unknown",
       jobTitle: user.employeeProfile?.jobTitle ?? null,
       roles: user.roleAssignments.map((assignment) => ROLES[assignment.role.key as RoleKey] ?? assignment.role.key),
+    }))
+    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+}
+
+// The active montage project chiefs, with the trade each leads, for the
+// project form. The calling module decides who may open that form.
+export async function listProjectChiefs() {
+  const users = await prisma.user.findMany({
+    where: { status: "active", userType: "internal", roleAssignments: { some: { revokedAt: null, role: { key: "project_chief" } } } },
+    select: { id: true, employeeProfile: { select: { fullName: true, specialty: true } } },
+  });
+  return users
+    .map((user) => ({
+      id: user.id,
+      fullName: user.employeeProfile?.fullName ?? "Unknown",
+      specialty: (user.employeeProfile?.specialty ?? null) as Specialty | null,
     }))
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
 }

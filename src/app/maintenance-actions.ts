@@ -1,11 +1,13 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
-import { requireArea } from "@/modules/identity/session";
+import { requireArea, requireSession } from "@/modules/identity/session";
 import {
   addInternalNote,
   addInterventionPhotos,
   assignIntervention,
+  clearClientSignature,
   confirmAppointment,
   decideMaintenanceRequest,
   getMyIntervention,
@@ -13,7 +15,9 @@ import {
   replyToMaintenanceRequest,
   rescheduleIntervention,
   reviewReport,
+  saveClientSignature,
   saveReport,
+  setRequestLead,
   startIntervention,
   submitReport,
 } from "@/modules/maintenance";
@@ -21,7 +25,10 @@ import { AppError } from "@/server/errors";
 import type { FormState } from "@/ui/form-state";
 
 // Actions on a maintenance request. Each one re-checks the session and the
-// area; the services check the permission and the client's scope.
+// area; the services check the permission and the client's scope. The steps
+// a chief takes on the work given to them (date, technician, report) are
+// open to both the administration and the field: the service decides who
+// may take them.
 
 const reason = (formData: FormData) => String(formData.get("reason") ?? "").trim();
 
@@ -33,19 +40,40 @@ function failure(error: unknown): FormState {
 function refresh(requestId: string) {
   revalidatePath(`/admin/maintenance/${requestId}`);
   revalidatePath(`/portal/requests/${requestId}`);
+  revalidatePath(`/field/maintenance/${requestId}`);
+  revalidatePath("/field/maintenance");
   revalidatePath("/admin");
   revalidatePath("/field");
 }
 
-export async function approveRequestAction(requestId: string): Promise<FormState> {
+// "none" in the chief picker: no chief, the administration plans the work.
+const chiefOf = (formData: FormData) => {
+  const value = String(formData.get("leadId") ?? "").trim();
+  return value === "none" ? "" : value;
+};
+
+// Approves the request and gives the work to the chief chosen.
+export async function approveRequestAction(requestId: string, _previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
   try {
-    await decideMaintenanceRequest(session.ctx, { requestId, decision: "approve" });
+    await decideMaintenanceRequest(session.ctx, { requestId, decision: "approve", leadId: chiefOf(formData) });
   } catch (error) {
     return failure(error);
   }
   refresh(requestId);
-  return { ok: "Request approved. The client has been told." };
+  return { ok: await say("toast.reqApproved") };
+}
+
+// Gives the approved request to another chief, or takes it back.
+export async function setRequestLeadAction(requestId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireArea("admin");
+  try {
+    await setRequestLead(session.ctx, { requestId, leadId: chiefOf(formData) });
+  } catch (error) {
+    return failure(error);
+  }
+  refresh(requestId);
+  return { ok: await say("chief.saved") };
 }
 
 export async function rejectRequestAction(requestId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -56,7 +84,7 @@ export async function rejectRequestAction(requestId: string, _previous: FormStat
     return failure(error);
   }
   refresh(requestId);
-  return { ok: "Request rejected. The client has been told why." };
+  return { ok: await say("toast.reqRejected") };
 }
 
 export async function askClientAction(requestId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -67,7 +95,7 @@ export async function askClientAction(requestId: string, _previous: FormState, f
     return failure(error);
   }
   refresh(requestId);
-  return { ok: "Question sent to the client." };
+  return { ok: await say("toast.questionSent") };
 }
 
 export async function addRequestNoteAction(requestId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -78,7 +106,7 @@ export async function addRequestNoteAction(requestId: string, _previous: FormSta
     return failure(error);
   }
   refresh(requestId);
-  return { ok: "Note saved." };
+  return { ok: await say("toast.noteSaved") };
 }
 
 export async function replyToRequestAction(requestId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -89,7 +117,7 @@ export async function replyToRequestAction(requestId: string, _previous: FormSta
     return failure(error);
   }
   refresh(requestId);
-  return { ok: "Answer sent. We continue the review." };
+  return { ok: await say("toast.answerSent") };
 }
 
 // ── The visit: appointment, assignment, new date ──
@@ -102,9 +130,9 @@ const dayOf = (formData: FormData, name: string) => {
 };
 
 export async function confirmAppointmentAction(requestId: string, _previous: FormState, formData: FormData): Promise<FormState> {
-  const session = await requireArea("admin");
+  const session = await requireSession();
   const date = dayOf(formData, "date");
-  if (!date) return { error: "Choose the appointment date." };
+  if (!date) return { error: await say("toast.err.apptDate") };
   const assigneeId = field(formData, "assigneeId") || undefined;
   try {
     await confirmAppointment(session.ctx, {
@@ -120,11 +148,11 @@ export async function confirmAppointmentAction(requestId: string, _previous: For
     return failure(error);
   }
   refresh(requestId);
-  return { ok: assigneeId ? "Appointment confirmed and visit assigned. Both have been told." : "Appointment confirmed. The client has been told." };
+  return { ok: assigneeId ? await say("toast.apptAssigned") : await say("toast.apptConfirmed") };
 }
 
 export async function assignVisitAction(requestId: string, interventionId: string, _previous: FormState, formData: FormData): Promise<FormState> {
-  const session = await requireArea("admin");
+  const session = await requireSession();
   try {
     await assignIntervention(session.ctx, {
       interventionId,
@@ -135,13 +163,13 @@ export async function assignVisitAction(requestId: string, interventionId: strin
     return failure(error);
   }
   refresh(requestId);
-  return { ok: "Visit assigned. The person has been notified." };
+  return { ok: await say("toast.visitAssigned") };
 }
 
 export async function rescheduleVisitAction(requestId: string, interventionId: string, _previous: FormState, formData: FormData): Promise<FormState> {
-  const session = await requireArea("admin");
+  const session = await requireSession();
   const date = dayOf(formData, "date");
-  if (!date) return { error: "Choose the new date." };
+  if (!date) return { error: await say("toast.err.newDate") };
   try {
     await rescheduleIntervention(session.ctx, { interventionId, date, time: field(formData, "time") || undefined, reason: field(formData, "reason") });
   } catch (error) {
@@ -149,7 +177,7 @@ export async function rescheduleVisitAction(requestId: string, interventionId: s
   }
   refresh(requestId);
   revalidatePath(`/field/interventions/${interventionId}`);
-  return { ok: "Appointment moved. The client and the assigned person have been told." };
+  return { ok: await say("toast.apptMoved") };
 }
 
 // ── Carrying out the visit (field area) ──
@@ -167,7 +195,7 @@ export async function startVisitAction(requestId: string, interventionId: string
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: "Visit started." };
+  return { ok: await say("toast.visitStarted") };
 }
 
 // Saves the draft, or saves and sends it, depending on the button that was pressed.
@@ -176,7 +204,7 @@ export async function reportAction(requestId: string, interventionId: string, _p
   const send = field(formData, "intent") === "send";
   const typedEnd = field(formData, "endedTime");
   const end = new Date(field(formData, "endedAt"));
-  if (typedEnd && Number.isNaN(end.getTime())) return { error: "The end time must look like 16:45." };
+  if (typedEnd && Number.isNaN(end.getTime())) return { error: await say("toast.err.endTime") };
   const input = {
     interventionId,
     workPerformed: field(formData, "workPerformed"),
@@ -197,13 +225,13 @@ export async function reportAction(requestId: string, interventionId: string, _p
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: send ? "Report sent. The office has been told." : "Draft saved." };
+  return { ok: send ? await say("toast.reportSent") : await say("toast.draftSaved") };
 }
 
 export async function addPartAction(requestId: string, interventionId: string, _previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("field");
   const quantity = Number(field(formData, "quantity").replace(",", "."));
-  if (!Number.isFinite(quantity)) return { error: "Enter the quantity as a number." };
+  if (!Number.isFinite(quantity)) return { error: await say("toast.err.quantity") };
   try {
     const current = (await getMyIntervention(session.ctx, interventionId)).report?.parts ?? [];
     await saveReport(session.ctx, {
@@ -217,7 +245,7 @@ export async function addPartAction(requestId: string, interventionId: string, _
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: "Part added." };
+  return { ok: await say("toast.partAdded") };
 }
 
 export async function removePartAction(requestId: string, interventionId: string, index: number): Promise<FormState> {
@@ -234,7 +262,7 @@ export async function removePartAction(requestId: string, interventionId: string
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: "Part removed." };
+  return { ok: await say("toast.partRemoved") };
 }
 
 export async function addVisitPhotosAction(requestId: string, interventionId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -250,7 +278,7 @@ export async function addVisitPhotosAction(requestId: string, interventionId: st
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: files.length === 1 ? "Photograph added." : `${files.length} photographs added.` };
+  return { ok: files.length === 1 ? await say("toast.photoAdded") : await say("toast.photosAdded", { count: files.length }) };
 }
 
 export async function removeVisitPhotoAction(requestId: string, interventionId: string, photoId: string): Promise<FormState> {
@@ -261,20 +289,20 @@ export async function removeVisitPhotoAction(requestId: string, interventionId: 
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: "Photograph removed." };
+  return { ok: await say("toast.photoRemoved") };
 }
 
 // ── Validating the report (administration) ──
 
 export async function approveReportAction(requestId: string, interventionId: string): Promise<FormState> {
-  const session = await requireArea("admin");
+  const session = await requireSession();
   try {
     await reviewReport(session.ctx, { interventionId, decision: "approve" });
   } catch (error) {
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: "Report approved. The client has been told." };
+  return { ok: await say("toast.reportApproved") };
 }
 
 export async function returnReportAction(
@@ -284,20 +312,20 @@ export async function returnReportAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const session = await requireArea("admin");
+  const session = await requireSession();
   try {
     await reviewReport(session.ctx, { interventionId, decision, reason: reason(formData) });
   } catch (error) {
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: "Report returned. The person who did the work has been told." };
+  return { ok: await say("toast.reportReturned") };
 }
 
 export async function followUpAction(requestId: string, interventionId: string, _previous: FormState, formData: FormData): Promise<FormState> {
-  const session = await requireArea("admin");
+  const session = await requireSession();
   const followUpDate = dayOf(formData, "followUpDate");
-  if (!followUpDate) return { error: "Choose the date of the follow-up visit." };
+  if (!followUpDate) return { error: await say("toast.err.followUpDate") };
   try {
     await reviewReport(session.ctx, {
       interventionId,
@@ -310,5 +338,30 @@ export async function followUpAction(requestId: string, interventionId: string, 
     return failure(error);
   }
   refreshVisit(requestId, interventionId);
-  return { ok: "Report approved and follow-up visit planned. The client has been told the new date." };
+  return { ok: await say("toast.followUp") };
+}
+
+// The client's signature, drawn on the technician's phone (a PNG image).
+export async function signVisitAction(requestId: string, interventionId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireArea("field");
+  const image = formData.get("signature");
+  if (!(image instanceof File) || image.size === 0) return { error: await say("sign.err.empty") };
+  try {
+    await saveClientSignature(session.ctx, { interventionId, signerName: field(formData, "signerName"), image: Buffer.from(await image.arrayBuffer()) });
+  } catch (error) {
+    return failure(error);
+  }
+  refreshVisit(requestId, interventionId);
+  return { ok: await say("sign.saved") };
+}
+
+export async function clearSignatureAction(requestId: string, interventionId: string): Promise<FormState> {
+  const session = await requireArea("field");
+  try {
+    await clearClientSignature(session.ctx, interventionId);
+  } catch (error) {
+    return failure(error);
+  }
+  refreshVisit(requestId, interventionId);
+  return { ok: await say("sign.cleared") };
 }

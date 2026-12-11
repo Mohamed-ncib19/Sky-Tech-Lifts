@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listLocations, listMovements, listPurchases, listStock, listSuppliers } from "@/modules/inventory";
 import { listProjectOptions } from "@/modules/projects";
 import { ActionDialog } from "@/ui/action-dialog";
 import { AdjustForm, IssueForm, ItemForm, LocationForm, PurchaseForm, SupplierForm, TransferForm } from "@/ui/business-forms";
 import { DataTable, TableRegion } from "@/ui/data-table";
+import { IconDisc } from "@/ui/dashboard-widgets";
 import { HStack, Link, Text, VStack } from "@/ui/ds";
-import { ButtonForm } from "@/ui/fields";
+import { ConfirmAction } from "@/ui/fields";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/ui/format";
 import { EmptyState } from "@/ui/kpi";
 import { PageTabs } from "@/ui/page-tabs";
@@ -25,7 +25,7 @@ import {
   transferStockAction,
 } from "./actions";
 
-export const metadata: Metadata = { title: "Inventory" };
+export const generateMetadata = pageTitle("pages.inventory.title");
 
 const TABS = ["stock", "movements", "purchases", "suppliers"] as const;
 const KINDS_EN: Record<string, string> = {
@@ -66,6 +66,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/admin/
   return (
     <Page
       title={t("pages.inventory.title")}
+      subtitle={t("pages.inventory.subtitle")}
       actions={
         ready ? (
           <HStack gap={2} wrap="wrap">
@@ -128,7 +129,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/admin/
               }
             />
           ) : (
-            <TableRegion label={`${t("pages.inventory.tabStock")} (${stock.length})`}>
+            <TableRegion label={t("pages.inventory.tabStock")} count={stock.length}>
               <DataTable
                 label={t("pages.inventory.tabStock")}
                 columns={[
@@ -142,12 +143,15 @@ export default async function InventoryPage({ searchParams }: PageProps<"/admin/
                   id: item.id,
                   cells: {
                     item: (
-                      <VStack gap={0}>
-                        <Text>{item.name}</Text>
-                        <Text type="supporting" color="secondary">
-                          {[item.sku, item.category, item.supplierName].filter(Boolean).join(", ")}
-                        </Text>
-                      </VStack>
+                      <HStack gap={3} vAlign="center">
+                        <IconDisc icon="inventory" color={item.low ? "red" : "teal"} size={36} solid shape="tile" />
+                        <VStack gap={0}>
+                          <Text>{item.name}</Text>
+                          <Text type="supporting" color="secondary">
+                            {[item.sku, item.category, item.supplierName].filter(Boolean).join(", ")}
+                          </Text>
+                        </VStack>
+                      </HStack>
                     ),
                     onHand: `${amount(item.onHand)} ${item.unit}`,
                     places: (
@@ -276,7 +280,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/admin/
               description={locale === "fr" ? "Ajoutez vos fournisseurs pour enregistrer des achats." : "Add the companies you buy from. A purchase needs one."}
             />
           ) : (
-            <TableRegion label={`${t("pages.inventory.tabSuppliers")} (${suppliers.length})`}>
+            <TableRegion label={t("pages.inventory.tabSuppliers")} count={suppliers.length}>
               <DataTable
                 label={t("pages.inventory.tabSuppliers")}
                 columns={[
@@ -315,10 +319,12 @@ export default async function InventoryPage({ searchParams }: PageProps<"/admin/
                             }}
                           />
                         </ActionDialog>
-                        <ButtonForm
+                        <ConfirmAction
                           action={archiveSupplierAction.bind(null, supplier.id)}
-                          label={`Archive ${supplier.name}`}
-                          shown={locale === "fr" ? "Archiver" : "Archive"}
+                          label={t("cust.archiveNamed", { name: supplier.name })}
+                          shown={t("cust.archive")}
+                          description={t("stock.archiveSupplierDesc")}
+                          confirm={t("stock.archiveSupplier")}
                           variant="ghost"
                           size="sm"
                         />

@@ -5,6 +5,7 @@ import { NotFoundError } from "@/server/errors";
 import { publishLive } from "@/server/live";
 import type { AccessContext } from "@/server/policy/can";
 import { queueEmails } from "./email";
+import { queueWhatsapp } from "./whatsapp";
 
 export type NotificationMessage = {
   type: string;
@@ -37,6 +38,11 @@ export async function notifyMany(tx: Tx, inputs: (NotificationMessage & { recipi
   });
   // The same messages by email, for the people who want them (./email.ts).
   await queueEmails(
+    tx,
+    created.map((row) => row.id),
+  );
+  // And by WhatsApp, for the people who chose it (./whatsapp.ts).
+  await queueWhatsapp(
     tx,
     created.map((row) => row.id),
   );

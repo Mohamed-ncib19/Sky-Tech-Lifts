@@ -14,7 +14,10 @@ const nextConfig: NextConfig = {
   // Photos are posted with their form: a progress update carries up to 5, a
   // final completion up to 20 (its form refuses more than 90 MB in total). The
   // files module still caps every file at 15 MB and checks its type.
-  experimental: { serverActions: { bodySizeLimit: "100mb" } },
+  // useOffline: a navigation or a form sent while the phone has no signal waits
+  // and is sent again when the connection returns, instead of failing
+  // (technicians work in basements and shafts).
+  experimental: { serverActions: { bodySizeLimit: "100mb" }, useOffline: true },
   // Loaded by Node at run time, not bundled: the mail client, the image
   // library (native code) and the S3 client.
   serverExternalPackages: ["nodemailer", "sharp", "@aws-sdk/client-s3"],

@@ -17,6 +17,7 @@ import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
 import { scheduleIn } from "./interventions";
+import { leadOf, leadSelect } from "./leads";
 import { clientRecipientsOf } from "./recipients";
 import { nameOf, person, seesAllMaintenance, startOfToday, timeOf, timeValue, whenText } from "./shared";
 
@@ -27,7 +28,9 @@ import { nameOf, person, seesAllMaintenance, startOfToday, timeOf, timeValue, wh
 //
 // An inspection the company plans itself is an ordinary maintenance request,
 // already approved, with its appointment: it is then carried out, reported and
-// validated like any visit. Nothing is planned automatically.
+// validated like any visit. A contract with a maintenance chief, or opened
+// for a finished installation project, also gets its visits every month
+// (monthly.ts); the others are planned by hand.
 
 const id = (message: string) => z.string().refine(isUuid, message);
 const refused = (check: { code: string; message: string }) => new ValidationError(check.code, check.message);
@@ -145,6 +148,7 @@ export async function listContracts(ctx: AccessContext) {
       endDate: true,
       endedAt: true,
       customer: { select: { id: true, name: true } },
+      ...leadSelect,
       _count: { select: { elevators: true } },
     },
   });
@@ -157,6 +161,7 @@ export async function listContracts(ctx: AccessContext) {
     endDate: row.endDate,
     state: stateOf(row),
     elevatorCount: row._count.elevators,
+    leadName: leadOf(row)?.name ?? null,
   }));
 }
 
@@ -174,6 +179,8 @@ export async function getContract(ctx: AccessContext, contractId: string) {
       endedAt: true,
       endReason: true,
       createdAt: true,
+      projectId: true,
+      ...leadSelect,
       customer: { select: { id: true, name: true } },
       createdBy: person,
       endedBy: person,
@@ -213,6 +220,10 @@ export async function getContract(ctx: AccessContext, contractId: string) {
     endedAt: row.endedAt,
     endReason: row.endReason,
     endedByName: nameOf(row.endedBy),
+    // The chief who receives the monthly visits, and the project it follows.
+    lead: leadOf(row),
+    projectId: row.projectId,
+    monthly: Boolean(row.leadId || row.projectId),
     createdAt: row.createdAt,
     createdByName: nameOf(row.createdBy),
     elevators: row.elevators.map(({ elevator }) => ({

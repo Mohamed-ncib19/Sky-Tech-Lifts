@@ -1,27 +1,29 @@
-import type { Metadata } from "next";
-import { endContractAction, planInspectionAction } from "@/app/contract-actions";
-import { REQUEST_CATEGORIES } from "@/domain/maintenance-request";
+import { endContractAction, planInspectionAction, setContractLeadAction } from "@/app/contract-actions";
+import { categoryLabel, elevatorTypeLabel } from "@/i18n/dictionaries";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
-import { getContract, listMaintenanceAssignees } from "@/modules/maintenance";
+import { getContract, listChiefs, listMaintenanceAssignees } from "@/modules/maintenance";
 import { can } from "@/server/policy/can";
 import { ActionDialog } from "@/ui/action-dialog";
 import { EndContractForm, InspectionForm } from "@/ui/contract-forms";
-import { Banner, HStack, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
+import { Banner, Button, Grid, HStack, MetadataList, MetadataListItem, Text, VStack } from "@/ui/ds";
 import { formatDate } from "@/ui/format";
 import { Panel } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
+import { ChiefForm } from "@/ui/visit-forms";
 import { RecordRows } from "@/ui/work-lists";
 import { orNotFound } from "../../form-helpers";
 
-export const metadata: Metadata = { title: "Contract" };
+export const generateMetadata = pageTitle("meta.contract");
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
-// One maintenance contract: the one step that comes next (plan a visit), what
-// it covers, and the visits already planned under it.
+// One maintenance contract: its state and dates in the header, the one step
+// that comes next (plan a visit), then what it covers beside the visits
+// already planned under it.
 export default async function ContractPage({ params }: PageProps<"/admin/contracts/[id]">) {
-  const session = await requireArea("admin");
+  const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   const { id } = await params;
   const contract = await orNotFound(getContract(session.ctx, id));
   const manages = can(session.ctx, "maintenance.contract.manage");
@@ -30,101 +32,153 @@ export default async function ContractPage({ params }: PageProps<"/admin/contrac
     plans && can(session.ctx, "maintenance.assign")
       ? (await listMaintenanceAssignees(session.ctx)).map((p) => ({ value: p.id, label: p.jobTitle ? `${p.fullName}, ${p.jobTitle}` : p.fullName }))
       : [];
+  const chiefs = manages
+    ? (await listChiefs(session.ctx)).maintenance.map((p) => ({ value: p.id, label: p.jobTitle ? `${p.fullName}, ${p.jobTitle}` : p.fullName }))
+    : [];
+  const date = (value: Date | null) => formatDate(value, locale);
   const today = iso(new Date());
   const firstDay = iso(contract.startDate);
+  const period = t("ui.dateRange", { from: date(contract.startDate), to: contract.endDate ? date(contract.endDate) : t("maint.noEnd") });
 
   return (
     <Page
       title={contract.reference}
-      crumbs={[{ label: "Contracts", href: "/admin/contracts" }]}
+      crumbs={[{ label: t("pages.contracts.title"), href: "/admin/contracts" }]}
+      meta={
+        <>
+          <StatusBadge status={`contract.${contract.state}`} />
+          <Text color="secondary">
+            {contract.customerName} · {period}
+          </Text>
+        </>
+      }
       actions={
         manages && contract.state !== "ended" ? (
-          <ActionDialog label="End contract" title="End this contract" description="It stays on record with the reason. Nothing more can be planned under it." variant="secondary">
+          <ActionDialog label={t("ctr.end")} title={t("ctr.endTitle")} description={t("ctr.endDesc")} variant="secondary">
             <EndContractForm action={endContractAction.bind(null, contract.id)} />
           </ActionDialog>
         ) : undefined
       }>
-      <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label="Contract state">
-        <StatusBadge status={`contract.${contract.state}`} />
-      </HStack>
-
       {contract.state === "ended" && contract.endedAt ? (
         <Banner
           status="warning"
-          title={`Ended on ${formatDate(contract.endedAt)}${contract.endedByName ? ` by ${contract.endedByName}` : ""}`}
+          title={
+            contract.endedByName
+              ? t("ctr.endedBy", { date: date(contract.endedAt), name: contract.endedByName })
+              : t("ctr.endedOn", { date: date(contract.endedAt) })
+          }
           description={contract.endReason ?? undefined}
         />
       ) : null}
 
       {plans ? (
-        <Panel title="Next step" isRegion>
-          <Text color="secondary">
-            Plan an inspection or a preventive visit for an elevator of this contract. The client is told the date; the visit is then carried out and reported like any other.
-          </Text>
+        <Panel title={t("common.nextStep")} isRegion>
+          <Text color="secondary">{t("ctr.planHint")}</Text>
           <HStack>
-            <ActionDialog label="Plan a visit" title="Plan a visit under this contract" variant="primary" size="lg" icon="add" width={640}>
+            <ActionDialog label={t("ctr.planVisit")} title={t("ctr.planTitle")} variant="primary" size="lg" icon="add" width={640}>
               <InspectionForm
                 action={planInspectionAction.bind(null, contract.id)}
                 elevators={contract.elevators.map((elevator) => ({ value: elevator.id, label: `${elevator.reference}, ${elevator.buildingName}` }))}
                 people={people}
                 today={today > firstDay ? today : firstDay}
-                lastDay={contract.endDate ? formatDate(contract.endDate) : undefined}
+                lastDay={contract.endDate ? date(contract.endDate) : undefined}
               />
             </ActionDialog>
           </HStack>
         </Panel>
       ) : null}
 
-      <Panel title="Contract" isRegion>
-        <MetadataList>
-          <MetadataListItem label="Customer">{contract.customerName}</MetadataListItem>
-          <MetadataListItem label="First day">{formatDate(contract.startDate)}</MetadataListItem>
-          <MetadataListItem label="Last day">{contract.endDate ? formatDate(contract.endDate) : "No end"}</MetadataListItem>
-          <MetadataListItem label="Recorded">
-            {formatDate(contract.createdAt)}
-            {contract.createdByName ? ` by ${contract.createdByName}` : ""}
-          </MetadataListItem>
-        </MetadataList>
-        {contract.terms ? <Text>{contract.terms}</Text> : <Text color="secondary">No terms were written down.</Text>}
-      </Panel>
+      <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={5} align="start">
+        <VStack gap={5}>
+          <Panel title={t("meta.contract")} isRegion>
+            <MetadataList>
+              <MetadataListItem label={t("col.customer")}>{contract.customerName}</MetadataListItem>
+              <MetadataListItem label={t("ctr.firstDay")}>{date(contract.startDate)}</MetadataListItem>
+              <MetadataListItem label={t("ctr.lastDay")}>{contract.endDate ? date(contract.endDate) : t("maint.noEnd")}</MetadataListItem>
+              <MetadataListItem label={t("ctr.recorded")}>
+                {date(contract.createdAt)}
+                {contract.createdByName ? ` ${t("ui.byName", { name: contract.createdByName })}` : ""}
+              </MetadataListItem>
+            </MetadataList>
+            {contract.terms ? <Text>{contract.terms}</Text> : <Text color="secondary">{t("ctr.noTerms")}</Text>}
+          </Panel>
 
-      <Panel title={`Elevators covered (${contract.elevators.length})`} isRegion regionLabel="Elevators covered">
-        <RecordRows
-          label="Elevators covered"
-          rows={contract.elevators.map((elevator) => ({
-            id: elevator.id,
-            href: `/admin/elevators/${elevator.id}`,
-            title: elevator.reference,
-            detail: [elevator.buildingName, elevator.elevatorType].filter(Boolean).join(", "),
-          }))}
-        />
-      </Panel>
+          <Panel
+            title={t("chief.titleMaintenance")}
+            isRegion
+            actions={
+              manages && contract.state !== "ended" ? (
+                <ActionDialog
+                  label={contract.lead ? t("chief.change") : t("chief.give")}
+                  title={contract.lead ? t("chief.change") : t("chief.give")}
+                  description={t("chief.contractDesc")}
+                  variant="secondary">
+                  <ChiefForm
+                    action={setContractLeadAction.bind(null, contract.id)}
+                    chiefs={chiefs}
+                    defaultValue={contract.lead?.id ?? null}
+                    button={t("chief.save")}
+                    hint={t("chief.contractHint")}
+                  />
+                </ActionDialog>
+              ) : null
+            }>
+            <Text>{contract.lead ? contract.lead.name : t("chief.nobody")}</Text>
+            <Text type="supporting" color="secondary">
+              {contract.monthly ? t("chief.monthlyOn") : t("chief.monthlyOff")}
+            </Text>
+            {contract.projectId ? (
+              <HStack>
+                <Button label={t("chief.fromProject")} href={`/admin/projects/${contract.projectId}`} variant="secondary" size="sm" />
+              </HStack>
+            ) : null}
+          </Panel>
 
-      <Panel title="Visits planned under this contract" isRegion>
-        {contract.inspections.length === 0 ? (
-          <Text color="secondary">No visit planned yet.</Text>
-        ) : (
-          <RecordRows
-            label="Visits planned under this contract"
-            rows={contract.inspections.map((inspection) => ({
-              id: inspection.requestId,
-              href: `/admin/maintenance/${inspection.requestId}`,
-              title: `${inspection.reference}, ${REQUEST_CATEGORIES[inspection.category]}`,
-              detail: (
-                <VStack gap={1}>
+          <Panel title={t("ctr.coveredCount", { count: contract.elevators.length })} isRegion regionLabel={t("ctr.elevatorsCovered")}>
+            <RecordRows
+              label={t("ctr.elevatorsCovered")}
+              rows={contract.elevators.map((elevator) => ({
+                id: elevator.id,
+                href: `/admin/elevators/${elevator.id}`,
+                title: elevator.reference,
+                detail: [elevator.buildingName, elevatorTypeLabel(elevator.elevatorType, locale)].filter(Boolean).join(", "),
+              }))}
+            />
+          </Panel>
+        </VStack>
+
+        <Panel title={t("ctr.visits")} isRegion>
+          {contract.inspections.length === 0 ? (
+            <Text color="secondary">{t("ctr.visitsEmpty")}</Text>
+          ) : (
+            <RecordRows
+              label={t("ctr.visits")}
+              rows={contract.inspections.map((inspection) => ({
+                id: inspection.requestId,
+                href: `/admin/maintenance/${inspection.requestId}`,
+                title: `${inspection.reference}, ${categoryLabel(inspection.category, locale)}`,
+                detail: (
                   <HStack gap={2} vAlign="center" wrap="wrap">
                     {inspection.visitStatus ? <StatusBadge status={`visit.${inspection.visitStatus}`} /> : <StatusBadge status={`request.${inspection.requestStatus}`} />}
                     <Text type="supporting" color="secondary">
-                      {inspection.elevatorReference}
-                      {inspection.scheduledDate ? `, ${formatDate(inspection.scheduledDate)}${inspection.scheduledTime ? ` at ${inspection.scheduledTime}` : ""}` : ""}
+                      {[
+                        inspection.elevatorReference,
+                        inspection.scheduledDate
+                          ? inspection.scheduledTime
+                            ? t("ui.dateAtTime", { date: date(inspection.scheduledDate), time: inspection.scheduledTime })
+                            : date(inspection.scheduledDate)
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
                     </Text>
                   </HStack>
-                </VStack>
-              ),
-            }))}
-          />
-        )}
-      </Panel>
+                ),
+              }))}
+            />
+          )}
+        </Panel>
+      </Grid>
     </Page>
   );
 }

@@ -1,5 +1,7 @@
 "use server";
 
+import { LINE_ITEMS_MAX } from "@/domain/money";
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelInvoice, createInvoice, issueInvoice, markExpensePaid, recordExpense, recordPayment } from "@/modules/finance";
@@ -10,14 +12,13 @@ import { failure, optional, optionalDate, text } from "../form-helpers";
 // Invoices, payments and expenses. Each action re-checks the session; the
 // services check the permission.
 
-const LINES = 5;
 
 export async function createInvoiceAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
   const issueDate = optionalDate(formData, "issueDate");
-  if (!issueDate) return { error: "Choose the date of the invoice." };
+  if (!issueDate) return { error: await say("toast.err.invoiceDate") };
   // Lines arrive as "line.<n>.<field>"; a line without a description is left out.
-  const lines = Array.from({ length: LINES }, (_, index) => ({
+  const lines = Array.from({ length: LINE_ITEMS_MAX }, (_, index) => ({
     description: text(formData, `line.${index}.description`),
     quantity: text(formData, `line.${index}.quantity`) || "1",
     unitPrice: text(formData, `line.${index}.unitPrice`),
@@ -54,7 +55,7 @@ export async function issueInvoiceAction(invoiceId: string): Promise<FormState> 
   } catch (error) {
     return failure(error);
   }
-  return refreshed(invoiceId, "Invoice issued.");
+  return refreshed(invoiceId, await say("toast.invoiceIssued"));
 }
 
 export async function cancelInvoiceAction(invoiceId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -64,13 +65,13 @@ export async function cancelInvoiceAction(invoiceId: string, _previous: FormStat
   } catch (error) {
     return failure(error);
   }
-  return refreshed(invoiceId, "Invoice cancelled.");
+  return refreshed(invoiceId, await say("toast.invoiceCancelled"));
 }
 
 export async function recordPaymentAction(invoiceId: string, _previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
   const paidOn = optionalDate(formData, "paidOn");
-  if (!paidOn) return { error: "Choose the day of the payment." };
+  if (!paidOn) return { error: await say("toast.err.paymentDate") };
   try {
     await recordPayment(session.ctx, {
       invoiceId,
@@ -83,13 +84,13 @@ export async function recordPaymentAction(invoiceId: string, _previous: FormStat
   } catch (error) {
     return failure(error);
   }
-  return refreshed(invoiceId, "Payment recorded.");
+  return refreshed(invoiceId, await say("toast.payment"));
 }
 
 export async function recordExpenseAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
   const expenseDate = optionalDate(formData, "expenseDate");
-  if (!expenseDate) return { error: "Choose the date of the expense." };
+  if (!expenseDate) return { error: await say("toast.err.expenseDate") };
   try {
     await recordExpense(session.ctx, {
       supplierId: optional(formData, "supplierId"),
@@ -106,7 +107,7 @@ export async function recordExpenseAction(_previous: FormState, formData: FormDa
     return failure(error);
   }
   revalidatePath("/admin/finance");
-  return { ok: "Expense recorded." };
+  return { ok: await say("toast.expense") };
 }
 
 export async function markExpensePaidAction(expenseId: string): Promise<FormState> {

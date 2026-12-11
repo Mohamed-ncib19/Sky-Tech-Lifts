@@ -3,24 +3,49 @@
 import { useActionState, useState } from "react";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
-import { ROLES, type RoleKey } from "@/domain/permissions";
+import { type RoleKey } from "@/domain/permissions";
+import { CHIEF_SERVICE, SERVICE_ROLES, SERVICES, SPECIALTIES, type Service, type Specialty } from "@/domain/services";
+import { labelFor, roleLabel } from "@/i18n/dictionaries";
+import { usePreferences } from "@/i18n/client";
 import { Grid, Text, VStack } from "./ds";
-import { AreaField, FormMessages, SubmitButton, TextField, useResetKey } from "./fields";
+import { AreaField, FieldGrid, FormActions, FormMessages, FormSection, FormSections, SelectField, SubmitButton, TextField, useResetKey } from "./fields";
 import type { FormAction, FormState } from "./form-state";
 
 const TWO_COLUMNS = { minWidth: 240, max: 2, repeat: "fit" } as const;
 
-// Roles as checkboxes. The chosen roles are posted as repeated "roles" values.
-function RoleCheckboxes({ grantable, selected }: { grantable: RoleKey[]; selected: RoleKey[] }) {
+type Placement = { service: Service | null; specialty: Specialty | null };
+
+// Roles as checkboxes, posted as repeated "roles" values, then the service the
+// person works in ("service") and, in montage, their trade ("specialty"). A
+// chief role decides the service; a technician picks one.
+function RoleCheckboxes({
+  grantable,
+  selected,
+  placement,
+  hideLabel,
+}: {
+  grantable: RoleKey[];
+  selected: RoleKey[];
+  placement: Placement;
+  hideLabel?: boolean;
+}) {
   const [chosen, setChosen] = useState<RoleKey[]>(selected.filter((role) => grantable.includes(role)));
+  const [picked, setPicked] = useState<string>(placement.service ?? "");
+  const [specialty, setSpecialty] = useState<string>(placement.specialty ?? "");
+  const { locale, t } = usePreferences();
+  const headed = [...new Set(chosen.map((role) => CHIEF_SERVICE[role]).filter(Boolean))] as Service[];
+  const inService = chosen.some((role) => SERVICE_ROLES.includes(role)) || picked !== "";
+  const service = headed.length === 1 ? headed[0] : picked;
+  const serviceName = (value: string) => labelFor("service", value, locale);
   return (
-    <VStack gap={2} role="group" aria-label="Roles">
-      <Text type="label">Roles</Text>
+    <VStack gap={4}>
+    <VStack gap={2} role="group" aria-label={t("col.roles")}>
+      {hideLabel ? null : <Text type="label">{t("col.roles")}</Text>}
       <Grid columns={TWO_COLUMNS} gap={2}>
         {grantable.map((role) => (
           <CheckboxInput
             key={role}
-            label={ROLES[role]}
+            label={roleLabel(role, locale)}
             value={chosen.includes(role)}
             onChange={(checked) => setChosen(checked ? [...chosen, role] : chosen.filter((r) => r !== role))}
           />
@@ -30,32 +55,67 @@ function RoleCheckboxes({ grantable, selected }: { grantable: RoleKey[]; selecte
         <input key={role} type="hidden" name="roles" value={role} />
       ))}
     </VStack>
+      {inService ? (
+        headed.length === 1 ? (
+          <Text color="secondary">{t("acct.serviceFromRole", { service: serviceName(headed[0]) })}</Text>
+        ) : (
+          <SelectField
+            name="servicePick"
+            label={t("acct.service")}
+            options={SERVICES.map((value) => ({ value, label: serviceName(value) }))}
+            value={picked}
+            onChange={setPicked}
+            hint={headed.length > 1 ? t("acct.oneChiefRole") : t("acct.serviceHint")}
+            required={chosen.some((role) => SERVICE_ROLES.includes(role))}
+          />
+        )
+      ) : null}
+      <input type="hidden" name="service" value={inService ? service : ""} />
+      {inService && service === "montage" ? (
+        <RadioList label={t("acct.specialty")} orientation="horizontal" htmlName="specialty" value={specialty} onChange={setSpecialty}>
+          {SPECIALTIES.map((value) => (
+            <RadioListItem key={value} value={value} label={labelFor("specialty", value, locale)} />
+          ))}
+        </RadioList>
+      ) : null}
+    </VStack>
   );
 }
 
-export function CreateEmployeeForm({ action, grantable }: { action: FormAction; grantable: RoleKey[] }) {
+export function CreateEmployeeForm({ action, grantable, cancelHref }: { action: FormAction; grantable: RoleKey[]; cancelHref?: string }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   const [access, setAccess] = useState("invitation");
   return (
     <form action={formAction}>
-      <VStack gap={5}>
+      <VStack gap={6}>
         <FormMessages state={state} />
-        <Grid columns={TWO_COLUMNS} gap={4}>
-          <TextField name="fullName" label="Full name" required />
-          <TextField name="email" label="Email" type="email" required />
-          <TextField name="username" label="Username" hint="Optional. An alternative to the email for signing in." />
-          <TextField name="phone" label="Phone" type="tel" />
-          <TextField name="jobTitle" label="Job title" />
-        </Grid>
-        <RoleCheckboxes grantable={grantable} selected={["project_chief"]} />
-        <RadioList label="How they get access" htmlName="access" value={access} onChange={setAccess}>
-          <RadioListItem value="invitation" label="Invitation link: they choose their own password" />
-          <RadioListItem value="password" label="Initial password: you set it, they must change it at first sign-in" />
-        </RadioList>
-        {access === "password" ? (
-          <TextField name="password" label="Initial password" type="password" required hint="At least 10 characters." />
-        ) : null}
-        <SubmitButton label="Create account" />
+        <FormSections>
+          <FormSection title={t("fs.identity")} description={t("fs.identity.desc")}>
+            <FieldGrid>
+              <TextField name="fullName" label={t("rec.fullName")} required />
+              <TextField name="jobTitle" label={t("acct.jobTitle")} />
+              <TextField name="email" label={t("form.email")} type="email" required />
+              <TextField name="phone" label={t("form.phone")} type="tel" />
+            </FieldGrid>
+            <TextField name="username" label={t("acct.username")} hint={t("acct.usernameHint")} />
+          </FormSection>
+          <FormSection title={t("acct.rolesAndService")} description={t("fs.roles.desc")}>
+            <RoleCheckboxes grantable={grantable} selected={["project_chief"]} placement={{ service: "montage", specialty: null }} hideLabel />
+          </FormSection>
+          <FormSection title={t("acct.access")} description={t("fs.access.desc")}>
+            <RadioList label={t("acct.access")} isLabelHidden htmlName="access" value={access} onChange={setAccess}>
+              <RadioListItem value="invitation" label={t("acct.accessInvite")} />
+              <RadioListItem value="password" label={t("acct.accessPassword")} />
+            </RadioList>
+            {access === "password" ? (
+              <TextField name="password" label={t("acct.initialPassword")} type="password" required hint={t("acct.passwordHint")} />
+            ) : null}
+          </FormSection>
+        </FormSections>
+        <FormActions cancelHref={cancelHref}>
+          <SubmitButton label={t("acct.create")} />
+        </FormActions>
       </VStack>
     </form>
   );
@@ -65,6 +125,7 @@ export function CreateEmployeeForm({ action, grantable }: { action: FormAction; 
 // buildings they see, and how they get in.
 export function ClientUserForm({ action, buildings }: { action: FormAction; buildings: { id: string; name: string }[] }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   const [scope, setScope] = useState("all");
   const [chosen, setChosen] = useState<string[]>([]);
   const [access, setAccess] = useState("invitation");
@@ -73,17 +134,17 @@ export function ClientUserForm({ action, buildings }: { action: FormAction; buil
       <VStack gap={5}>
         <FormMessages state={state} />
         <Grid columns={TWO_COLUMNS} gap={4}>
-          <TextField name="fullName" label="Full name" required />
-          <TextField name="email" label="Email" type="email" required />
-          <TextField name="position" label="Position" hint="For example facility manager." />
-          <TextField name="phone" label="Phone" type="tel" />
+          <TextField name="fullName" label={t("rec.fullName")} required />
+          <TextField name="email" label={t("form.email")} type="email" required />
+          <TextField name="position" label={t("rec.position")} hint={t("acct.positionHint")} />
+          <TextField name="phone" label={t("form.phone")} type="tel" />
         </Grid>
-        <RadioList label="Buildings they see" value={scope} onChange={setScope}>
-          <RadioListItem value="all" label="All buildings of this customer, also future ones" />
-          <RadioListItem value="some" label="Only the buildings chosen below" />
+        <RadioList label={t("acct.buildingsSeen")} value={scope} onChange={setScope}>
+          <RadioListItem value="all" label={t("acct.allBuildings")} />
+          <RadioListItem value="some" label={t("acct.someBuildings")} />
         </RadioList>
         {scope === "some" ? (
-          <VStack gap={2} role="group" aria-label="Buildings">
+          <VStack gap={2} role="group" aria-label={t("col.buildings")}>
             {buildings.map((building) => (
               <CheckboxInput
                 key={building.id}
@@ -98,14 +159,14 @@ export function ClientUserForm({ action, buildings }: { action: FormAction; buil
           </VStack>
         ) : null}
         <input type="hidden" name="scope" value={scope} />
-        <RadioList label="How they get access" htmlName="access" value={access} onChange={setAccess}>
-          <RadioListItem value="invitation" label="Invitation link: they choose their own password" />
-          <RadioListItem value="password" label="Initial password: you set it, they must change it at first sign-in" />
+        <RadioList label={t("acct.access")} htmlName="access" value={access} onChange={setAccess}>
+          <RadioListItem value="invitation" label={t("acct.accessInvite")} />
+          <RadioListItem value="password" label={t("acct.accessPassword")} />
         </RadioList>
         {access === "password" ? (
-          <TextField name="password" label="Initial password" type="password" required hint="At least 10 characters." />
+          <TextField name="password" label={t("acct.initialPassword")} type="password" required hint={t("acct.passwordHint")} />
         ) : null}
-        <SubmitButton label="Create portal account" />
+        <SubmitButton label={t("acct.createPortal")} />
       </VStack>
     </form>
   );
@@ -126,32 +187,44 @@ export function ProfileForm({
   };
 }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   return (
     <form action={formAction}>
       <VStack gap={4}>
         <FormMessages state={state} />
         <Grid columns={TWO_COLUMNS} gap={4}>
-          <TextField name="fullName" label="Full name" defaultValue={profile.fullName} required />
-          <TextField name="phone" label="Phone" type="tel" defaultValue={profile.phone} />
-          <TextField name="jobTitle" label="Job title" defaultValue={profile.jobTitle} />
-          <TextField name="employeeCode" label="Employee code" defaultValue={profile.employeeCode} />
+          <TextField name="fullName" label={t("rec.fullName")} defaultValue={profile.fullName} required />
+          <TextField name="phone" label={t("form.phone")} type="tel" defaultValue={profile.phone} />
+          <TextField name="jobTitle" label={t("acct.jobTitle")} defaultValue={profile.jobTitle} />
+          <TextField name="employeeCode" label={t("acct.employeeCode")} defaultValue={profile.employeeCode} />
         </Grid>
-        <AreaField name="qualifications" label="Qualifications" defaultValue={profile.qualifications} />
-        <AreaField name="notes" label="Notes" defaultValue={profile.notes} />
-        <SubmitButton label="Save profile" />
+        <AreaField name="qualifications" label={t("acct.qualifications")} defaultValue={profile.qualifications} />
+        <AreaField name="notes" label={t("common.notes")} defaultValue={profile.notes} />
+        <SubmitButton label={t("acct.saveProfile")} />
       </VStack>
     </form>
   );
 }
 
-export function RolesForm({ action, grantable, selected }: { action: FormAction; grantable: RoleKey[]; selected: RoleKey[] }) {
+export function RolesForm({
+  action,
+  grantable,
+  selected,
+  placement,
+}: {
+  action: FormAction;
+  grantable: RoleKey[];
+  selected: RoleKey[];
+  placement: Placement;
+}) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   return (
     <form action={formAction}>
       <VStack gap={4}>
         <FormMessages state={state} />
-        <RoleCheckboxes grantable={grantable} selected={selected} />
-        <SubmitButton label="Save roles" variant="secondary" />
+        <RoleCheckboxes grantable={grantable} selected={selected} placement={placement} />
+        <SubmitButton label={t("acct.saveRoles")} variant="secondary" />
       </VStack>
     </form>
   );
@@ -159,6 +232,7 @@ export function RolesForm({ action, grantable, selected }: { action: FormAction;
 
 export function TemporaryPasswordForm({ action }: { action: FormAction }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   const resetKey = useResetKey(state);
   return (
     <form action={formAction}>
@@ -167,11 +241,11 @@ export function TemporaryPasswordForm({ action }: { action: FormAction }) {
         <TextField
           key={resetKey}
           name="password"
-          label="Temporary password"
+          label={t("acct.tempPassword")}
           type="password"
-          hint="At least 10 characters. Their current sessions end."
+          hint={t("acct.tempPasswordHint")}
         />
-        <SubmitButton label="Set temporary password" variant="secondary" />
+        <SubmitButton label={t("acct.setTempPassword")} variant="secondary" />
       </VStack>
     </form>
   );
@@ -194,6 +268,7 @@ export function OneButtonForm({ action, label }: { action: () => Promise<FormSta
 // so the confirmation message remains visible after the page refreshes.
 export function AccountStatusForm({ action, status }: { action: FormAction; status: string }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   const deactivated = status === "deactivated";
   return (
     <form action={formAction}>
@@ -201,12 +276,12 @@ export function AccountStatusForm({ action, status }: { action: FormAction; stat
         <FormMessages state={state} />
         {deactivated ? null : (
           <Text color="secondary">
-            Deactivating signs this person out everywhere and blocks new sign-ins. Their history is kept.
+            {t("acct.deactivateNote")}
           </Text>
         )}
         <input type="hidden" name="active" value={deactivated ? "true" : "false"} />
         <SubmitButton
-          label={deactivated ? "Activate account" : "Deactivate account"}
+          label={deactivated ? t("acct.activate") : t("acct.deactivate")}
           variant={deactivated ? "secondary" : "destructive"}
         />
       </VStack>

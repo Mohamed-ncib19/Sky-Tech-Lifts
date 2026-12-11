@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { getSession, homePath } from "@/modules/identity/session";
 import { AuthFrame } from "@/ui/auth-frame";
 import { Banner, Text } from "@/ui/ds";
+import { ForgetFieldCopies } from "@/ui/field-offline";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const generateMetadata = pageTitle("auth.signIn");
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const session = await getSession();
@@ -15,6 +15,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   return (
     <AuthFrame title={t("auth.signIn")}>
+      <ForgetFieldCopies />
       {ready ? <Banner status="success" title={t("auth.passwordReady")} /> : null}
       <LoginForm />
       <Text type="supporting" color="secondary">

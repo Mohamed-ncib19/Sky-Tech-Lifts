@@ -19,6 +19,8 @@ describe("homeAreaFor", () => {
     ["finance", "admin"],
     ["project_chief", "field"],
     ["technician", "field"],
+    ["maintenance_chief", "field"],
+    ["repair_chief", "field"],
     ["client", "portal"],
   ] as const)("sends a %s to the %s area", (role, area) => {
     expect(homeAreaFor(contextFor(role))).toBe(area);
@@ -33,6 +35,8 @@ describe("canAccessArea", () => {
   it("keeps project chiefs and technicians out of the admin area", () => {
     expect(canAccessArea(contextFor("project_chief"), "admin")).toBe(false);
     expect(canAccessArea(contextFor("technician"), "admin")).toBe(false);
+    expect(canAccessArea(contextFor("maintenance_chief"), "admin")).toBe(false);
+    expect(canAccessArea(contextFor("repair_chief"), "admin")).toBe(false);
   });
 
   it("keeps clients out of the admin and field areas", () => {

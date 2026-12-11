@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ELEVATOR_TYPES } from "@/domain/elevator-types";
 import { writeAudit } from "@/server/audit";
 import { prisma } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
@@ -15,7 +16,17 @@ const whole = (message: string) => z.number({ error: message }).int(message).min
 const profileSchema = z
   .object({
     serialNumber: text(100),
-    elevatorType: text(100),
+    // Price before tax, as text with at most 3 decimals; empty clears it, not
+    // sent leaves it as it is.
+    unitPrice: z
+      .union([z.string().trim().regex(/^\d{1,11}(\.\d{1,3})?$/, "The price of an elevator must be a positive amount with at most 3 decimals."), z.literal("")])
+      .optional()
+      .transform((value) => (value === undefined ? undefined : value || null)),
+    // One of the known kinds, or empty to clear it.
+    elevatorType: z
+      .union([z.enum(ELEVATOR_TYPES, { error: "Choose the type of the elevator from the list." }), z.literal("")])
+      .optional()
+      .transform((value) => value || null),
     manufacturer: text(100),
     model: text(100),
     capacityKg: whole("The capacity in kilograms is a whole number."),

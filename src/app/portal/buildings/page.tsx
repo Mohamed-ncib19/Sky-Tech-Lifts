@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { getTranslator } from "@/i18n/server";
+import { elevatorTypeLabel } from "@/i18n/dictionaries";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { listPortalBuildings } from "@/modules/customers";
 import { requireArea } from "@/modules/identity/session";
 import { Button, HStack, Link, Text, VStack } from "@/ui/ds";
@@ -8,7 +8,7 @@ import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { RecordRows } from "@/ui/work-lists";
 
-export const metadata: Metadata = { title: "Buildings" };
+export const generateMetadata = pageTitle("nav.buildings");
 
 // The client's own buildings with their elevators (CLP-04). Read-only; each
 // elevator offers the one action a client has: ask for maintenance.
@@ -41,7 +41,7 @@ export default async function PortalBuildingsPage() {
                     detail: (
                       <VStack gap={2}>
                         <Text type="supporting" color="secondary">
-                          {[elevator.elevatorType, elevator.manufacturer, elevator.model].filter(Boolean).join(", ") || t("common.notRecorded")}
+                          {[elevatorTypeLabel(elevator.elevatorType, locale), elevator.manufacturer, elevator.model].filter(Boolean).join(", ") || t("common.notRecorded")}
                         </Text>
                         <HStack gap={2} wrap="wrap">
                           <StatusBadge status={elevator.status} />

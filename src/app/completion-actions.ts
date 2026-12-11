@@ -1,5 +1,6 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { reviewCompletion, saveEvidenceCategory, submitCompletion } from "@/modules/completions";
 import { requireArea, requireSession } from "@/modules/identity/session";
@@ -30,7 +31,7 @@ export async function submitCompletionAction(
   const session = await requireSession();
   try {
     const completionDate = optionalDate(formData, "completionDate");
-    if (!completionDate) return { error: "The completion date is required." };
+    if (!completionDate) return { error: await say("toast.err.completionDate") };
 
     const photos = [];
     for (const key of new Set(formData.keys())) {
@@ -54,7 +55,7 @@ export async function submitCompletionAction(
     return failure(error);
   }
   refresh(projectId);
-  return { ok: "Final completion submitted. An administrator will review it." };
+  return { ok: await say("toast.cmpSubmitted") };
 }
 
 export async function approveCompletionAction(projectId: string, submissionId: string): Promise<FormState> {
@@ -65,7 +66,7 @@ export async function approveCompletionAction(projectId: string, submissionId: s
     return failure(error);
   }
   refresh(projectId);
-  return { ok: "Completion approved. The project is completed." };
+  return { ok: await say("toast.cmpApproved") };
 }
 
 const RETURN_DECISIONS = ["rejected", "more_photos_requested", "corrections_requested"] as const;
@@ -79,13 +80,13 @@ export async function returnCompletionAction(
   const session = await requireSession();
   try {
     const decision = RETURN_DECISIONS.find((value) => value === text(formData, "decision"));
-    if (!decision) return { error: "Choose a decision." };
+    if (!decision) return { error: await say("toast.err.decision") };
     await reviewCompletion(session.ctx, { submissionId, decision, reason: optional(formData, "reason") });
   } catch (error) {
     return failure(error);
   }
   refresh(projectId);
-  return { ok: "Returned to the chief with your reason." };
+  return { ok: await say("toast.cmpReturned") };
 }
 
 export async function saveCategoryAction(categoryId: string | null, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -104,5 +105,5 @@ export async function saveCategoryAction(categoryId: string | null, _previous: F
     return failure(error);
   }
   revalidatePath("/admin/settings/completion-evidence");
-  return { ok: categoryId ? "Category saved." : "Category added." };
+  return { ok: categoryId ? await say("toast.categorySaved") : await say("toast.categoryAdded") };
 }

@@ -31,10 +31,10 @@ export function TaskTable({
       columns={[
         { key: "task", header: t("nav.tasks"), minWidth: 200, grow: 2 },
         ...(showProject ? [{ key: "project", header: t("col.project"), minWidth: 160 }] : []),
-        ...(showAssignee ? [{ key: "assignee", header: t("col.chief"), minWidth: 150 }] : []),
+        ...(showAssignee ? [{ key: "assignee", header: t("task.filter.assignedTo"), minWidth: 150 }] : []),
         { key: "status", header: t("col.status"), minWidth: 170 },
         { key: "due", header: t("col.due"), minWidth: 120 },
-        { key: "progress", header: locale === "fr" ? "Avancement" : "Progress", minWidth: 90, align: "end" as const },
+        { key: "progress", header: t("project.progress"), minWidth: 90, align: "end" as const },
       ]}
       rows={tasks.map((task) => ({
         id: task.id,
@@ -44,7 +44,7 @@ export function TaskTable({
               <Link href={`/${area}/tasks/${task.id}`}>{task.title}</Link>
               <Text type="supporting" color="secondary">
                 {task.requiredForCompletion
-                  ? `${task.reference} · ${locale === "fr" ? "requis pour la réception" : "needed to finish the project"}`
+                  ? `${task.reference} · ${t("tasks.neededToFinish")}`
                   : task.reference}
               </Text>
             </VStack>

@@ -34,6 +34,7 @@ const NAVIGATION: Record<Area, NavItem[]> = {
     { href: "/admin/elevators", labelKey: "nav.elevators", icon: "elevators", group: "work", visible: (ctx) => seesProjects(ctx) || followsMaintenance(ctx) },
     { href: "/admin/maintenance", labelKey: "nav.maintenance", icon: "maintenance", group: "service", visible: followsMaintenance },
     { href: "/admin/contracts", labelKey: "nav.contracts", icon: "contracts", group: "service", visible: followsMaintenance },
+    { href: "/admin/calendar", labelKey: "nav.calendar", icon: "calendar", group: "service", visible: followsMaintenance },
     { href: "/admin/customers", labelKey: "nav.customers", icon: "customers", group: "business", visible: managesCustomers },
     { href: "/admin/inventory", labelKey: "nav.inventory", icon: "inventory", group: "business", visible: (ctx) => can(ctx, "inventory.manage") },
     { href: "/admin/finance", labelKey: "nav.finance", icon: "finance", group: "business", visible: (ctx) => can(ctx, "finance.view") },
@@ -45,6 +46,7 @@ const NAVIGATION: Record<Area, NavItem[]> = {
   field: [
     { href: "/field", labelKey: "nav.today", icon: "today", exact: true, visible: always },
     { href: "/field/projects", labelKey: "nav.projects", icon: "projects", visible: always },
+    { href: "/field/maintenance", labelKey: "nav.chiefWork", icon: "maintenance", visible: (ctx) => can(ctx, "maintenance.lead") },
     { href: "/field/notifications", labelKey: "nav.alerts", icon: "notifications", visible: always },
   ],
   portal: [
@@ -134,13 +136,16 @@ export async function Shell({ area, session, children }: { area: Area; session: 
 
 export type Crumb = { label: string; href: string };
 
-// Top of every page: where you are, the page title, optional subtitle, and the page's main actions.
+// Top of every page (docs/REDESIGN_STRATEGY.md §5.1): where you are, the
+// record's reference and title, one line of context (`meta`: its state, owner,
+// deadline), and the page's actions: one primary at most, the rest secondary.
 export function Page({
   title,
   subtitle,
   reference,
   crumbs,
   actions,
+  meta,
   children,
 }: {
   title: string;
@@ -148,6 +153,8 @@ export function Page({
   reference?: string;
   crumbs?: Crumb[];
   actions?: ReactNode;
+  // The record's state and context, under the title: status tokens and short facts.
+  meta?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -172,6 +179,11 @@ export function Page({
             ) : null}
             <Heading level={1}>{title}</Heading>
             {subtitle ? <Text color="secondary">{subtitle}</Text> : null}
+            {meta ? (
+              <HStack gap={3} vAlign="center" wrap="wrap" paddingBlockStart={1}>
+                {meta}
+              </HStack>
+            ) : null}
           </VStack>
           {actions ? (
             <HStack gap={2} vAlign="center" wrap="wrap">

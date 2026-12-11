@@ -1,5 +1,6 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -53,11 +54,11 @@ export async function addClientUserAction(customerId: string, _previous: FormSta
   revalidatePath(`/admin/customers/${customerId}`);
   if (result.invitationToken) {
     return {
-      ok: `Portal account created for ${result.user.email}. Send them this invitation link. It works once and expires in 7 days.`,
+      ok: await say("toast.portalInvite", { email: result.user.email }),
       link: `${await origin()}/invite/${result.invitationToken}`,
     };
   }
-  return { ok: `Portal account created for ${result.user.email}. They change the password at first sign-in.` };
+  return { ok: await say("toast.portalPassword", { email: result.user.email }) };
 }
 
 const customerFields = (formData: FormData) => ({
@@ -67,6 +68,7 @@ const customerFields = (formData: FormData) => ({
   email: optional(formData, "email"),
   address: optional(formData, "address"),
   city: optional(formData, "city"),
+  taxId: optional(formData, "taxId"),
   notes: optional(formData, "notes"),
 });
 
@@ -91,7 +93,7 @@ export async function updateCustomerAction(customerId: string, _previous: FormSt
   }
   revalidatePath(`/admin/customers/${customerId}`);
   revalidatePath("/admin/customers");
-  return { ok: "Customer details saved." };
+  return { ok: await say("toast.customerSaved") };
 }
 
 // Refused by the service while a project, a request or a contract is open.
@@ -123,7 +125,7 @@ export async function addContactAction(customerId: string, _previous: FormState,
     return failure(error);
   }
   revalidatePath(`/admin/customers/${customerId}`);
-  return { ok: `${contact.fullName} added.` };
+  return { ok: await say("toast.added", { name: contact.fullName }) };
 }
 
 export async function updateContactAction(customerId: string, contactId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -134,7 +136,7 @@ export async function updateContactAction(customerId: string, contactId: string,
     return failure(error);
   }
   revalidatePath(`/admin/customers/${customerId}`);
-  return { ok: "Contact saved." };
+  return { ok: await say("toast.contactSaved") };
 }
 
 export async function removeContactAction(customerId: string, contactId: string): Promise<FormState> {
@@ -145,7 +147,7 @@ export async function removeContactAction(customerId: string, contactId: string)
     return failure(error);
   }
   revalidatePath(`/admin/customers/${customerId}`);
-  return { ok: "Contact removed." };
+  return { ok: await say("toast.contactRemoved") };
 }
 
 export async function addBuildingAction(customerId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -164,5 +166,5 @@ export async function addBuildingAction(customerId: string, _previous: FormState
     return failure(error);
   }
   revalidatePath(`/admin/customers/${customerId}`);
-  return { ok: `${building.name} added.` };
+  return { ok: await say("toast.added", { name: building.name }) };
 }

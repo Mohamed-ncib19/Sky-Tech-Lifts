@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listProjects } from "@/modules/projects";
 import { summarizeTasksByProject } from "@/modules/tasks";
@@ -10,7 +9,7 @@ import { StatusBadge } from "@/ui/status-badge";
 import { TaskProgress } from "@/ui/task-progress";
 import { DueToken, RecordRows } from "@/ui/work-lists";
 
-export const metadata: Metadata = { title: "Projects" };
+export const generateMetadata = pageTitle("nav.projects");
 
 // The projects the caller works on, open ones first.
 export default async function FieldProjectsPage() {

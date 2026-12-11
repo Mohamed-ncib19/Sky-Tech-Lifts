@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { Drawer } from "@astryxdesign/core/Drawer";
+import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { VStack } from "@astryxdesign/core/Stack";
@@ -17,6 +17,9 @@ import { ICONS, type IconKey } from "./icons";
 // and the confirmation shows as a short message over the page.
 const FormDoneContext = createContext<((message: string) => void) | null>(null);
 export const useFormDone = () => useContext(FormDoneContext);
+// Closes the dialog without saving: the Cancel button of the form's footer.
+const FormCloseContext = createContext<(() => void) | null>(null);
+export const useFormClose = () => useContext(FormCloseContext);
 
 const PHONE = "(max-width: 767px)";
 
@@ -69,15 +72,18 @@ export function ActionDialog({
     },
     [toast],
   );
+  const close = useCallback(() => setOpen(false), []);
   const body = useMemo(
     () => (
       <FormDoneContext.Provider value={done}>
-        <VStack key={round} gap={4}>
-          {children}
-        </VStack>
+        <FormCloseContext.Provider value={close}>
+          <VStack key={round} gap={4}>
+            {children}
+          </VStack>
+        </FormCloseContext.Provider>
       </FormDoneContext.Provider>
     ),
-    [children, done, round],
+    [children, done, close, round],
   );
 
   return (
@@ -103,10 +109,9 @@ export function ActionDialog({
           </VStack>
         </BottomSheet>
       ) : container === "drawer" ? (
-        <Drawer isOpen={isOpen} onOpenChange={setOpen} label={heading} purpose="form" width={560} padding={0}>
+        <Drawer isOpen={isOpen} onOpenChange={setOpen} label={heading} purpose="form" width={600} padding={5}>
           <Layout
-            height="auto"
-            header={<DialogHeader title={heading} subtitle={description} onOpenChange={setOpen} />}
+            header={<DrawerHeader title={heading} subtitle={description} onOpenChange={setOpen} />}
             content={<LayoutContent>{isOpen ? body : null}</LayoutContent>}
           />
         </Drawer>

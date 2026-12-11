@@ -65,6 +65,9 @@ test("an administrator creates a project, finds it in the list and adds its elev
   await page.getByRole("combobox", { name: "Expected completion" }).fill("2027-03-31");
   await page.getByRole("combobox", { name: "Expected completion" }).press("Tab");
   await page.getByLabel("Contract value").fill("485000.500");
+  // The first elevator is named with the project: its type, its serial number.
+  await choose(page, "Type", "Electric traction, with machine room");
+  await page.getByLabel("Serial number").fill("SN-RPH-001");
   await page.getByRole("button", { name: "Create project" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Royal Palace Hotel lifts" })).toBeVisible();
@@ -75,11 +78,11 @@ test("an administrator creates a project, finds it in the list and adds its elev
 
   // Elevators are one part of the project page; the form opens from a button.
   await page.getByRole("link", { name: /^Elevators/ }).click();
-  await expect(page.getByText("No elevators yet")).toBeVisible();
-  for (const type of ["Passenger", "Service"]) {
+  await expect(page.getByRole("cell", { name: "Electric traction, with machine room", exact: true })).toBeVisible();
+  for (const type of ["Goods lift"]) {
     await page.getByRole("button", { name: "Add an elevator" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Type", { exact: true }).fill(type);
+    await choose(page, "Type", type);
     await dialog.getByLabel("Capacity (kg)").fill("1000");
     await dialog.getByRole("button", { name: "Add elevator" }).click();
     await expect(dialog).toBeHidden();

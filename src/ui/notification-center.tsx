@@ -237,7 +237,7 @@ export function NotificationCenter({
                 label={<Text weight={item.readAt ? "normal" : "semibold"}>{item.title}</Text>}
                 description={
                   <VStack gap={1}>
-                    {item.body ? <Text color="secondary">{item.body}</Text> : null}
+                    {item.body ? <Text color="secondary" className="whitespace-pre-line">{item.body}</Text> : null}
                     <Text type="supporting" color="secondary">
                       {formatDateTime(new Date(item.createdAt), locale)}
                     </Text>

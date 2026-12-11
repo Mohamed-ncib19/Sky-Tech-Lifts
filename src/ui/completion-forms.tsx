@@ -5,6 +5,8 @@ import { useActionState, useState } from "react";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { Thumbnail } from "@astryxdesign/core/Thumbnail";
 import { Lightbox } from "@astryxdesign/core/Lightbox";
+import { statusLabel, type TranslationKey } from "@/i18n/dictionaries";
+import { usePreferences } from "@/i18n/client";
 import { Banner, Grid, Heading, Link, Text, VStack } from "./ds";
 import {
   AreaField,
@@ -31,9 +33,9 @@ type Slot = { key: string; label: string; hint: string };
 
 // One upload field per category, or per category and elevator when the
 // category asks for a photo of each elevator.
-function slotsOf(categories: FormCategory[], elevators: { id: string; reference: string }[]): Slot[] {
+function slotsOf(categories: FormCategory[], elevators: { id: string; reference: string }[], t: (key: TranslationKey) => string): Slot[] {
   return categories.flatMap((category) => {
-    const hint = [category.isRequired ? "Required." : "Optional.", category.description].filter(Boolean).join(" ");
+    const hint = [category.isRequired ? t("cmp.required") : t("cmp.optional"), category.description].filter(Boolean).join(" ");
     if (category.perElevator && elevators.length > 0) {
       return elevators.map((elevator) => ({
         key: `photo:${category.id}:${elevator.id}`,
@@ -63,10 +65,11 @@ export function CompletionForm({
   previous?: { submissionNo: number; photoCount: number; description: string; technicalObservations: string };
 }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   const [photos, setPhotos] = useState<Record<string, File[]>>({});
   const [documents, setDocuments] = useState<File[]>([]);
   const [tooLarge, setTooLarge] = useState<string | null>(null);
-  const slots = slotsOf(categories, elevators);
+  const slots = slotsOf(categories, elevators, t);
 
   return (
     <form
@@ -75,7 +78,7 @@ export function CompletionForm({
         const total = all.reduce((sum, file) => sum + file.size, 0);
         if (total > MAX_TOTAL_BYTES) {
           setTooLarge(
-            `These files weigh ${megabytes(total)} MB together; one submission carries up to ${megabytes(MAX_TOTAL_BYTES)} MB. Remove some photos or use smaller copies.`,
+            t("cmp.tooLarge", { total: megabytes(total), max: megabytes(MAX_TOTAL_BYTES) }),
           );
           return;
         }
@@ -86,34 +89,34 @@ export function CompletionForm({
       }}>
       <VStack gap={5}>
         <Grid columns={TWO_COLUMNS} gap={4}>
-          <DateField name="completionDate" label="Completion date" defaultValue={today} />
+          <DateField name="completionDate" label={t("cmp.date")} defaultValue={today} />
         </Grid>
         <AreaField
           name="description"
-          label="Completion description"
+          label={t("cmp.description")}
           rows={4}
           required
           defaultValue={previous?.description}
-          hint="What was installed and delivered."
+          hint={t("cmp.descriptionHint")}
         />
         <AreaField
           name="technicalObservations"
-          label="Technical observations"
+          label={t("cmp.observations")}
           rows={3}
           required
           defaultValue={previous?.technicalObservations}
-          hint="Tests carried out, measurements, remarks. Write “None” if there is nothing to report."
+          hint={t("cmp.observationsHint")}
         />
 
         <VStack gap={3}>
           <Heading level={4} accessibilityLevel={3}>
-            Photos
+            {t("cmp.photos")}
           </Heading>
           {previous && previous.photoCount > 0 ? (
             <CheckField
               name="keepPhotos"
-              label={`Keep the ${previous.photoCount} photos of submission no. ${previous.submissionNo}`}
-              hint="Untick to start again with new photos only."
+              label={t("cmp.keepPhotos", { count: previous.photoCount, n: previous.submissionNo })}
+              hint={t("cmp.keepPhotosHint")}
               defaultChecked
             />
           ) : null}
@@ -136,8 +139,8 @@ export function CompletionForm({
         </VStack>
 
         <FileInput
-          label="Supporting documents"
-          description="Optional. Test reports or certificates, PDF or image, up to 5."
+          label={t("cmp.documents")}
+          description={t("cmp.documentsHint")}
           value={documents}
           onChange={(files) => setDocuments(asList(files))}
           accept="application/pdf,image/jpeg,image/png,image/webp"
@@ -149,33 +152,30 @@ export function CompletionForm({
 
         <CheckField
           name="workConfirmed"
-          label="I confirm that the required installation work is complete."
-          hint="The report cannot be changed after it is sent. A correction is a new submission."
+          label={t("cmp.confirm")}
+          hint={t("cmp.confirmHint")}
         />
         {tooLarge ? <Banner role="alert" status="error" title={tooLarge} /> : null}
         <FormMessages state={state} />
-        <SubmitButton label="Submit final completion" />
+        <SubmitButton label={t("cmp.submit")} />
       </VStack>
     </form>
   );
 }
 
-const RETURN_OPTIONS: Option[] = [
-  { value: "more_photos_requested", label: "Request more photos" },
-  { value: "corrections_requested", label: "Request corrections or more work" },
-  { value: "rejected", label: "Reject" },
-];
+const RETURN_OPTIONS = ["more_photos_requested", "corrections_requested", "rejected"] as const;
 
 // Every decision other than approval: which one, and why (CMP-10).
 export function ReturnCompletionForm({ action }: { action: FormAction }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   return (
     <form action={formAction}>
       <VStack gap={3}>
         <FormMessages state={state} />
-        <SelectField name="decision" label="Decision" options={RETURN_OPTIONS} placeholder="Choose what to ask for" />
-        <AreaField name="reason" label="Reason" rows={2} hint="The chief reads this and corrects the submission." />
-        <SubmitButton label="Return to the chief" />
+        <SelectField name="decision" label={t("cmp.decision")} options={RETURN_OPTIONS.map((value) => ({ value, label: t(`cmp.return.${value}`) }))} placeholder={t("cmp.decisionPlaceholder")} />
+        <AreaField name="reason" label={t("form.reason")} rows={2} hint={t("cmp.reasonHint")} />
+        <SubmitButton label={t("cmp.returnButton")} />
       </VStack>
     </form>
   );
@@ -209,52 +209,53 @@ export function CategoryForm({
   category?: { label: string; description: string | null; isRequired: boolean; perElevator: boolean; isActive: boolean };
 }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   const resetKey = useResetKey(state);
   return (
-    <form action={formAction} aria-label={category ? `Category ${category.label}` : "New category"}>
+    <form action={formAction} aria-label={category ? t("cmp.categoryNamed", { label: category.label }) : t("cmp.newCategory")}>
       <VStack gap={3}>
         <FormMessages state={state} />
         <VStack key={category ? "saved" : resetKey} gap={3}>
           <Grid columns={TWO_COLUMNS} gap={4}>
-            <TextField name="label" label="Name" required defaultValue={category?.label} />
+            <TextField name="label" label={t("col.name")} required defaultValue={category?.label} />
             <TextField
               name="description"
-              label="What the photo must show"
+              label={t("cmp.mustShow")}
               defaultValue={category?.description}
-              hint="Optional. Shown to the chief under the upload field."
+              hint={t("cmp.mustShowHint")}
             />
           </Grid>
           <CheckField
             name="isRequired"
-            label="Required"
-            hint="A completion cannot be submitted without a photo in this category."
+            label={t("cmp.requiredLabel")}
+            hint={t("cmp.requiredHint")}
             defaultChecked={category?.isRequired}
           />
           <CheckField
             name="perElevator"
-            label="One photo for each elevator"
-            hint="Asks for a photo of every elevator of the project instead of one for the whole project."
+            label={t("cmp.perElevator")}
+            hint={t("cmp.perElevatorHint")}
             defaultChecked={category?.perElevator}
           />
           {category ? (
             <CheckField
               name="isActive"
-              label="In use"
-              hint="Untick to stop asking for it. Earlier submissions keep their photos."
+              label={t("cmp.inUse")}
+              hint={t("cmp.inUseHint")}
               defaultChecked={category.isActive}
             />
           ) : null}
         </VStack>
-        <SubmitButton label={category ? "Save category" : "Add category"} />
+        <SubmitButton label={category ? t("cmp.saveCategory") : t("cmp.addCategory")} />
       </VStack>
     </form>
   );
 }
 
-
 // Where an elevator stands. With one elevator there is nothing to choose but the status.
 export function ElevatorStatusForm({ action, elevators }: { action: FormAction; elevators: Option[] }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { locale, t } = usePreferences();
   const resetKey = useResetKey(state);
   return (
     <form action={formAction}>
@@ -263,14 +264,14 @@ export function ElevatorStatusForm({ action, elevators }: { action: FormAction; 
         <Grid key={resetKey} columns={TWO_COLUMNS} gap={4}>
           <SelectField
             name="elevatorId"
-            label="Elevator"
+            label={t("col.elevator")}
             options={elevators}
             defaultValue={elevators.length === 1 ? elevators[0].value : undefined}
-            placeholder="Choose an elevator"
+            placeholder={t("cmp.chooseElevator")}
           />
-          <SelectField name="status" label="New status" options={ELEVATOR_STATUS_OPTIONS} placeholder="Choose a status" />
+          <SelectField name="status" label={t("cmp.newStatus")} options={ELEVATOR_STATUS_OPTIONS.map((option) => ({ value: option.value, label: statusLabel(option.value, locale) }))} placeholder={t("cmp.chooseStatus")} />
         </Grid>
-        <SubmitButton label="Save status" />
+        <SubmitButton label={t("cmp.saveStatus")} />
       </VStack>
     </form>
   );

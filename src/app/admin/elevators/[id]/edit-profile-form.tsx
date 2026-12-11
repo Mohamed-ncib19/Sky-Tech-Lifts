@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { Grid, Text, VStack } from "@/ui/ds";
-import { AreaField, DateField, FormMessages, SubmitButton, TextField, useResetKey } from "@/ui/fields";
+import { usePreferences } from "@/i18n/client";
+import { VStack } from "@/ui/ds";
+import { AreaField, DateField, FieldGrid, FormActions, FormMessages, FormSection, FormSections, SelectField, SubmitButton, TextField, useResetKey } from "@/ui/fields";
+import { useElevatorTypes } from "@/ui/record-forms";
 import type { FormAction } from "@/ui/form-state";
-import { formatDate } from "@/ui/format";
 
 // Fields of the elevator profile the form touches (P3-001). Mirrors what
 // getElevator returns, without importing server-only code into a client file.
@@ -14,6 +15,8 @@ type ElevatorProfile = {
   manufacturer: string | null;
   model: string | null;
   serialNumber: string | null;
+  // Null also for a reader who may not see money; the form shows it only when `currency` is given.
+  unitPrice: string | null;
   capacityKg: number | null;
   capacityPassengers: number | null;
   floorsServed: number | null;
@@ -24,43 +27,73 @@ type ElevatorProfile = {
   specifications: { name: string; value: string }[];
 };
 
+// A stored calendar day as the date field expects it (YYYY-MM-DD), not as it is
+// displayed: a displayed date ("12 Dec 2026", "Not set") is not a value.
+const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : undefined);
+
 // Edits the technical profile of one elevator (P3-001): type, make, model,
 // capacity, floors, speed, dates and the free "name: value" specifications.
 // The action re-checks the session; the service checks the permission.
-export function EditProfileForm({ action, elevator }: { action: FormAction; elevator: ElevatorProfile }) {
+export function EditProfileForm({ action, elevator, currency }: { action: FormAction; elevator: ElevatorProfile; currency?: string }) {
   const [state, formAction] = useActionState(action, undefined);
   const resetKey = useResetKey(state);
+  const { t } = usePreferences();
+  const elevatorTypes = useElevatorTypes();
 
   return (
     <form action={formAction}>
-      <VStack gap={4}>
+      <VStack gap={5}>
         <FormMessages state={state} />
         <input type="hidden" name="elevatorId" value={elevator.id} />
-        <Grid key={resetKey} columns={{ minWidth: 200, max: 3, repeat: "fit" }} gap={4}>
-          <TextField name="elevatorType" label="Type" defaultValue={elevator.elevatorType ?? undefined} hint="For example passenger, service, freight." />
-          <TextField name="manufacturer" label="Manufacturer" defaultValue={elevator.manufacturer ?? undefined} />
-          <TextField name="model" label="Model" defaultValue={elevator.model ?? undefined} />
-          <TextField name="serialNumber" label="Serial number" defaultValue={elevator.serialNumber ?? undefined} />
-          <TextField name="capacityKg" label="Capacity (kg)" inputMode="numeric" defaultValue={elevator.capacityKg?.toString() ?? undefined} />
-          <TextField name="capacityPassengers" label="Capacity (passengers)" inputMode="numeric" defaultValue={elevator.capacityPassengers?.toString() ?? undefined} />
-          <TextField name="floorsServed" label="Floors served" inputMode="numeric" defaultValue={elevator.floorsServed?.toString() ?? undefined} />
-          <TextField name="speedMps" label="Speed (m/s)" inputMode="decimal" defaultValue={elevator.speedMps ?? undefined} hint="Metres per second." />
-          <DateField name="installationDate" label="Installation date" defaultValue={formatDate(elevator.installationDate) ?? undefined} />
-          <DateField name="warrantyStart" label="Warranty starts" defaultValue={formatDate(elevator.warrantyStart) ?? undefined} />
-          <DateField name="warrantyEnd" label="Warranty ends" defaultValue={formatDate(elevator.warrantyEnd) ?? undefined} />
-        </Grid>
-        <VStack gap={4}>
-          <Text weight="semibold">Specifications</Text>
-          <Text type="supporting" color="secondary">
-            One &ldquo;name: value&rdquo; per line, for example &lsquo;control panel: Schneider&rsquo;. Leave blank for none.
-          </Text>
-          <AreaField
-            name="specifications"
-            label="Specifications"
-            defaultValue={elevator.specifications.map((s: { name: string; value: string }) => `${s.name}: ${s.value}`).join("\n") || undefined}
-          />
+        <VStack key={resetKey} gap={6}>
+          <FormSections>
+            <FormSection title={t("fs.equipment")}>
+              <FieldGrid>
+                <SelectField name="elevatorType" label={t("elevator.type")} options={elevatorTypes} defaultValue={elevator.elevatorType ?? undefined} placeholder={t("elevator.typeChoose")} />
+                <TextField name="manufacturer" label={t("elevator.manufacturer")} defaultValue={elevator.manufacturer} />
+                <TextField name="model" label={t("elevator.model")} defaultValue={elevator.model} />
+                <TextField name="serialNumber" label={t("elevator.serial")} defaultValue={elevator.serialNumber} hint={t("elevator.serialHint")} />
+                {currency ? (
+                  <TextField
+                    name="unitPrice"
+                    label={t("elevator.price", { currency })}
+                    defaultValue={elevator.unitPrice}
+                    hint={t("elevator.priceHint")}
+                    inputMode="decimal"
+                    placeholder="0.000"
+                  />
+                ) : null}
+              </FieldGrid>
+            </FormSection>
+            <FormSection title={t("fs.performance")}>
+              <FieldGrid>
+                <TextField name="capacityKg" label={t("elevator.capacityKg")} inputMode="numeric" defaultValue={elevator.capacityKg?.toString()} />
+                <TextField name="capacityPassengers" label={t("elevator.capacityPassengers")} inputMode="numeric" defaultValue={elevator.capacityPassengers?.toString()} />
+                <TextField name="floorsServed" label={t("elevator.floorsServed")} inputMode="numeric" defaultValue={elevator.floorsServed?.toString()} />
+                <TextField name="speedMps" label={t("elevator.speedMps")} inputMode="decimal" defaultValue={elevator.speedMps} hint={t("elevator.speedHint")} />
+              </FieldGrid>
+            </FormSection>
+            <FormSection title={t("fs.dates")}>
+              <DateField name="installationDate" label={t("elevator.installedOn")} defaultValue={day(elevator.installationDate)} />
+              <FieldGrid>
+                <DateField name="warrantyStart" label={t("elevator.warrantyStart")} defaultValue={day(elevator.warrantyStart)} />
+                <DateField name="warrantyEnd" label={t("elevator.warrantyEnd")} defaultValue={day(elevator.warrantyEnd)} />
+              </FieldGrid>
+            </FormSection>
+            <FormSection title={t("elevator.specifications")}>
+              <AreaField
+                name="specifications"
+                label={t("elevator.specifications")}
+                rows={4}
+                hint={t("elevator.specificationsHint")}
+                defaultValue={elevator.specifications.map((spec) => `${spec.name}: ${spec.value}`).join("\n") || undefined}
+              />
+            </FormSection>
+          </FormSections>
         </VStack>
-        <SubmitButton label="Save profile" />
+        <FormActions note={t("elevator.auditNote")}>
+          <SubmitButton label={t("elevator.save")} />
+        </FormActions>
       </VStack>
     </form>
   );

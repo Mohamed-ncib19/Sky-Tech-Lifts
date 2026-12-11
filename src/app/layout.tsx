@@ -14,9 +14,12 @@ const plexCondensed = IBM_Plex_Sans_Condensed({ variable: "--font-plex-condensed
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s | ${APP_NAME}` },
   description: "Projects, installation, and maintenance for an elevator company.",
+  // Added to a phone's home screen, the application opens full screen with its icon.
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0B2545" };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [locale, themeMode] = await Promise.all([getLocale(), getThemeMode()]);

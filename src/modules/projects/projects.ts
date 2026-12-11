@@ -1,3 +1,4 @@
+import { ELEVATOR_TYPES } from "@/domain/elevator-types";
 import { PROJECT_STATUS_KEYS } from "@/domain/project";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -14,7 +15,7 @@ import {
 } from "@/modules/customers";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
-import { listTeam, mayAssign } from "./assignments";
+import { appointChiefIn, listTeam, mayAssign } from "./assignments";
 import { projectScope } from "./scope";
 
 const optionalText = (max: number) =>
@@ -24,6 +25,34 @@ const optionalText = (max: number) =>
     .max(max)
     .optional()
     .transform((value) => value || undefined);
+
+// An amount of money as text (no binary floating point): up to 3 decimals.
+const AMOUNT = /^\d{1,11}(\.\d{1,3})?$/;
+const unitPrice = z.string().trim().regex(AMOUNT, "The price of an elevator must be a positive amount with at most 3 decimals.");
+
+// An elevator's type: one of the known kinds (src/domain/elevator-types.ts).
+const elevatorType = z.enum(ELEVATOR_TYPES, { error: "Choose the type of the elevator from the list." });
+
+// The elevators named when the project is created: a type each, the serial
+// number when it is already known. No serial number twice in one project.
+const plannedElevators = z
+  .array(
+    z.object({
+      elevatorType,
+      serialNumber: optionalText(100),
+      manufacturer: optionalText(100),
+      model: optionalText(100),
+      unitPrice: unitPrice.optional(),
+    }),
+  )
+  .max(50, "A project has at most 50 elevators.")
+  .refine(
+    (rows) => {
+      const serials = rows.map((row) => row.serialNumber?.toLowerCase()).filter(Boolean);
+      return new Set(serials).size === serials.length;
+    },
+    { message: "The same serial number is given to two elevators." },
+  );
 
 const projectSchema = z
   .object({
@@ -36,6 +65,11 @@ const projectSchema = z
     newBuilding: newBuildingSchema.optional(),
     // Planned elevators to create with the project; details are filled in later.
     elevatorCount: z.number({ error: "The number of elevators must be a whole number." }).int().min(0).max(50).optional(),
+    // Or the elevators themselves, with their type (the new-project form).
+    elevators: plannedElevators.optional(),
+    // The montage project chief who leads it from the start (the new-project
+    // form requires one; the step task of each step goes to them).
+    chiefId: z.string().refine(isUuid, "Choose the project chief.").optional(),
     startDate: z.date().optional(),
     expectedEndDate: z.date().optional(),
     // Kept as text so no binary floating point touches money.
@@ -46,6 +80,7 @@ const projectSchema = z
       .optional(),
   })
   .refine((p) => Boolean(p.customerId) !== Boolean(p.newCustomer), { message: "Choose a customer or add a new one." })
+  .refine((p) => !(p.elevators && p.elevatorCount), { message: "Give the elevators or their number, not both." })
   .refine((p) => Boolean(p.buildingId) !== Boolean(p.newBuilding) && !(p.newCustomer && p.buildingId), {
     message: "Choose a building or add a new one.",
   })
@@ -58,10 +93,11 @@ const positiveInt = (label: string, max: number) =>
 
 const elevatorSchema = z.object({
   projectId: z.string().refine(isUuid, "Unknown project."),
-  elevatorType: optionalText(100),
+  elevatorType: elevatorType.optional(),
   manufacturer: optionalText(100),
   model: optionalText(100),
   serialNumber: optionalText(100),
+  unitPrice: unitPrice.optional(),
   capacityKg: positiveInt("The capacity in kg", 100_000),
   capacityPassengers: positiveInt("The passenger capacity", 500),
   floorsServed: positiveInt("The number of floors", 300),
@@ -86,7 +122,7 @@ export const delayedProjectFilter = (): Prisma.ProjectWhereInput => ({
 
 export async function createProject(ctx: AccessContext, input: ProjectInput) {
   if (!can(ctx, "project.create")) throw new ForbiddenError();
-  const { customerId, newCustomer, buildingId, newBuilding, elevatorCount, ...data } = parseInput(projectSchema, input);
+  const { customerId, newCustomer, buildingId, newBuilding, elevatorCount, elevators, chiefId, ...data } = parseInput(projectSchema, input);
   return prisma.$transaction(async (tx) => {
     const customer = newCustomer ? await createCustomerIn(tx, ctx, newCustomer) : { id: customerId! };
     const building = newBuilding
@@ -120,6 +156,9 @@ export async function createProject(ctx: AccessContext, input: ProjectInput) {
       changes: { reference: project.reference, name: project.name, customerId: project.customerId },
     });
     for (let i = 0; i < (elevatorCount ?? 0); i += 1) await insertElevator(tx, ctx, project, {});
+    for (const elevator of elevators ?? []) await insertElevator(tx, ctx, project, elevator);
+    // After the elevators, so the chief's notice lists them.
+    if (chiefId) await appointChiefIn(tx, ctx, project, chiefId);
     return project;
   });
 }
@@ -137,6 +176,10 @@ const listFilterSchema = z.object({
   customerId: optionalId,
   // A person who manages or leads the project now.
   personId: optionalId,
+  // The stage it stands in, only the open ones, only the late ones (from the dashboard).
+  stageId: optionalId,
+  open: z.boolean().optional(),
+  delayed: z.boolean().optional(),
 });
 export type ProjectListFilter = z.input<typeof listFilterSchema>;
 
@@ -154,15 +197,18 @@ export async function listProjects(ctx: AccessContext, rawFilter: ProjectListFil
         projectScope(ctx),
         words ? { OR: [{ name: words }, { reference: words }, { customer: { name: words } }] } : {},
         filter.personId ? { assignments: { some: { userId: filter.personId, endedAt: null, assignmentRole: { in: LEADS } } } } : {},
+        filter.delayed ? delayedProjectFilter() : {},
+        filter.open ? { status: { in: OPEN_STATUSES as (typeof PROJECT_STATUS_KEYS)[number][] } } : {},
       ],
       status: filter.status,
       customerId: filter.customerId,
+      stageId: filter.stageId,
     },
     orderBy: [{ createdAt: "desc" }, { reference: "desc" }],
     include: {
       customer: { select: { name: true } },
       building: { select: { name: true } },
-      stage: { select: { label: true } },
+      stage: { select: { id: true, label: true } },
       assignments: {
         where: { assignmentRole: "chief", endedAt: null },
         take: 1,
@@ -178,6 +224,7 @@ export async function listProjects(ctx: AccessContext, rawFilter: ProjectListFil
     reference: p.reference,
     name: p.name,
     status: p.status,
+    stageId: p.stage.id,
     stageLabel: p.stage.label,
     customerName: p.customer.name,
     buildingName: p.building.name,
@@ -217,15 +264,19 @@ export async function getProject(ctx: AccessContext, projectId: string) {
     },
   });
   if (!p) throw new NotFoundError();
-  const [stages, team, canAssign] = await Promise.all([
+  const [stageList, reached, team, canAssign] = await Promise.all([
     prisma.projectStage.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
-      select: { id: true, key: true, label: true },
+      select: { id: true, key: true, label: true, description: true },
     }),
+    // The last time the project entered each stage, for the dates of its steps.
+    prisma.projectStageHistory.groupBy({ by: ["toStageId"], where: { projectId: p.id }, _max: { createdAt: true } }),
     listTeam(p.id),
     mayAssign(prisma, ctx, p.id),
   ]);
+  const reachedAt = new Map(reached.map((row) => [row.toStageId, row._max.createdAt]));
+  const stages = stageList.map((stage) => ({ ...stage, reachedAt: reachedAt.get(stage.id) ?? null }));
   return {
     ...team,
     canAssign,
@@ -254,6 +305,8 @@ export async function getProject(ctx: AccessContext, projectId: string) {
       manufacturer: e.manufacturer,
       model: e.model,
       serialNumber: e.serialNumber,
+      // Money: only for callers allowed to see it, like the contract value.
+      unitPrice: seesContractValue(ctx) && e.unitPrice !== null ? e.unitPrice.toFixed(3) : null,
       capacityKg: e.capacityKg,
       capacityPassengers: e.capacityPassengers,
       floorsServed: e.floorsServed,
@@ -293,7 +346,7 @@ async function insertElevator(
     entityType: "elevator",
     entityId: elevator.id,
     projectId: project.id,
-    changes: { reference: elevator.reference, projectId: project.id },
+    changes: { reference: elevator.reference, projectId: project.id, type: elevator.elevatorType, serialNumber: elevator.serialNumber },
   });
   return elevator;
 }
@@ -336,6 +389,8 @@ const MAX_ELEVATOR_ROWS = 200;
 const elevatorFilterSchema = z.object({
   status: z.enum(ELEVATOR_STATUSES).optional(),
   buildingId: z.string().refine(isUuid, "Unknown filter value.").optional(),
+  // One type of elevator (from the dashboard's fleet by type).
+  elevatorType: z.enum(ELEVATOR_TYPES).optional(),
 });
 export type ElevatorListFilter = z.input<typeof elevatorFilterSchema>;
 
@@ -343,13 +398,14 @@ export async function listElevators(ctx: AccessContext, rawFilter: ElevatorListF
   const scope = elevatorScope(ctx);
   const filter = parseInput(elevatorFilterSchema, rawFilter);
   const rows = await prisma.elevator.findMany({
-    where: { AND: [scope], status: filter.status, buildingId: filter.buildingId },
+    where: { AND: [scope], status: filter.status, buildingId: filter.buildingId, elevatorType: filter.elevatorType },
     orderBy: { reference: "asc" },
     take: MAX_ELEVATOR_ROWS,
     select: {
       id: true,
       reference: true,
       elevatorType: true,
+      serialNumber: true,
       status: true,
       building: { select: { id: true, name: true, customer: { select: { name: true } } } },
       project: { select: { id: true, name: true } },
@@ -363,6 +419,39 @@ export async function listElevators(ctx: AccessContext, rawFilter: ElevatorListF
     projectId: project?.id ?? null,
     projectName: project?.name ?? null,
   }));
+}
+
+// The whole fleet the caller may see, counted in the database (the list
+// stops at 200 rows): by status, by type, and the customers with the most
+// elevators.
+export async function getFleetFigures(ctx: AccessContext) {
+  const scope = elevatorScope(ctx);
+  const [byStatus, byType, byBuilding] = await Promise.all([
+    prisma.elevator.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
+    prisma.elevator.groupBy({ by: ["elevatorType"], where: scope, _count: { _all: true } }),
+    prisma.elevator.groupBy({ by: ["buildingId"], where: scope, _count: { _all: true } }),
+  ]);
+  // One elevator per building, to name the building's customer.
+  const buildings = await prisma.elevator.findMany({
+    where: { AND: [scope, { buildingId: { in: byBuilding.map((row) => row.buildingId) } }] },
+    distinct: ["buildingId"],
+    select: { buildingId: true, building: { select: { customer: { select: { id: true, name: true } } } } },
+  });
+  const customerOf = new Map(buildings.map((row) => [row.buildingId, row.building.customer]));
+  const perCustomer = new Map<string, { id: string; name: string; count: number }>();
+  for (const row of byBuilding) {
+    const customer = customerOf.get(row.buildingId);
+    if (!customer) continue;
+    const entry = perCustomer.get(customer.id) ?? { ...customer, count: 0 };
+    entry.count += row._count._all;
+    perCustomer.set(customer.id, entry);
+  }
+  return {
+    total: byStatus.reduce((sum, row) => sum + row._count._all, 0),
+    byStatus: Object.fromEntries(byStatus.map((row) => [row.status, row._count._all])) as Record<string, number>,
+    byType: byType.map((row) => ({ type: row.elevatorType, count: row._count._all })).sort((a, b) => b.count - a.count),
+    byCustomer: [...perCustomer.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+  };
 }
 
 // The buildings that have an elevator the caller may see, named with their customer.
@@ -391,6 +480,7 @@ export async function getElevator(ctx: AccessContext, elevatorId: string) {
       elevatorType: true,
       manufacturer: true,
       model: true,
+      unitPrice: true,
       capacityKg: true,
       capacityPassengers: true,
       floorsServed: true,
@@ -405,9 +495,10 @@ export async function getElevator(ctx: AccessContext, elevatorId: string) {
     },
   });
   if (!row) throw new NotFoundError();
-  const { building, project, speedMps, specifications, ...elevator } = row;
+  const { building, project, speedMps, specifications, unitPrice: price, ...elevator } = row;
   return {
     ...elevator,
+    unitPrice: seesContractValue(ctx) && price !== null ? price.toFixed(3) : null,
     speedMps: speedMps?.toString() ?? null,
     specifications: Object.entries((specifications ?? {}) as Record<string, unknown>).map(([name, value]) => ({ name, value: String(value) })),
     buildingName: building.name,
@@ -517,4 +608,31 @@ export async function setElevatorStatus(ctx: AccessContext, input: z.input<typeo
     });
     return { ...elevator, status: data.status };
   });
+}
+
+// What an invoice of a project starts from (finance): for each project that
+// is not archived, its customer and its elevators with their type, serial
+// number and price before tax. Money, so only for people who see finance.
+export async function listProjectBilling(ctx: AccessContext) {
+  if (!can(ctx, "finance.view")) throw new ForbiddenError();
+  const rows = await prisma.project.findMany({
+    where: { archivedAt: null },
+    orderBy: { name: "asc" },
+    take: 500,
+    select: {
+      id: true,
+      reference: true,
+      name: true,
+      customerId: true,
+      currency: true,
+      elevators: {
+        orderBy: { reference: "asc" },
+        select: { reference: true, elevatorType: true, serialNumber: true, manufacturer: true, model: true, unitPrice: true },
+      },
+    },
+  });
+  return rows.map((project) => ({
+    ...project,
+    elevators: project.elevators.map((elevator) => ({ ...elevator, unitPrice: elevator.unitPrice?.toFixed(3) ?? null })),
+  }));
 }

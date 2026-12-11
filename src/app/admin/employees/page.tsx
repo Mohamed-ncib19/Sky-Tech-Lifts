@@ -1,6 +1,5 @@
-import type { Metadata } from "next";
-import { roleLabel } from "@/i18n/dictionaries";
-import { getTranslator } from "@/i18n/server";
+import { labelFor, roleLabel } from "@/i18n/dictionaries";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { listEmployees } from "@/modules/identity";
 import { requireArea } from "@/modules/identity/session";
 import { DataTable, TableRegion } from "@/ui/data-table";
@@ -10,7 +9,7 @@ import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { orNotFound } from "../form-helpers";
 
-export const metadata: Metadata = { title: "People" };
+export const generateMetadata = pageTitle("pages.employees.title");
 
 export default async function EmployeesPage() {
   const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
@@ -24,6 +23,7 @@ export default async function EmployeesPage() {
           columns={[
             { key: "name", header: t("col.name"), grow: 2, minWidth: 200 },
             { key: "roles", header: t("col.roles"), grow: 1.5, minWidth: 160 },
+            { key: "service", header: t("acct.service"), minWidth: 150 },
             { key: "status", header: t("col.status"), minWidth: 130 },
             { key: "lastLogin", header: t("col.lastLogin"), minWidth: 160 },
           ]}
@@ -39,6 +39,11 @@ export default async function EmployeesPage() {
                 </VStack>
               ),
               roles: employee.roles.map((role) => roleLabel(role, locale)).join(", ") || t("pages.employees.noRole"),
+              service: employee.service
+                ? [labelFor("service", employee.service, locale), employee.specialty ? labelFor("specialty", employee.specialty, locale) : null]
+                    .filter(Boolean)
+                    .join(", ")
+                : "—",
               status: <StatusBadge status={employee.status} />,
               lastLogin: employee.lastLoginAt ? formatDateTime(employee.lastLoginAt, locale) : t("pages.employees.never"),
             },

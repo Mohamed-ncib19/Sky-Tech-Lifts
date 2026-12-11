@@ -47,3 +47,20 @@ export function checkInspection(facts: { contract: ContractDates; covered: boole
   if (before || after) return refuse("outside_contract", "Choose a day between the first and the last day of the contract.");
   return { ok: true };
 }
+
+// ── Monthly maintenance ──
+
+// The month a day falls in, as stored on a monthly visit: "2026-12".
+export const periodOf = (day: Date) => day.toISOString().slice(0, 7);
+
+// The day of this month's visit: the day of the month the contract started
+// on (the 31st becomes the last day of a shorter month), never before today
+// nor before the contract's first day. Days are UTC midnights.
+export function monthlyVisitDay(startDate: Date, today: Date): Date {
+  const year = today.getUTCFullYear();
+  const month = today.getUTCMonth();
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const planned = new Date(Date.UTC(year, month, Math.min(startDate.getUTCDate(), lastDay)));
+  const earliest = Math.max(today.getTime(), startDate.getTime());
+  return planned.getTime() < earliest ? new Date(earliest) : planned;
+}

@@ -43,18 +43,27 @@ function RowAction({ label }: { label: string }) {
 }
 
 // "Needs you": one row per decision, each leading to the screen where it is taken.
-export function AttentionList({ items }: { items: AttentionItem[] }) {
+// `compact`: tighter rows, title and detail on one line each (the overview).
+export function AttentionList({ items, compact = false }: { items: AttentionItem[]; compact?: boolean }) {
   const { t } = usePreferences();
   return (
-    <List hasDividers density="spacious" edge="flush" aria-label={t("dash.needsYou")}>
+    <List hasDividers density={compact ? "compact" : "spacious"} edge="flush" aria-label={t("dash.needsYou")}>
       {items.map((item) => (
         <ListItem
           key={item.key}
           href={item.href}
           align="start"
           startContent={<Glyph {...ATTENTION_ICON[item.kind]} />}
-          label={<Text weight="semibold">{item.title}</Text>}
-          description={item.detail}
+          label={<Text weight="semibold" className={compact ? "line-clamp-1" : undefined}>{item.title}</Text>}
+          description={
+            compact ? (
+              <Text type="supporting" color="secondary" className="line-clamp-1">
+                {item.detail}
+              </Text>
+            ) : (
+              item.detail
+            )
+          }
           endContent={<RowAction label={item.action} />}
         />
       ))}
@@ -92,14 +101,14 @@ export function TaskRows({
   showProject?: boolean;
   showAssignee?: boolean;
 }) {
-  const { locale, t } = usePreferences();
+  const { t } = usePreferences();
   return (
     <List hasDividers density="spacious" edge="flush" aria-label={label}>
       {tasks.map((task) => {
         const where = [
           showProject ? task.projectName : null,
           showAssignee ? (task.assigneeName ?? t("common.unassigned")) : null,
-          task.requiredForCompletion ? (locale === "fr" ? "requis pour la réception" : "needed to finish the project") : null,
+          task.requiredForCompletion ? t("tasks.neededToFinish") : null,
         ].filter(Boolean);
         return (
           <ListItem
@@ -137,17 +146,21 @@ export function TaskRows({
 export function RecordRows({
   label,
   rows,
+  compact = false,
 }: {
   label: string;
-  rows: { id: string; href?: string; title: ReactNode; detail?: ReactNode; end?: ReactNode }[];
+  rows: { id: string; href?: string; title: ReactNode; detail?: ReactNode; end?: ReactNode; start?: ReactNode }[];
+  // "compact": tighter rows, for a short list inside a dashboard-like panel.
+  compact?: boolean;
 }) {
   return (
-    <List hasDividers density="spacious" edge="flush" aria-label={label}>
+    <List hasDividers density={compact ? "compact" : "spacious"} edge="flush" aria-label={label}>
       {rows.map((row) => (
         <ListItem
           key={row.id}
           href={row.href}
-          align="start"
+          align={row.start ? "center" : "start"}
+          startContent={row.start}
           label={typeof row.title === "string" ? <Text weight="semibold">{row.title}</Text> : row.title}
           description={row.detail}
           endContent={row.end ?? (row.href ? <Glyph name="open" size="sm" /> : undefined)}

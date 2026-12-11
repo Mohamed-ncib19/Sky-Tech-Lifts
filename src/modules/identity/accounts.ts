@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROLE_KEYS, type PermissionKey, type RoleKey } from "@/domain/permissions";
+import { SERVICES, SPECIALTIES, placeInService, type Service, type Specialty } from "@/domain/services";
 import { hashPassword } from "./password";
 import { generateToken } from "./tokens";
 import { prisma, type Tx } from "@/server/db";
@@ -36,6 +37,9 @@ const createEmployeeSchema = profileSchema.extend({
     .regex(/^[a-z0-9._-]{3,50}$/, "The username may contain letters, digits, dot, dash and underscore.")
     .optional(),
   roles: z.array(internalRoleSchema).min(1, "Choose at least one role."),
+  // The service the person works in; a chief role fills it in when left out.
+  service: z.enum(SERVICES).optional(),
+  specialty: z.enum(SPECIALTIES).optional(),
   access: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("password"), password: passwordSchema }),
     z.object({ kind: z.literal("invitation") }),
@@ -44,6 +48,19 @@ const createEmployeeSchema = profileSchema.extend({
 
 export type CreateEmployeeInput = z.input<typeof createEmployeeSchema>;
 export type EmployeeProfilePatch = Partial<z.input<typeof profileSchema>>;
+
+const placementSchema = z.object({
+  service: z.enum(SERVICES).nullable().optional(),
+  specialty: z.enum(SPECIALTIES).nullable().optional(),
+});
+export type ServicePlacementInput = z.input<typeof placementSchema>;
+
+// The service and specialty the roles allow, or a validation error.
+function placement(roles: RoleKey[], asked: { service?: Service | null; specialty?: Specialty | null }) {
+  const placed = placeInService(roles, asked);
+  if ("error" in placed) throw new ValidationError("invalid_service", placed.error);
+  return placed;
+}
 
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
@@ -90,6 +107,7 @@ export async function createEmployee(ctx: AccessContext, rawInput: CreateEmploye
   assertManagesAccounts(ctx);
   const input = parse(createEmployeeSchema, rawInput);
   assertCanManageRoles(ctx, input.roles);
+  const placed = placement(input.roles, input);
 
   const passwordHash = input.access.kind === "password" ? await hashPassword(input.access.password) : null;
   const invitation = input.access.kind === "invitation" ? generateToken() : null;
@@ -126,6 +144,8 @@ export async function createEmployee(ctx: AccessContext, rawInput: CreateEmploye
         hireDate: input.hireDate,
         qualifications: input.qualifications,
         notes: input.notes,
+        service: placed.service,
+        specialty: placed.specialty,
       },
     });
     const roles = await tx.role.findMany({ where: { key: { in: input.roles } } });
@@ -148,7 +168,7 @@ export async function createEmployee(ctx: AccessContext, rawInput: CreateEmploye
       action: "account.created",
       entityType: "user",
       entityId: created.id,
-      changes: { email: created.email, roles: input.roles, access: input.access.kind },
+      changes: { email: created.email, roles: input.roles, ...placed, access: input.access.kind },
     });
     return created;
   });
@@ -271,9 +291,17 @@ export async function updateEmployeeProfile(
   });
 }
 
-export async function setUserRoles(ctx: AccessContext, userId: string, rawRoles: RoleKey[]): Promise<void> {
+// Changes the roles of an account and, when given, the service it works in.
+// Without a placement the service is kept, unless a new chief role decides it.
+export async function setUserRoles(
+  ctx: AccessContext,
+  userId: string,
+  rawRoles: RoleKey[],
+  rawPlacement?: ServicePlacementInput,
+): Promise<void> {
   assertManagesAccounts(ctx);
   const roles = parse(z.array(internalRoleSchema).min(1, "Choose at least one role."), rawRoles);
+  const asked = rawPlacement ? parse(placementSchema, rawPlacement) : undefined;
   if (userId === ctx.userId) {
     throw new ValidationError("cannot_change_own_roles", "You cannot change your own roles.");
   }
@@ -287,6 +315,15 @@ export async function setUserRoles(ctx: AccessContext, userId: string, rawRoles:
     // The caller must be allowed to manage both what the user is and what they would become.
     assertCanManageRoles(ctx, target.roles);
     assertCanManageRoles(ctx, roles);
+
+    const profile = await tx.employeeProfile.findUnique({ where: { userId }, select: { service: true, specialty: true } });
+    const before = { service: (profile?.service ?? null) as Service | null, specialty: (profile?.specialty ?? null) as Specialty | null };
+    const placed = asked
+      ? placement(roles, { service: asked.service ?? null, specialty: asked.specialty ?? null })
+      : keptPlacement(roles, before);
+    if (profile && (placed.service !== before.service || placed.specialty !== before.specialty)) {
+      await tx.employeeProfile.update({ where: { userId }, data: placed });
+    }
 
     const toRevoke = target.user.roleAssignments.filter((a) => !roles.includes(a.role.key as RoleKey));
     const toAdd = roles.filter((role) => !target.roles.includes(role));
@@ -304,9 +341,17 @@ export async function setUserRoles(ctx: AccessContext, userId: string, rawRoles:
       action: "account.roles_changed",
       entityType: "user",
       entityId: userId,
-      changes: { from: target.roles, to: roles },
+      changes: { from: target.roles, to: roles, service: { from: before, to: placed } },
     });
   });
+}
+
+// The roles changed and no service was asked: the stored one stays when the
+// roles still allow it, otherwise the chief role (if any) decides.
+function keptPlacement(roles: RoleKey[], before: { service: Service | null; specialty: Specialty | null }) {
+  const kept = placeInService(roles, before);
+  if (!("error" in kept)) return kept;
+  return placement(roles, {});
 }
 
 export async function listEmployees(ctx: AccessContext) {
@@ -322,7 +367,7 @@ export async function listEmployees(ctx: AccessContext) {
       mustChangePassword: true,
       lastLoginAt: true,
       createdAt: true,
-      employeeProfile: { select: { fullName: true, phone: true, jobTitle: true } },
+      employeeProfile: { select: { fullName: true, phone: true, jobTitle: true, service: true, specialty: true } },
       roleAssignments: { where: { revokedAt: null }, select: { role: { select: { key: true } } } },
     },
   });
@@ -331,6 +376,8 @@ export async function listEmployees(ctx: AccessContext) {
     fullName: employeeProfile?.fullName ?? user.email,
     phone: employeeProfile?.phone ?? null,
     jobTitle: employeeProfile?.jobTitle ?? null,
+    service: (employeeProfile?.service ?? null) as Service | null,
+    specialty: (employeeProfile?.specialty ?? null) as Specialty | null,
     roles: roleAssignments.map((a) => a.role.key as RoleKey),
   }));
 }
@@ -361,6 +408,8 @@ export async function getEmployee(ctx: AccessContext, userId: string) {
     employeeCode: employeeProfile?.employeeCode ?? null,
     qualifications: employeeProfile?.qualifications ?? null,
     notes: employeeProfile?.notes ?? null,
+    service: (employeeProfile?.service ?? null) as Service | null,
+    specialty: (employeeProfile?.specialty ?? null) as Specialty | null,
     roles: roleAssignments.map((a) => a.role.key as RoleKey),
   };
 }
@@ -368,7 +417,7 @@ export async function getEmployee(ctx: AccessContext, userId: string) {
 // The roles the caller is allowed to hand out, for the account forms.
 export function grantableRoles(ctx: AccessContext): RoleKey[] {
   const roles: RoleKey[] = [];
-  if (can(ctx, "account.manage_employees")) roles.push("project_manager", "project_chief", "technician", "finance");
+  if (can(ctx, "account.manage_employees")) roles.push("project_manager", "project_chief", "maintenance_chief", "repair_chief", "technician", "finance");
   if (can(ctx, "account.manage_admins")) roles.push("admin", "super_admin");
   return roles;
 }

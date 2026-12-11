@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { FileInput } from "@astryxdesign/core/FileInput";
+import { labelFor, priorityLabel } from "@/i18n/dictionaries";
+import { usePreferences } from "@/i18n/client";
 import { Grid, VStack } from "./ds";
 import {
   AreaField,
@@ -19,41 +21,37 @@ import type { FormAction } from "./form-state";
 const TWO_COLUMNS = { minWidth: 220, max: 2, repeat: "fit" } as const;
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
-const PRIORITIES: Option[] = [
-  { value: "low", label: "Low" },
-  { value: "normal", label: "Normal" },
-  { value: "high", label: "High" },
-  { value: "urgent", label: "Urgent" },
-];
+const PRIORITIES = ["low", "normal", "high", "urgent"];
 
 // The short form on a project page: a title is enough, the rest can follow.
 export function NewTaskForm({ action, people }: { action: FormAction; people: Option[] }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { locale, t } = usePreferences();
   const resetKey = useResetKey(state);
   return (
     <form action={formAction}>
       <VStack gap={4}>
         <FormMessages state={state} />
         <VStack key={resetKey} gap={4}>
-          <TextField name="title" label="Task title" required />
+          <TextField name="title" label={t("tf.title")} required />
           <Grid columns={TWO_COLUMNS} gap={4}>
-            <SelectField name="assigneeId" label="Assigned to" options={people} placeholder="Nobody yet" />
-            <DateField name="dueDate" label="Due date" />
-            <SelectField name="priority" label="Priority" options={PRIORITIES} defaultValue="normal" />
+            <SelectField name="assigneeId" label={t("task.filter.assignedTo")} options={people} placeholder={t("ui.nobodyYet")} />
+            <DateField name="dueDate" label={t("tf.dueDate")} />
+            <SelectField name="priority" label={t("maint.priority")} options={PRIORITIES.map((value) => ({ value, label: priorityLabel(value, locale) }))} defaultValue="normal" />
           </Grid>
           <CheckField
             name="requiresApproval"
-            label="Needs approval when done"
-            hint="The finished task waits for a manager's approval before it counts as completed."
+            label={t("tf.needsApproval")}
+            hint={t("tf.needsApprovalHint")}
             defaultChecked
           />
           <CheckField
             name="requiredForCompletion"
-            label="Must be done before the project is finished"
-            hint="The chief cannot submit the final completion while this task is open."
+            label={t("tf.required")}
+            hint={t("tf.requiredHint")}
           />
         </VStack>
-        <SubmitButton label="Create task" />
+        <SubmitButton label={t("tf.create")} />
       </VStack>
     </form>
   );
@@ -61,13 +59,14 @@ export function NewTaskForm({ action, people }: { action: FormAction; people: Op
 
 export function AssignTaskForm({ action, people, reassign }: { action: FormAction; people: Option[]; reassign: boolean }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   const resetKey = useResetKey(state);
   return (
     <form action={formAction}>
       <VStack gap={3}>
         <FormMessages state={state} />
-        <SelectField key={resetKey} name="assigneeId" label="Assign to" options={people} placeholder="Choose a person" />
-        <SubmitButton label={reassign ? "Reassign" : "Assign"} />
+        <SelectField key={resetKey} name="assigneeId" label={t("tf.assignTo")} options={people} placeholder={t("tf.choosePerson")} />
+        <SubmitButton label={reassign ? t("maint.reassignButton") : t("maint.assignButton")} />
       </VStack>
     </form>
   );
@@ -76,6 +75,7 @@ export function AssignTaskForm({ action, people, reassign }: { action: FormActio
 // Percentage, note and photos: any of the three is enough.
 export function ProgressForm({ action }: { action: FormAction }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { t } = usePreferences();
   const resetKey = useResetKey(state);
   const [photos, setPhotos] = useState<File[]>([]);
   const [seen, setSeen] = useState(state);
@@ -92,12 +92,12 @@ export function ProgressForm({ action }: { action: FormAction }) {
       <VStack gap={4}>
         <FormMessages state={state} />
         <VStack key={resetKey} gap={4}>
-          <TextField name="percentage" label="Progress (%)" inputMode="numeric" hint="From 0 to 99. The task reaches 100 when it is done." />
-          <AreaField name="note" label="Note" rows={2} />
+          <TextField name="percentage" label={t("tf.progress")} inputMode="numeric" hint={t("tf.progressHint")} />
+          <AreaField name="note" label={t("form.note")} rows={2} />
         </VStack>
         <FileInput
-          label="Photos"
-          description="Optional. Up to 5 photos, JPEG, PNG or WebP."
+          label={t("cmp.photos")}
+          description={t("tf.photosHint")}
           value={photos}
           onChange={(files) => setPhotos(Array.isArray(files) ? files : files ? [files] : [])}
           accept="image/jpeg,image/png,image/webp"
@@ -106,7 +106,7 @@ export function ProgressForm({ action }: { action: FormAction }) {
           maxSize={MAX_PHOTO_BYTES}
           width="100%"
         />
-        <SubmitButton label="Save progress" />
+        <SubmitButton label={t("tf.saveProgress")} />
       </VStack>
     </form>
   );
@@ -137,24 +137,21 @@ export function ReasonForm({
   );
 }
 
-const ROLES: Option[] = [
-  { value: "chief", label: "Chief" },
-  { value: "manager", label: "Manager" },
-  { value: "technician", label: "Technician" },
-];
+const TEAM_ROLES = ["chief", "manager", "technician"];
 
 export function TeamForm({ action, people }: { action: FormAction; people: Option[] }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { locale, t } = usePreferences();
   const resetKey = useResetKey(state);
   return (
     <form action={formAction}>
       <VStack gap={4}>
         <FormMessages state={state} />
         <Grid key={resetKey} columns={TWO_COLUMNS} gap={4}>
-          <SelectField name="userId" label="Person" options={people} placeholder="Choose a person" />
-          <SelectField name="role" label="Role on the project" options={ROLES} placeholder="Choose a role" />
+          <SelectField name="userId" label={t("tf.person")} options={people} placeholder={t("tf.choosePerson")} />
+          <SelectField name="role" label={t("tf.projectRole")} options={TEAM_ROLES.map((value) => ({ value, label: labelFor("teamRole", value, locale) }))} placeholder={t("tf.chooseRole")} />
         </Grid>
-        <SubmitButton label="Add to team" />
+        <SubmitButton label={t("tf.addToTeam")} />
       </VStack>
     </form>
   );

@@ -4,7 +4,9 @@ import { syncAccessControl } from "@/modules/identity";
 // Reference data that survives a reset (seeded once per test file).
 const KEEP = ["_prisma_migrations", "roles", "permissions", "role_permissions", "project_stages"];
 
-// The eleven project stages the migration seeds, in order.
+// The stage list the tests run with: the eleven stages the first migration
+// seeded (the live list became eight steps in 20261211120000_project_steps;
+// the tests keep their own fixed list, which they reset before each file).
 const STAGES: [string, string][] = [
   ["initial_request", "Initial request"],
   ["quotation", "Quotation and proposal"],

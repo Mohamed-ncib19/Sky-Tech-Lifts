@@ -27,6 +27,7 @@ import { OPEN_INTERVENTION_STATUSES } from "@/domain/maintenance-intervention";
 import { REQUEST_LIST_STATE_KEYS, type RequestListState } from "@/domain/maintenance-request";
 import { contractsCovering } from "./contracts";
 import { assignmentsOf } from "./history";
+import { defaultChiefId, giveToChiefIn, leadKindOf, leadOf, leads, leadSelect } from "./leads";
 import { completedVisitsForClient, visitsWithReports } from "./reports";
 import { dayFormat, nameOf, person, startOfToday, timeOf, timeValue, type Person } from "./shared";
 
@@ -72,8 +73,12 @@ const seesAllRequests = (ctx: AccessContext) =>
 function requestScope(ctx: AccessContext): Prisma.MaintenanceRequestWhereInput {
   if (ctx.userType === "client") return { building: clientBuildingScope(ctx) };
   if (seesAllRequests(ctx)) return {};
-  // The person who carries out a visit sees the request it answers.
-  return { interventions: { some: { assignments: { some: { assigneeId: ctx.userId, endedAt: null } } } } };
+  // The person who carries out a visit sees the request it answers, and the
+  // chief who leads it sees the request given to them.
+  const carriesOut: Prisma.MaintenanceRequestWhereInput = {
+    interventions: { some: { assignments: { some: { assigneeId: ctx.userId, endedAt: null } } } },
+  };
+  return ctx.userType === "internal" && can(ctx, "maintenance.lead") ? { OR: [carriesOut, { leadId: ctx.userId }] } : carriesOut;
 }
 
 function assertSeesAllRequests(ctx: AccessContext) {
@@ -157,6 +162,9 @@ const decisionSchema = z.object({
   requestId: z.string().refine(isUuid, "Unknown request."),
   decision: z.enum(REQUEST_DECISIONS, { error: "Choose a decision." }),
   text: z.string().trim().max(5000).optional(),
+  // On approval: the chief who leads the work. Left out: the default chief
+  // of its kind; empty: no chief, the administration plans it.
+  leadId: z.string().optional(),
 });
 
 function assertReviewsRequests(ctx: AccessContext) {
@@ -189,7 +197,7 @@ export async function decideMaintenanceRequest(ctx: AccessContext, rawInput: z.i
   return prisma.$transaction(async (tx) => {
     const request = await tx.maintenanceRequest.findUnique({
       where: { id: input.requestId },
-      select: { id: true, reference: true, status: true, submittedById: true },
+      select: { id: true, reference: true, status: true, submittedById: true, category: true, leadId: true },
     });
     if (!request) throw new NotFoundError();
     const outcome = decideRequest(request.status, input.decision, input.text);
@@ -222,6 +230,11 @@ export async function decideMaintenanceRequest(ctx: AccessContext, rawInput: z.i
       body: input.decision === "approve" ? "We will confirm the appointment date." : text!,
       linkPath: `/portal/requests/${request.id}`,
     });
+    // Approved, the work goes to its chief, who plans it from here.
+    if (input.decision === "approve") {
+      const leadId = input.leadId === undefined ? await defaultChiefId(tx, leadKindOf(request.category)) : input.leadId || null;
+      await giveToChiefIn(tx, ctx.userId, request, leadId);
+    }
     return { status: outcome.status };
   });
 }
@@ -510,6 +523,8 @@ const listFilterSchema = z.object({
   buildingId: optionalId,
   // The person who carries out a visit of the request.
   assigneeId: optionalId,
+  // What the request is about (from the dashboard's breakdown by kind).
+  category: z.enum(REQUEST_CATEGORY_KEYS).optional(),
   // The day the request was sent, both ends included.
   from: z.date().optional(),
   to: z.date().optional(),
@@ -539,6 +554,7 @@ export async function listMaintenanceRequests(ctx: AccessContext, rawFilter: Mai
     ],
     customerId: filter.customerId,
     buildingId: filter.buildingId,
+    category: filter.category,
     createdAt: filter.from || dayAfter ? { gte: filter.from, lt: dayAfter } : undefined,
   };
   const rows = await prisma.maintenanceRequest.findMany({ where, orderBy: newestFirst, take: MAX_LIST_ROWS, select: listSelect });
@@ -564,13 +580,33 @@ export async function listMaintenanceFilterOptions(ctx: AccessContext) {
   };
 }
 
+// One request for the administration, or for the chief who leads it.
 export async function getMaintenanceRequest(ctx: AccessContext, requestId: string) {
-  assertSeesAllRequests(ctx);
   if (!isUuid(requestId)) throw new NotFoundError();
-  const row = await prisma.maintenanceRequest.findUnique({ where: { id: requestId }, select: detailSelect });
-  if (!row) throw new NotFoundError();
+  if (!seesAllRequests(ctx) && !(ctx.userType === "internal" && can(ctx, "maintenance.lead"))) {
+    throw new ForbiddenError("You may not see maintenance requests.");
+  }
+  const row = await prisma.maintenanceRequest.findUnique({ where: { id: requestId }, select: {
+      ...detailSelect,
+      ...leadSelect,
+      period: true,
+      building: { select: { id: true, name: true, address: true, city: true, contactName: true, contactPhone: true } },
+      elevator: { select: { id: true, reference: true, elevatorType: true, serialNumber: true, manufacturer: true, model: true } },
+    },
+  });
+  if (!row || !(seesAllRequests(ctx) || leads(ctx, row.leadId))) throw new NotFoundError();
   return {
     ...placeOf(row),
+    // Who leads the work, and whether that is the caller.
+    lead: leadOf(row),
+    leadKind: leadKindOf(row.category),
+    youLead: leads(ctx, row.leadId),
+    period: row.period,
+    // Where to go and who to call there, and the elevator as the technician will find it.
+    siteAddress: [row.building.address, row.building.city].filter(Boolean).join(", ") || null,
+    siteContact: [row.building.contactName, row.building.contactPhone].filter(Boolean).join(", ") || null,
+    elevatorSerial: row.elevator.serialNumber,
+    elevatorMake: [row.elevator.manufacturer, row.elevator.model].filter(Boolean).join(" ") || null,
     status: row.status,
     description: row.description,
     rejectionReason: row.rejectionReason,
@@ -670,3 +706,62 @@ registerFileAccessRule(async (ctx, fileId) => {
   });
   return attachment !== null;
 });
+
+// ── Figures (dashboard) ──
+
+// How many requests stand in each state of the administration's list, how
+// urgent the open ones are, and how many came in each of the last 12 weeks
+// (oldest first, this week last). Same visibility as the list.
+export async function getMaintenanceFigures(ctx: AccessContext, weeks = 12) {
+  assertSeesAllRequests(ctx);
+  const span = Math.min(Math.max(Math.trunc(weeks) || 12, 1), 52);
+  const openStates: RequestListState[] = ["pending", "approved", "scheduled", "assigned"];
+  const startOfToday = new Date(new Date().toISOString().slice(0, 10));
+  // Weeks start on Monday.
+  const monday = new Date(startOfToday.getTime() - ((startOfToday.getUTCDay() + 6) % 7) * 86_400_000);
+  const firstWeek = new Date(monday.getTime() - (span - 1) * 7 * 86_400_000);
+  const [states, urgency, intake] = await Promise.all([
+    Promise.all(REQUEST_LIST_STATE_KEYS.map((state) => prisma.maintenanceRequest.count({ where: STATE_FILTER[state] }))),
+    prisma.maintenanceRequest.groupBy({
+      by: ["urgency"],
+      where: { OR: openStates.map((state) => STATE_FILTER[state]) },
+      _count: { _all: true },
+    }),
+    prisma.maintenanceRequest.findMany({ where: { createdAt: { gte: firstWeek } }, select: { createdAt: true } }),
+  ]);
+  const perWeek = Array.from({ length: span }, (_, i) => ({ weekOf: new Date(firstWeek.getTime() + i * 7 * 86_400_000), count: 0 }));
+  for (const row of intake) {
+    const index = Math.floor((row.createdAt.getTime() - firstWeek.getTime()) / (7 * 86_400_000));
+    if (index >= 0 && index < span) perWeek[index].count += 1;
+  }
+  const byState = Object.fromEntries(REQUEST_LIST_STATE_KEYS.map((state, i) => [state, states[i]])) as Record<RequestListState, number>;
+  return {
+    byState,
+    open: openStates.reduce((total, state) => total + byState[state], 0),
+    openByUrgency: Object.fromEntries(urgency.map((row) => [row.urgency, row._count._all])) as Partial<Record<RequestUrgency, number>>,
+    intake: perWeek,
+  };
+}
+
+// ── The work of a chief ──
+
+const WAITING_ON_TECHNICIAN = new Set(["assigned", "in_progress", "correction_requested"]);
+
+// The open requests given to the caller, by what they wait for: a date, a
+// technician, the technician's work, the chief's approval of the report.
+export async function listLedWork(ctx: AccessContext) {
+  const empty = { toSchedule: [], toAssign: [], inProgress: [], toApprove: [] };
+  if (ctx.userType !== "internal" || !can(ctx, "maintenance.lead")) return empty;
+  const rows = await prisma.maintenanceRequest.findMany({
+    where: { leadId: ctx.userId, status: "approved" },
+    orderBy: [{ preferredDate: "asc" }, { reference: "asc" }],
+    select: { ...listSelect, period: true },
+  });
+  const work = rows.map((row) => ({ ...placeOf(row), period: row.period, visit: visitOf(row) }));
+  return {
+    toSchedule: work.filter((row) => !row.visit),
+    toAssign: work.filter((row) => row.visit?.status === "scheduled"),
+    inProgress: work.filter((row) => row.visit && WAITING_ON_TECHNICIAN.has(row.visit.status)),
+    toApprove: work.filter((row) => row.visit?.status === "pending_admin_validation"),
+  };
+}

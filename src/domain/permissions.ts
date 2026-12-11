@@ -30,6 +30,7 @@ export const PERMISSIONS = {
   "maintenance.report.review": "Validate intervention reports",
   "maintenance.view_all": "View all maintenance requests, interventions and history",
   "maintenance.contract.manage": "Create and end maintenance contracts",
+  "maintenance.lead": "Lead the maintenance or repair work given to oneself: set the date, assign the technician, approve the report",
   "portal.access": "Use the client portal",
   "document.upload": "File documents under projects and elevators",
   "inventory.manage": "Manage suppliers, stock and purchases",
@@ -46,6 +47,8 @@ export const ROLES = {
   admin: "Admin",
   project_manager: "Project Manager",
   project_chief: "Project Chief",
+  maintenance_chief: "Maintenance Chief",
+  repair_chief: "Repair Chief",
   technician: "Technician",
   client: "Client",
   finance: "Finance",
@@ -91,6 +94,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, PermissionKey[]> = {
   admin: ADMIN_PERMISSIONS,
   project_manager: ["project.assign_own", "task.manage_own_projects", "task.execute", "task.review_own_projects", "document.upload"],
   project_chief: ["task.execute", "completion.submit", "maintenance.execute", "document.upload"],
+  // They lead the visits given to them (monthly maintenance, repairs) from
+  // the field: the date, the technician, the approval of the report. The
+  // maintenance chief also takes over a project at its last step and carries
+  // out that step's task.
+  maintenance_chief: ["maintenance.lead", "maintenance.execute", "task.execute", "document.upload"],
+  repair_chief: ["maintenance.lead", "maintenance.execute", "document.upload"],
   technician: ["task.execute", "maintenance.execute"],
   client: ["portal.access", "maintenance.request.submit"],
   finance: ["finance.view", "finance.manage"],

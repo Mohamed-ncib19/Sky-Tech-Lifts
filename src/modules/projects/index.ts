@@ -2,6 +2,7 @@
 export {
   ASSIGNMENT_ROLES,
   assignToProject,
+  handOverProjectIn,
   endProjectAssignment,
   replaceProjectAssignment,
   type AssignmentRole,
@@ -18,10 +19,12 @@ export {
   addElevator,
   createProject,
   getElevator,
+  getFleetFigures,
   getProject,
   getProjectFigures,
   listElevatorFilterOptions,
   listElevators,
+  listProjectBilling,
   listProjectFilterOptions,
   listProjects,
   listProjectsNeedingAttention,
@@ -33,7 +36,10 @@ export {
 } from "./projects";
 export {
   addProjectStage,
+  advanceProjectStageIn,
+  findProjectStepIn,
   listProjectStageHistory,
+  listProjectsInMaintenance,
   listProjectStages,
   moveProjectToStage,
   renameProjectStage,
@@ -45,3 +51,4 @@ export { summarizeProjectsOf } from "./work-history";
 export { addMilestone, listMilestones, removeMilestone, setMilestoneDone } from "./milestones";
 export { addAfterSalesNote, getHandover, recordHandover } from "./handover";
 export { listProjectOptions, searchElevators, updateElevatorProfile, type ElevatorProfileInput } from "./elevator-profile";
+export { getProjectYear } from "./year";

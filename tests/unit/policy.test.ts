@@ -41,9 +41,9 @@ describe("can()", () => {
 });
 
 describe("default role permission matrix", () => {
-  it("defines permissions for all seven roles", () => {
+  it("defines permissions for all nine roles", () => {
     expect([...ROLE_KEYS].sort()).toEqual(
-      ["admin", "client", "finance", "project_chief", "project_manager", "super_admin", "technician"].sort(),
+      ["admin", "client", "finance", "maintenance_chief", "project_chief", "project_manager", "repair_chief", "super_admin", "technician"].sort(),
     );
     for (const role of ROLE_KEYS) expect(DEFAULT_ROLE_PERMISSIONS[role]).toBeDefined();
   });
@@ -134,5 +134,33 @@ describe("default role permission matrix", () => {
       "finance.manage",
       "audit.view",
     ]);
+  });
+});
+
+describe("maintenance and repair chiefs", () => {
+  it("lead the work given to them and carry out visits", () => {
+    for (const role of ["maintenance_chief", "repair_chief"] as const) {
+      expectAllowed(role, ["maintenance.lead", "maintenance.execute"]);
+    }
+  });
+
+  it("decide on nothing for the whole company: no review, planning or view of all maintenance", () => {
+    for (const role of ["maintenance_chief", "repair_chief"] as const) {
+      expectDenied(role, [
+        "maintenance.request.review",
+        "maintenance.schedule",
+        "maintenance.assign",
+        "maintenance.report.review",
+        "maintenance.view_all",
+        "maintenance.contract.manage",
+        "project.view_all",
+        "finance.view",
+      ]);
+    }
+  });
+
+  it("is given to nobody else by default", () => {
+    const holders = ROLE_KEYS.filter((role) => DEFAULT_ROLE_PERMISSIONS[role].includes("maintenance.lead"));
+    expect(holders.sort()).toEqual(["maintenance_chief", "repair_chief"]);
   });
 });

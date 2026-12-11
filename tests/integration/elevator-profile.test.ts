@@ -31,7 +31,7 @@ describe("updateElevatorProfile", () => {
   it("updates every profile field and records the change in the audit log", async () => {
     const { admin, elevator } = await world();
     await updateElevatorProfile(admin.ctx, elevator.id, {
-      elevatorType: "passenger",
+      elevatorType: "traction_mrl",
       manufacturer: "Otis",
       model: "Gen2",
       serialNumber: "SN-12345",
@@ -46,7 +46,7 @@ describe("updateElevatorProfile", () => {
     });
 
     const updated = await getElevator(admin.ctx, elevator.id);
-    expect(updated.elevatorType).toBe("passenger");
+    expect(updated.elevatorType).toBe("traction_mrl");
     expect(updated.manufacturer).toBe("Otis");
     expect(updated.model).toBe("Gen2");
     expect(updated.serialNumber).toBe("SN-12345");

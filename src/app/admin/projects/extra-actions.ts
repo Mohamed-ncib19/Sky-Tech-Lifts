@@ -1,5 +1,7 @@
 "use server";
 
+import type { ElevatorType } from "@/domain/elevator-types";
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { addDocument, removeDocument } from "@/modules/documents";
 import { requireArea } from "@/modules/identity/session";
@@ -18,7 +20,7 @@ export async function addMilestoneAction(projectId: string, _previous: FormState
     return failure(error);
   }
   revalidatePath(`/admin/projects/${projectId}`);
-  return { ok: "Milestone added." };
+  return { ok: await say("toast.milestone") };
 }
 
 export async function setMilestoneDoneAction(projectId: string, milestoneId: string, done: boolean): Promise<FormState> {
@@ -47,7 +49,7 @@ export async function removeMilestoneAction(projectId: string, milestoneId: stri
 export async function addDocumentAction(target: { projectId?: string; elevatorId?: string }, path: string, _previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose a file." };
+  if (!(file instanceof File) || file.size === 0) return { error: await say("toast.err.file") };
   try {
     await addDocument(session.ctx, {
       ...target,
@@ -59,7 +61,7 @@ export async function addDocumentAction(target: { projectId?: string; elevatorId
     return failure(error);
   }
   revalidatePath(path);
-  return { ok: "Document filed." };
+  return { ok: await say("toast.document") };
 }
 
 export async function removeDocumentAction(documentId: string, path: string): Promise<FormState> {
@@ -78,7 +80,10 @@ export async function updateElevatorAction(elevatorId: string, _previous: FormSt
   try {
     await updateElevatorProfile(session.ctx, elevatorId, {
       serialNumber: optional(formData, "serialNumber"),
-      elevatorType: optional(formData, "elevatorType"),
+      // Emptied on the form clears the price; absent from the form keeps it.
+      unitPrice: formData.has("unitPrice") ? String(formData.get("unitPrice") ?? "").trim() : undefined,
+      // Checked against the list by the module.
+      elevatorType: optional(formData, "elevatorType") as ElevatorType | undefined,
       manufacturer: optional(formData, "manufacturer"),
       model: optional(formData, "model"),
       capacityKg: optionalNumber(formData, "capacityKg"),
@@ -94,13 +99,13 @@ export async function updateElevatorAction(elevatorId: string, _previous: FormSt
     return failure(error);
   }
   revalidatePath(`/admin/elevators/${elevatorId}`);
-  return { ok: "Profile saved." };
+  return { ok: await say("toast.profileSaved") };
 }
 
 export async function recordHandoverAction(projectId: string, _previous: FormState, formData: FormData): Promise<FormState> {
   const session = await requireArea("admin");
   const handoverDate = optionalDate(formData, "handoverDate");
-  if (!handoverDate) return { error: "Choose the day of the handover." };
+  if (!handoverDate) return { error: await say("toast.err.handoverDate") };
   try {
     await recordHandover(session.ctx, {
       projectId,
@@ -115,7 +120,7 @@ export async function recordHandoverAction(projectId: string, _previous: FormSta
     return failure(error);
   }
   revalidatePath(`/admin/projects/${projectId}`);
-  return { ok: "Handover recorded." };
+  return { ok: await say("toast.handover") };
 }
 
 export async function addAfterSalesNoteAction(projectId: string, _previous: FormState, formData: FormData): Promise<FormState> {
@@ -126,5 +131,5 @@ export async function addAfterSalesNoteAction(projectId: string, _previous: Form
     return failure(error);
   }
   revalidatePath(`/admin/projects/${projectId}`);
-  return { ok: "Note added." };
+  return { ok: await say("toast.noteAdded") };
 }

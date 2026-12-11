@@ -1,0 +1,1097 @@
+/* The public website (/), from the Figma design "sky-tech" (Desktop - 2).
+   It has its own look, apart from the application theme: these variables are
+   its palette, the only place its colours are written. */
+.site {
+  --site-navy: #003a6a;
+  --site-blue: #005187;
+  --site-ink: #191c1e;
+  --site-muted: #424750;
+  --site-line: #c2c6d1;
+  --site-tint: #cfe1fe;
+  --site-check: #a3c9ff;
+  --site-services-bg: rgb(206 217 235 / 45%);
+  --site-models-bg: #e9eef6;
+  --site-tabs-bg: #eceef0;
+  --site-photo-bg: #f2f4f6;
+  --site-white: #ffffff;
+  --site-error: #b3261e;
+
+  min-height: 100vh;
+  background: var(--site-white);
+  color: var(--site-ink);
+  font-family: var(--font-site-text), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.site :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.site *:focus-visible {
+  outline: 2px solid var(--site-navy);
+  outline-offset: 2px;
+}
+
+/* ── Shared pieces ─────────────────────────────────────────── */
+
+/* Semantic elements carry no browser spacing of their own here. */
+.site :where(h1, h2, h3, p, figure, hgroup, dl, dd, fieldset) {
+  margin: 0;
+}
+
+.site :where(fieldset) {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.cleanList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Where each model photo is cropped, as in the design. */
+.focusCenter {
+  object-position: 50% 50%;
+}
+
+.focusAeroview {
+  object-position: 50% 84%;
+}
+
+.focusTitan {
+  object-position: 50% 21%;
+}
+
+.inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 90px;
+}
+
+.display {
+  font-family: var(--font-site-display), system-ui, sans-serif;
+  font-weight: 600;
+  margin: 0;
+}
+
+.sectionTitle {
+  composes: display;
+  color: var(--site-navy);
+  font-size: 48px;
+  line-height: 42px;
+  letter-spacing: -0.4px;
+}
+
+.lead {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.mono {
+  font-family: var(--font-site-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid transparent;
+  font-family: inherit;
+}
+
+.primary {
+  composes: button;
+  background: var(--site-navy);
+  color: var(--site-white) !important;
+  padding: 12px 24px;
+}
+
+.primary:hover {
+  background: var(--site-blue);
+}
+
+.primary:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.secondary {
+  composes: button;
+  background: var(--site-white);
+  border-color: var(--site-line);
+  color: var(--site-ink);
+  padding: 12px 24px;
+}
+
+.secondary:hover {
+  border-color: var(--site-navy);
+}
+
+.card {
+  background: var(--site-white);
+  border: 1px solid var(--site-line);
+  border-radius: 12px;
+  padding: 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ── Hero ──────────────────────────────────────────────────── */
+
+.heroWrap {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 73px 36px 66px;
+}
+
+.hero {
+  position: relative;
+  border-radius: 25px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  background: radial-gradient(circle at 0 0, rgb(255 255 255 / 15%), rgb(255 255 255 / 15%));
+  box-shadow: 0 2px 24px rgb(0 0 0 / 25%);
+  backdrop-filter: blur(24px);
+  padding: 35px 64px 43px 63px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.logo {
+  display: block;
+  flex-shrink: 0;
+  width: 104px;
+  height: 78px;
+  position: relative;
+}
+
+.nav {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 64px;
+}
+
+.nav a {
+  color: var(--site-muted);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+
+.nav a:hover {
+  color: var(--site-navy);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.signIn {
+  color: var(--site-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.signIn:hover {
+  color: var(--site-navy);
+}
+
+.headerCta {
+  composes: button primary;
+  padding: 10px 24px;
+}
+
+.heroBody {
+  display: grid;
+  grid-template-columns: minmax(0, 463px) minmax(0, 629px);
+  justify-content: space-between;
+  gap: 48px;
+  margin-top: 45px;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+}
+
+.heroTitle {
+  composes: display;
+  color: var(--site-blue);
+  font-size: 64px;
+  line-height: 58px;
+  letter-spacing: -0.75px;
+}
+
+.heroLead {
+  margin: 16px 0 0;
+  color: var(--site-muted);
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 25px;
+}
+
+.heroActions > a {
+  min-width: 206px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0 0;
+  padding-top: 17px;
+  border-top: 1px solid var(--site-line);
+}
+
+.metric {
+  display: flex;
+  flex-direction: column-reverse;
+  /* Values line up at the top even when a label wraps. */
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+}
+
+.metricValue {
+  composes: display;
+  color: var(--site-navy);
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.2px;
+  margin: 0;
+}
+
+.metricLabel {
+  color: var(--site-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.25px;
+}
+
+.heroImage {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  aspect-ratio: 629 / 447;
+  align-self: start;
+}
+
+.heroImage img {
+  object-fit: cover;
+  object-position: 50% 42%;
+}
+
+/* ── Arrival: the page's one moment of motion ──────────────────
+   On load, the photo sits behind a pair of brushed stainless landing doors
+   that part from the centre as real lift doors do: a short pause, a slow
+   start, a quick middle and a soft stop. The headline rises into place
+   meanwhile, as a car arriving at its floor. */
+
+.heroImage::before,
+.heroImage::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  pointer-events: none;
+  background:
+    /* shadow where the two doors meet */
+    linear-gradient(to left, rgb(10 16 24 / 50%), rgb(10 16 24 / 0%) 9px),
+    /* kick plate along the bottom */
+    linear-gradient(to top, rgb(52 62 74 / 40%) 0 5%, rgb(255 255 255 / 35%) 5% 5.4%, transparent 5.4%),
+    /* broad reflections of the landing's lights */
+    linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0%) 6%,
+      rgb(255 255 255 / 48%) 28%,
+      rgb(255 255 255 / 0%) 50%,
+      rgb(255 255 255 / 20%) 76%,
+      rgb(255 255 255 / 0%) 90%
+    ),
+    /* light falling from the ceiling */
+    linear-gradient(to bottom, rgb(255 255 255 / 28%), rgb(0 0 0 / 0%) 40%, rgb(0 0 0 / 16%) 80%, rgb(0 0 0 / 24%)),
+    /* brushed grain, two irregular layers */
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 10%) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 7%) 0 1px, transparent 1px 7px),
+    /* the steel */
+    linear-gradient(90deg, #97a2ae, #cad2da 34%, #abb5c0 62%, #8d98a5);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 22%),
+    inset -1px 0 0 rgb(14 20 28 / 70%);
+  animation: doorLeft 1.5s cubic-bezier(0.55, 0, 0.12, 1) 0.6s both;
+}
+
+.heroImage::before {
+  left: 0;
+}
+
+/* The right door is the left one mirrored, so its seam faces the centre too. */
+.heroImage::after {
+  right: 0;
+  transform: scaleX(-1);
+  animation-name: doorRight;
+}
+
+@keyframes doorLeft {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-101%);
+  }
+}
+
+@keyframes doorRight {
+  from {
+    transform: scaleX(-1) translateX(0);
+  }
+  to {
+    transform: scaleX(-1) translateX(-101%);
+  }
+}
+
+/* Behind the doors, the view settles as you step towards the car. */
+.heroImage img {
+  animation: approach 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both;
+}
+
+@keyframes approach {
+  from {
+    transform: scale(1.07);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.heroText > * {
+  animation: arrive 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.heroText > :nth-child(1) {
+  animation-name: rise;
+  animation-duration: 1.1s;
+  animation-delay: 0.15s;
+}
+
+.heroText > :nth-child(2) {
+  animation-delay: 0.55s;
+}
+
+.heroText > :nth-child(3) {
+  animation-delay: 0.7s;
+}
+
+.heroText > :nth-child(4) {
+  animation-delay: 0.85s;
+}
+
+/* The headline travels up through a fixed opening, like the car
+   coming level with the landing. */
+@keyframes rise {
+  from {
+    transform: translateY(48px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    transform: translateY(0);
+    clip-path: inset(0 0 -10% 0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Motion that answers the visitor: the models picked by a filter tab
+   settle in, and the form's reply appears where it was sent. */
+.modelGrid[data-changed] > li {
+  animation: arrive 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modelGrid[data-changed] > li:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.modelGrid[data-changed] > li:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.tab {
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.message {
+  animation: arrive 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroImage::before,
+  .heroImage::after {
+    display: none;
+  }
+  /* As specific as the staggered rules above, so it wins over them. */
+  .heroText > :nth-child(n),
+  .modelGrid[data-changed] > li:nth-child(n),
+  .message {
+    animation: none;
+  }
+  .tab {
+    transition: none;
+  }
+  .heroImage img {
+    animation: none;
+  }
+}
+
+/* ── Services ──────────────────────────────────────────────── */
+
+.services {
+  background: var(--site-services-bg);
+  padding: 26px 0 64px;
+}
+
+.servicesTitle {
+  composes: display;
+  color: var(--site-blue);
+  font-size: 40px;
+  line-height: 42px;
+  letter-spacing: -0.4px;
+}
+
+.servicesLead {
+  composes: lead;
+  max-width: 879px;
+  margin-top: 16px;
+}
+
+.serviceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 352px));
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: 42px;
+}
+
+.serviceCard {
+  composes: card;
+  filter: drop-shadow(5px 6px 2px rgb(0 0 0 / 12%));
+}
+
+.iconTile {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--site-tint);
+  color: var(--site-navy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cardHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--site-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.1px;
+}
+
+.cardKind,
+.cardText {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.cardFoot {
+  margin-top: auto;
+  border-top: 1px solid var(--site-line);
+  padding-top: 12px;
+}
+
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--site-navy) !important;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+
+.cardLink:hover {
+  text-decoration: underline !important;
+}
+
+/* ── Safety ────────────────────────────────────────────────── */
+
+.safety {
+  max-width: 1440px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 560px minmax(0, 1fr);
+  gap: 114px;
+  align-items: start;
+}
+
+.safetyArt {
+  position: relative;
+  height: 837px;
+}
+
+.glow {
+  position: absolute;
+  left: 46px;
+  top: 32px;
+  width: 534px;
+  height: 783px;
+}
+
+.glow img {
+  position: absolute;
+  inset: -7.66% -11.24%;
+  width: calc(100% + 22.48%);
+  height: calc(100% + 15.32%);
+  max-width: none;
+}
+
+.safetyPhoto {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 558px;
+  height: 837px;
+}
+
+.safetyPhoto img {
+  object-fit: cover;
+}
+
+.safetyText {
+  padding: 151px 90px 64px 0;
+  max-width: 640px;
+}
+
+.safetyTitle {
+  composes: display sectionTitle;
+  max-width: 493px;
+}
+
+.safetyLead {
+  margin: 58px 0 0;
+  color: var(--site-navy);
+  font-size: 24px;
+  line-height: 26px;
+  max-width: 535px;
+}
+
+.points {
+  list-style: none;
+  margin: 41px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.points li {
+  display: flex;
+  gap: 15px;
+  align-items: flex-start;
+  color: var(--site-navy);
+  font-size: 20px;
+  line-height: 22px;
+}
+
+.points svg {
+  flex-shrink: 0;
+  color: var(--site-check);
+  margin-top: 1px;
+}
+
+.safetyCta {
+  composes: button primary;
+  margin-top: 46px;
+  border-radius: 10px;
+  min-height: 53px;
+  padding: 12px 20px;
+  font-size: 20px;
+  font-weight: 700;
+  min-width: 280px;
+  justify-content: flex-start;
+}
+
+/* ── Lift models ───────────────────────────────────────────── */
+
+.models {
+  background: var(--site-models-bg);
+  padding: 64px 0 94px;
+}
+
+.modelsHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.modelsLead {
+  composes: lead;
+  margin-top: 8px;
+}
+
+.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--site-line);
+  background: var(--site-tabs-bg);
+  margin-top: 12px;
+}
+
+.tab {
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--site-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  background: var(--site-navy);
+  color: var(--site-white);
+}
+
+.modelGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 352px));
+  gap: 32px 93px;
+  margin-top: 20px;
+}
+
+.modelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.code {
+  composes: mono;
+  background: var(--site-tint);
+  color: var(--site-navy);
+  border-radius: 4px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.modelPhoto {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--site-photo-bg);
+}
+
+.modelPhoto img {
+  object-fit: cover;
+}
+
+.modelFoot {
+  margin-top: auto;
+  border-top: 1px solid var(--site-line);
+  padding-top: 9px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.spec {
+  composes: mono;
+  color: var(--site-ink);
+}
+
+.stops {
+  color: var(--site-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.25px;
+}
+
+/* ── Quote and contact ─────────────────────────────────────── */
+
+.quote {
+  padding: 67px 0 74px;
+}
+
+.quoteGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 554px) minmax(0, 631px);
+  justify-content: space-between;
+  gap: 48px;
+}
+
+.quoteTitle {
+  composes: display sectionTitle;
+  max-width: 480px;
+}
+
+.quoteLead {
+  composes: lead;
+  margin-top: 35px;
+}
+
+.contactCard {
+  composes: card;
+  margin: 22px 0 0 -10px;
+  max-width: 442px;
+}
+
+.contactRow {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.contactRow svg {
+  flex-shrink: 0;
+  color: var(--site-navy);
+}
+
+.contactRow dt {
+  color: var(--site-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+
+.contactRow dd {
+  margin: 4px 0 0;
+  color: var(--site-muted);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.contactRow dd.mono {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.formCard {
+  border: 1px solid var(--site-line);
+  border-radius: 12px;
+  background: var(--site-white);
+  padding: 33px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  color: var(--site-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+
+.control {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--site-line);
+  border-radius: 8px;
+  background: var(--site-white);
+  color: var(--site-ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 17px;
+  padding: 13px 15px;
+}
+
+.control::placeholder {
+  color: var(--site-muted);
+}
+
+.control:focus {
+  outline: 2px solid var(--site-navy);
+  outline-offset: -1px;
+}
+
+.withIcon {
+  position: relative;
+}
+
+.withIcon .control {
+  padding-left: 41px;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  pointer-events: none;
+}
+
+.select {
+  composes: control;
+  appearance: none;
+  padding: 11px 40px 11px 15px;
+  line-height: 22px;
+  background-image: url("/site/chevron.svg");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 21px 21px;
+}
+
+.textarea {
+  composes: control;
+  min-height: 88px;
+  line-height: 22px;
+  padding: 11px 15px;
+  resize: vertical;
+}
+
+.formFoot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.formNote {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.25px;
+}
+
+.message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.message[data-tone="ok"] {
+  color: var(--site-navy);
+}
+
+.message[data-tone="error"] {
+  color: var(--site-error);
+}
+
+.trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ── Smaller screens ───────────────────────────────────────── */
+
+@media (max-width: 1200px) {
+  .inner {
+    padding: 0 40px;
+  }
+  .hero {
+    padding: 28px 32px 36px;
+  }
+  .nav {
+    gap: 32px;
+  }
+  .heroBody,
+  .quoteGrid {
+    grid-template-columns: 1fr;
+  }
+  .serviceGrid,
+  .modelGrid {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 24px;
+  }
+  .safety {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .safetyArt {
+    height: 520px;
+    overflow: hidden;
+  }
+  .safetyPhoto,
+  .glow {
+    left: 50%;
+    transform: translateX(-50%);
+    width: 347px;
+    height: 520px;
+  }
+  .glow {
+    top: 20px;
+  }
+  .safetyText {
+    padding: 40px 40px 64px;
+    max-width: none;
+  }
+  .contactCard {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .heroWrap {
+    padding: 16px 12px 40px;
+  }
+  .hero {
+    padding: 20px;
+  }
+  .header {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .nav {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+  .headerActions {
+    margin-left: auto;
+  }
+  .heroTitle {
+    font-size: 44px;
+    line-height: 44px;
+  }
+  .inner {
+    padding: 0 20px;
+  }
+  .sectionTitle,
+  .safetyTitle,
+  .quoteTitle {
+    font-size: 36px;
+    line-height: 38px;
+  }
+  .servicesTitle {
+    font-size: 32px;
+    line-height: 36px;
+  }
+  .lead,
+  .points li {
+    font-size: 17px;
+  }
+  .safetyLead {
+    font-size: 20px;
+    margin-top: 24px;
+  }
+  .row {
+    grid-template-columns: 1fr;
+  }
+  /* The three figures are short: they stay side by side on a phone. */
+  .metrics {
+    gap: 12px;
+  }
+  .metricValue {
+    font-size: 21px;
+  }
+  .safetyText {
+    padding: 32px 20px 48px;
+  }
+  .safetyCta {
+    min-width: 0;
+    font-size: 18px;
+  }
+  .formCard {
+    padding: 20px;
+  }
+}

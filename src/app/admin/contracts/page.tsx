@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listContracts } from "@/modules/maintenance";
 import { can } from "@/server/policy/can";
@@ -11,7 +10,7 @@ import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { orNotFound } from "../form-helpers";
 
-export const metadata: Metadata = { title: "Contracts" };
+export const generateMetadata = pageTitle("pages.contracts.title");
 
 // Every maintenance contract (Module H), by customer.
 export default async function ContractsPage() {
@@ -25,7 +24,7 @@ export default async function ContractsPage() {
       {contracts.length === 0 ? (
         <EmptyState title={t("pages.contracts.emptyTitle")} description={t("pages.contracts.emptyDesc")} />
       ) : (
-        <TableRegion label={`${t("pages.contracts.title")} (${contracts.length})`}>
+        <TableRegion label={t("pages.contracts.title")} count={contracts.length}>
           <DataTable
             label={t("pages.contracts.title")}
             columns={[

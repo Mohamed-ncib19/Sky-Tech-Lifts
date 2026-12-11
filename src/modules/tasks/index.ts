@@ -27,4 +27,5 @@ export {
   type TaskView,
 } from "./tasks";
 export { sendTaskDeadlineNotices } from "./reminders";
+export { ensureStepTask } from "./steps";
 export { searchTasks, summarizeTasksOf } from "./work-history";

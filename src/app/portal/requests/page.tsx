@@ -1,6 +1,5 @@
-import type { Metadata } from "next";
 import { categoryLabel } from "@/i18n/dictionaries";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listPortalRequests } from "@/modules/maintenance";
 import { Button, HStack, Text, VStack } from "@/ui/ds";
@@ -10,7 +9,7 @@ import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { RecordRows } from "@/ui/work-lists";
 
-export const metadata: Metadata = { title: "Requests" };
+export const generateMetadata = pageTitle("nav.requests");
 
 // The client's maintenance requests, newest first (CLP-13).
 export default async function PortalRequestsPage() {

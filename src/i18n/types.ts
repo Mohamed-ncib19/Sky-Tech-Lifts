@@ -10,5 +10,6 @@ export function normalizeLocale(value: string | undefined | null): Locale {
 
 export function normalizeThemeMode(value: string | undefined | null): ThemeMode {
   if (value === "dark" || value === "system" || value === "light") return value;
-  return "dark";
+  // No choice yet: follow the device, so a first visit matches the system setting.
+  return "system";
 }

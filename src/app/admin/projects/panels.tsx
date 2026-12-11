@@ -1,5 +1,7 @@
 import { DOCUMENT_CATEGORIES } from "@/domain/document";
 import { EXPENSE_CATEGORIES } from "@/domain/money";
+import { labelFor } from "@/i18n/dictionaries";
+import { getTranslator } from "@/i18n/server";
 import type { listDocuments } from "@/modules/documents";
 import type { getProjectFinance } from "@/modules/finance";
 import type { listMaterialsOf } from "@/modules/inventory";
@@ -7,8 +9,8 @@ import type { getHandover, listMilestones } from "@/modules/projects";
 import { ActionDialog } from "@/ui/action-dialog";
 import { DocumentForm, HandoverForm, MilestoneForm, NoteForm } from "@/ui/business-forms";
 import { DataTable } from "@/ui/data-table";
-import { Grid, HStack, Link, MetadataList, MetadataListItem, ProgressBar, Text } from "@/ui/ds";
-import { ButtonForm } from "@/ui/fields";
+import { Grid, HStack, Link, MetadataList, MetadataListItem, ProgressBar, Text, VStack } from "@/ui/ds";
+import { ButtonForm, ConfirmAction } from "@/ui/fields";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/ui/format";
 import { EmptyState, KpiCard, Panel } from "@/ui/kpi";
 import { StatusBadge } from "@/ui/status-badge";
@@ -24,12 +26,12 @@ import {
 } from "./extra-actions";
 
 // Parts shared by the project page and the elevator page: documents,
-// milestones, materials, finance and handover.
+// milestones, materials, finance and handover. Each reads the language itself.
 
 const amount = formatQuantity;
 const CURRENCY = "TND";
 
-export function DocumentsPanel({
+export async function DocumentsPanel({
   documents,
   mayUpload,
   target,
@@ -40,22 +42,23 @@ export function DocumentsPanel({
   target: { projectId?: string; elevatorId?: string };
   path: string;
 }) {
+  const { locale, t } = await getTranslator();
   return (
     <Panel
-      title="Documents"
+      title={t("ui.documents")}
       isRegion
       actions={
         mayUpload ? (
-          <ActionDialog label="File a document" icon="add" size="sm" description="A contract, a drawing, a certificate: PDF or image.">
+          <ActionDialog label={t("doc.add")} icon="add" size="sm" description={t("doc.addDesc")}>
             <DocumentForm action={addDocumentAction.bind(null, target, path)} />
           </ActionDialog>
         ) : null
       }>
       {documents.length === 0 ? (
-        <EmptyState compact title="No document yet" description="Contracts, drawings and certificates filed here open for everyone who sees this record." />
+        <EmptyState compact title={t("doc.emptyTitle")} description={t("doc.emptyDesc")} />
       ) : (
         <RecordRows
-          label="Documents"
+          label={t("ui.documents")}
           rows={documents.map((document) => ({
             id: document.id,
             title: (
@@ -66,15 +69,23 @@ export function DocumentsPanel({
             detail: (
               <Text type="supporting" color="secondary">
                 {[
-                  DOCUMENT_CATEGORIES[document.category as keyof typeof DOCUMENT_CATEGORIES] ?? document.category,
-                  document.isPdf ? "PDF" : "Image",
-                  `${document.sizeKb} KB`,
-                  `${document.uploadedByName}, ${formatDate(document.at)}`,
-                ].join(", ")}
+                  labelFor("document", document.category, locale, DOCUMENT_CATEGORIES[document.category as keyof typeof DOCUMENT_CATEGORIES]),
+                  document.isPdf ? t("ui.pdf") : t("ui.image"),
+                  t("ui.sizeKb", { size: document.sizeKb }),
+                  `${document.uploadedByName}, ${formatDate(document.at, locale)}`,
+                ].join(" · ")}
               </Text>
             ),
             end: document.mayRemove ? (
-              <ButtonForm action={removeDocumentAction.bind(null, document.id, path)} label={`Remove ${document.title}`} shown="Remove" variant="ghost" size="sm" />
+              <ConfirmAction
+                action={removeDocumentAction.bind(null, document.id, path)}
+                label={t("ui.remove", { name: document.title })}
+                shown={t("common.remove")}
+                description={t("doc.removeDesc")}
+                confirm={t("doc.removeConfirm")}
+                variant="ghost"
+                size="sm"
+              />
             ) : undefined,
           }))}
         />
@@ -83,72 +94,86 @@ export function DocumentsPanel({
   );
 }
 
-export function MilestonesPanel({ projectId, data }: { projectId: string; data: Awaited<ReturnType<typeof listMilestones>> }) {
+export async function MilestonesPanel({ projectId, data }: { projectId: string; data: Awaited<ReturnType<typeof listMilestones>> }) {
+  const { locale, t } = await getTranslator();
   return (
     <Panel
-      title={data.total > 0 ? `Milestones (${data.done} of ${data.total} done)` : "Milestones"}
+      title={data.total > 0 ? t("milestone.titleCount", { done: data.done, total: data.total }) : t("project.tab.milestones")}
       isRegion
-      regionLabel="Milestones"
+      regionLabel={t("project.tab.milestones")}
       actions={
         data.mayPlan ? (
-          <ActionDialog label="Add a milestone" icon="add" size="sm">
+          <ActionDialog label={t("milestone.add")} icon="add" size="sm">
             <MilestoneForm action={addMilestoneAction.bind(null, projectId)} />
           </ActionDialog>
         ) : null
       }>
       {data.total === 0 ? (
-        <EmptyState compact title="No milestone yet" description="Name the steps of this project. Its progress is the share of them that is done." />
+        <EmptyState compact title={t("milestone.emptyTitle")} description={t("milestone.emptyDesc")} />
       ) : (
-        <>
-          <ProgressBar label="Milestones done" isLabelHidden value={data.done} max={data.total} />
+        <VStack gap={3}>
+          <ProgressBar label={t("milestone.done")} isLabelHidden value={data.done} max={data.total} />
           <RecordRows
-            label="Milestones"
+            label={t("project.tab.milestones")}
             rows={data.milestones.map((milestone) => ({
               id: milestone.id,
-              title: <Text>{milestone.title}</Text>,
+              title: <Text weight="semibold">{milestone.title}</Text>,
               detail: (
                 <HStack gap={2} vAlign="center" wrap="wrap">
                   <StatusBadge status={milestone.doneAt ? "milestone.done" : milestone.late ? "milestone.late" : "milestone.open"} />
                   <Text type="supporting" color="secondary">
-                    {milestone.doneAt ? `Done on ${formatDate(milestone.doneAt)}` : milestone.dueDate ? `Expected on ${formatDate(milestone.dueDate)}` : "No date"}
+                    {milestone.doneAt
+                      ? t("milestone.doneOn", { date: formatDate(milestone.doneAt, locale) })
+                      : milestone.dueDate
+                        ? t("milestone.expectedOn", { date: formatDate(milestone.dueDate, locale) })
+                        : t("milestone.noDate")}
                   </Text>
                 </HStack>
               ),
               end: data.mayPlan ? (
-                <HStack gap={2}>
+                <HStack gap={1}>
                   <ButtonForm
                     action={setMilestoneDoneAction.bind(null, projectId, milestone.id, !milestone.doneAt)}
-                    label={milestone.doneAt ? `Reopen ${milestone.title}` : `Mark ${milestone.title} as done`}
-                    shown={milestone.doneAt ? "Reopen" : "Done"}
+                    label={milestone.doneAt ? t("milestone.reopenNamed", { name: milestone.title }) : t("milestone.doneNamed", { name: milestone.title })}
+                    shown={milestone.doneAt ? t("milestone.reopen") : t("milestone.markDone")}
                     variant={milestone.doneAt ? "ghost" : "secondary"}
                     size="sm"
                   />
                   {milestone.doneAt ? null : (
-                    <ButtonForm action={removeMilestoneAction.bind(null, projectId, milestone.id)} label={`Remove ${milestone.title}`} shown="Remove" variant="ghost" size="sm" />
+                    <ConfirmAction
+                      action={removeMilestoneAction.bind(null, projectId, milestone.id)}
+                      label={t("ui.remove", { name: milestone.title })}
+                      shown={t("common.remove")}
+                      description={t("milestone.removeDesc")}
+                      confirm={t("milestone.removeConfirm")}
+                      variant="ghost"
+                      size="sm"
+                    />
                   )}
                 </HStack>
               ) : undefined,
             }))}
           />
-        </>
+        </VStack>
       )}
     </Panel>
   );
 }
 
-export function MaterialsPanel({ materials }: { materials: Awaited<ReturnType<typeof listMaterialsOf>> }) {
+export async function MaterialsPanel({ materials }: { materials: Awaited<ReturnType<typeof listMaterialsOf>> }) {
+  const { locale, t } = await getTranslator();
   return (
-    <Panel title="Materials used" isRegion>
+    <Panel title={t("material.title")} isRegion flush={materials.length > 0}>
       {materials.length === 0 ? (
-        <EmptyState compact title="No material taken yet" description="Stock taken out for this record shows here. It is taken out on the Inventory page." />
+        <EmptyState compact title={t("material.emptyTitle")} description={t("material.emptyDesc")} />
       ) : (
         <DataTable
-          label="Materials used"
+          label={t("material.title")}
           columns={[
-            { key: "item", header: "Item", grow: 2, minWidth: 180 },
-            { key: "quantity", header: "Quantity", align: "end", minWidth: 110 },
-            { key: "cost", header: "Cost", align: "end", minWidth: 130 },
-            { key: "when", header: "When", minWidth: 150 },
+            { key: "item", header: t("col.item"), grow: 2, minWidth: 180 },
+            { key: "quantity", header: t("material.quantity"), align: "end", minWidth: 110 },
+            { key: "cost", header: t("material.cost"), align: "end", minWidth: 130 },
+            { key: "when", header: t("col.when"), minWidth: 150 },
           ]}
           rows={materials.map((line) => {
             const quantity = line.quantity.replace("-", "");
@@ -157,8 +182,8 @@ export function MaterialsPanel({ materials }: { materials: Awaited<ReturnType<ty
               cells: {
                 item: line.itemName,
                 quantity: `${amount(quantity)} ${line.unit}`,
-                cost: line.unitCost ? formatMoney((Number(quantity) * Number(line.unitCost)).toFixed(3), CURRENCY) : "Not known",
-                when: formatDateTime(line.at),
+                cost: line.unitCost ? formatMoney((Number(quantity) * Number(line.unitCost)).toFixed(3), CURRENCY) : t("material.costUnknown"),
+                when: formatDateTime(line.at, locale),
               },
             };
           })}
@@ -168,121 +193,158 @@ export function MaterialsPanel({ materials }: { materials: Awaited<ReturnType<ty
   );
 }
 
-export function ProjectFinancePanel({ finance }: { finance: NonNullable<Awaited<ReturnType<typeof getProjectFinance>>> }) {
+// `mayInvoice`: a link to a new invoice of this project, its lines taken from the elevators.
+export async function ProjectFinancePanel({
+  finance,
+  projectId,
+  mayInvoice,
+}: {
+  finance: NonNullable<Awaited<ReturnType<typeof getProjectFinance>>>;
+  projectId: string;
+  mayInvoice: boolean;
+}) {
+  const { locale, t } = await getTranslator();
   const figures = finance.figures;
+  const money = (value: string | undefined) => formatMoney(value ?? "0.000", CURRENCY);
+  const margin = figures?.margin ?? "0.000";
   return (
-    <>
-      <Grid columns={{ minWidth: 170, max: 4, repeat: "fit" }} gap={4}>
-        <KpiCard label="Invoiced, before tax" value={formatMoney(figures?.invoiced ?? "0.000", CURRENCY)} note={`${formatMoney(figures?.received ?? "0.000", CURRENCY)} received`} />
-        <KpiCard label="Expenses" value={formatMoney(figures?.expenses ?? "0.000", CURRENCY)} />
-        <KpiCard label="Materials" value={formatMoney(figures?.materials ?? "0.000", CURRENCY)} />
-        <KpiCard label="Left" value={formatMoney(figures?.margin ?? "0.000", CURRENCY)} note="Invoiced less expenses and materials" />
+    <VStack gap={5}>
+      <Grid columns={{ minWidth: 180, max: 4, repeat: "fit" }} gap={4}>
+        <KpiCard label={t("projectFinance.invoiced")} value={money(figures?.invoiced)} note={t("projectFinance.received", { amount: money(figures?.received) })} />
+        <KpiCard label={t("dash.kpi.expenses")} value={money(figures?.expenses)} />
+        <KpiCard label={t("col.materials")} value={money(figures?.materials)} />
+        <KpiCard
+          label={t("projectFinance.left")}
+          value={money(margin)}
+          note={t("projectFinance.leftNote")}
+          tone={margin.startsWith("-") ? "error" : "default"}
+        />
       </Grid>
-      <Panel title="Invoices" isRegion actions={<Link href="/admin/finance/invoices/new">New invoice</Link>}>
-        {finance.invoices.length === 0 ? (
-          <Text color="secondary">No invoice for this project yet.</Text>
-        ) : (
-          <RecordRows
-            label="Invoices of the project"
-            rows={finance.invoices.map((invoice) => ({
-              id: invoice.id,
-              href: `/admin/finance/invoices/${invoice.id}`,
-              title: `${invoice.reference}, ${formatMoney(invoice.total, invoice.currency)}`,
-              detail: (
-                <HStack gap={2} vAlign="center" wrap="wrap">
-                  <StatusBadge status={`invoice.${invoice.state}`} />
+      <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={5} align="start">
+        <Panel
+          title={t("pages.finance.tabInvoices")}
+          isRegion
+          actions={mayInvoice ? <Link href={`/admin/finance/invoices/new?project=${projectId}`}>{t("project.makeInvoice")}</Link> : undefined}>
+          {finance.invoices.length === 0 ? (
+            <Text color="secondary">{t("projectFinance.noInvoice")}</Text>
+          ) : (
+            <RecordRows
+              label={t("projectFinance.invoicesLabel")}
+              rows={finance.invoices.map((invoice) => ({
+                id: invoice.id,
+                href: `/admin/finance/invoices/${invoice.id}`,
+                title: (
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <Text weight="semibold" className="font-condensed tabular-nums">
+                      {invoice.reference}
+                    </Text>
+                    <Text className="tabular-nums">{formatMoney(invoice.total, invoice.currency)}</Text>
+                  </HStack>
+                ),
+                detail: (
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <StatusBadge status={`invoice.${invoice.state}`} />
+                    <Text type="supporting" color="secondary" className="tabular-nums">
+                      {formatDate(invoice.issueDate, locale)} · {t("projectFinance.owed", { amount: formatMoney(invoice.owed, invoice.currency) })}
+                    </Text>
+                  </HStack>
+                ),
+              }))}
+            />
+          )}
+        </Panel>
+        <Panel title={t("pages.finance.tabExpenses")} isRegion actions={<Link href="/admin/finance?tab=expenses">{t("projectFinance.allExpenses")}</Link>}>
+          {finance.expenses.length === 0 ? (
+            <Text color="secondary">{t("projectFinance.noExpense")}</Text>
+          ) : (
+            <RecordRows
+              label={t("projectFinance.expensesLabel")}
+              rows={finance.expenses.map((expense) => ({
+                id: expense.id,
+                title: `${expense.description}, ${formatMoney(expense.amount, expense.currency)}`,
+                detail: (
                   <Text type="supporting" color="secondary">
-                    {formatDate(invoice.issueDate)}, {formatMoney(invoice.owed, invoice.currency)} still owed
+                    {[
+                      labelFor("expense", expense.category, locale, EXPENSE_CATEGORIES[expense.category as keyof typeof EXPENSE_CATEGORIES]),
+                      expense.supplierName,
+                      formatDate(expense.expenseDate, locale),
+                      expense.paidOn ? t("ui.paid") : t("ui.notPaid"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </Text>
-                </HStack>
-              ),
-            }))}
-          />
-        )}
-      </Panel>
-      <Panel title="Expenses" isRegion actions={<Link href="/admin/finance?tab=expenses">All expenses</Link>}>
-        {finance.expenses.length === 0 ? (
-          <Text color="secondary">No expense charged to this project yet.</Text>
-        ) : (
-          <RecordRows
-            label="Expenses of the project"
-            rows={finance.expenses.map((expense) => ({
-              id: expense.id,
-              title: `${expense.description}, ${formatMoney(expense.amount, expense.currency)}`,
-              detail: (
-                <Text type="supporting" color="secondary">
-                  {[EXPENSE_CATEGORIES[expense.category as keyof typeof EXPENSE_CATEGORIES] ?? expense.category, expense.supplierName, formatDate(expense.expenseDate), expense.paidOn ? "paid" : "not paid"]
-                    .filter(Boolean)
-                    .join(", ")}
-                </Text>
-              ),
-            }))}
-          />
-        )}
-      </Panel>
-    </>
+                ),
+              }))}
+            />
+          )}
+        </Panel>
+      </Grid>
+    </VStack>
   );
 }
 
-export function HandoverPanel({ projectId, data }: { projectId: string; data: Awaited<ReturnType<typeof getHandover>> }) {
+export async function HandoverPanel({ projectId, data }: { projectId: string; data: Awaited<ReturnType<typeof getHandover>> }) {
+  const { locale, t } = await getTranslator();
   const { handover } = data;
   if (!handover) {
     return (
       <Panel
-        title="Handover"
+        title={t("project.tab.handover")}
         isRegion
         actions={
           data.eligible && data.mayRecord ? (
-            <ActionDialog container="drawer" label="Record the handover" variant="primary" size="sm" description="Once, when the installation is given to the customer.">
+            <ActionDialog container="drawer" label={t("handover.record")} variant="primary" size="sm" description={t("handover.recordDesc")}>
               <HandoverForm action={recordHandoverAction.bind(null, projectId)} />
             </ActionDialog>
           ) : null
         }>
-        <Text color="secondary">
-          {data.eligible ? "The project is completed. Record the day it was handed over to the customer and the warranty." : "The handover is recorded once the project is completed."}
-        </Text>
+        <Text color="secondary">{data.eligible ? t("handover.ready") : t("handover.notYet")}</Text>
       </Panel>
     );
   }
   return (
-    <>
-      <Panel title="Handover" isRegion>
+    <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={5} align="start">
+      <Panel title={t("project.tab.handover")} isRegion>
         <MetadataList>
-          <MetadataListItem label="Handed over on">{formatDate(handover.handoverDate)}</MetadataListItem>
-          <MetadataListItem label="Received by">{[handover.receivedByName, handover.receivedByRole].filter(Boolean).join(", ")}</MetadataListItem>
-          <MetadataListItem label="Warranty">
-            {handover.warrantyStart || handover.warrantyEnd ? `${formatDate(handover.warrantyStart)} to ${formatDate(handover.warrantyEnd)}` : "Not recorded"}
+          <MetadataListItem label={t("handover.on")}>{formatDate(handover.handoverDate, locale)}</MetadataListItem>
+          <MetadataListItem label={t("handover.by")}>
+            {[handover.receivedByName, handover.receivedByRole].filter(Boolean).join(", ") || t("common.notRecorded")}
+          </MetadataListItem>
+          <MetadataListItem label={t("handover.warranty")}>
+            {handover.warrantyStart || handover.warrantyEnd
+              ? t("ui.dateRange", { from: formatDate(handover.warrantyStart, locale), to: formatDate(handover.warrantyEnd, locale) })
+              : t("common.notRecorded")}
           </MetadataListItem>
         </MetadataList>
         {handover.notes ? <Text color="secondary">{handover.notes}</Text> : null}
       </Panel>
       <Panel
-        title="After-sales"
+        title={t("handover.afterSales")}
         isRegion
         actions={
           data.mayRecord ? (
-            <ActionDialog label="Add a note" icon="add" size="sm" description="A call, a visit or a claim after the handover.">
-              <NoteForm action={addAfterSalesNoteAction.bind(null, projectId)} name="body" label="What happened" button="Add the note" />
+            <ActionDialog label={t("handover.addNote")} icon="add" size="sm" description={t("handover.addNoteDesc")}>
+              <NoteForm action={addAfterSalesNoteAction.bind(null, projectId)} name="body" label={t("handover.whatHappened")} button={t("handover.addNoteButton")} />
             </ActionDialog>
           ) : null
         }>
         {data.notes.length === 0 ? (
-          <Text color="secondary">Nothing noted since the handover.</Text>
+          <Text color="secondary">{t("handover.noNotes")}</Text>
         ) : (
           <RecordRows
-            label="After-sales notes"
+            label={t("handover.afterSales")}
             rows={data.notes.map((note) => ({
               id: note.id,
               title: <Text>{note.body}</Text>,
               detail: (
                 <Text type="supporting" color="secondary">
-                  {note.authorName}, {formatDateTime(note.at)}
+                  {note.authorName}, {formatDateTime(note.at, locale)}
                 </Text>
               ),
             }))}
           />
         )}
       </Panel>
-    </>
+    </Grid>
   );
 }

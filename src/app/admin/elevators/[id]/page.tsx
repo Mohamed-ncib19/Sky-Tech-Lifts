@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import { categoryLabel, elevatorTypeLabel } from "@/i18n/dictionaries";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { can } from "@/server/policy/can";
 import { getElevator } from "@/modules/projects";
@@ -15,26 +16,28 @@ import { PageTabs } from "@/ui/page-tabs";
 import { StatusBadge } from "@/ui/status-badge";
 import { RecordRows } from "@/ui/work-lists";
 import { EditProfileForm } from "./edit-profile-form";
-import { formatDate } from "@/ui/format";
+import { formatDate, formatMoney } from "@/ui/format";
 import { DocumentsPanel, MaterialsPanel } from "../../projects/panels";
 
-export const metadata: Metadata = { title: "Elevator" };
+export const generateMetadata = pageTitle("meta.elevator");
 
 const TABS = ["overview", "history", "documents", "materials"] as const;
 type TabKey = (typeof TABS)[number];
 
 // One elevator, seen across projects (P2-020 / P3-001): its technical profile,
-// who it belongs to, its maintenance history, its documents and its materials.
-// The edit form opens from a button and closes when saved.
+// where it is, its maintenance history, its documents and its materials. The
+// profile is edited in a drawer, beside the page it belongs to.
 export default async function ElevatorPage({ params, searchParams }: PageProps<"/admin/elevators/[id]">) {
-  const session = await requireArea("admin");
+  const [session, { locale, t }] = await Promise.all([requireArea("admin"), getTranslator()]);
   const { id } = await params;
   const { tab: requested } = await searchParams;
   const tab: TabKey = TABS.find((key) => key === requested) ?? "overview";
   const elevator = await orNotFound(getElevator(session.ctx, id));
   const seesMaterials = can(session.ctx, "inventory.manage") || can(session.ctx, "project.view_all") || can(session.ctx, "finance.view");
+  const seesMaintenance = can(session.ctx, "maintenance.request.review") || can(session.ctx, "maintenance.view_all");
   const mayEdit = can(session.ctx, "project.create");
   const base = `/admin/elevators/${elevator.id}`;
+  const none = t("common.notRecorded");
 
   const [maintenance, documents, materials] = await Promise.all([
     tab === "history" ? listElevatorMaintenance(session.ctx, id) : null,
@@ -42,133 +45,183 @@ export default async function ElevatorPage({ params, searchParams }: PageProps<"
     tab === "materials" && seesMaterials ? listMaterialsOf(session.ctx, { elevatorId: id }) : null,
   ]);
 
-  const capacity = [
-    elevator.capacityKg ? `${elevator.capacityKg} kg` : null,
-    elevator.capacityPassengers ? `${elevator.capacityPassengers} passengers` : null,
-  ]
-    .filter(Boolean)
-    .join(", ") || "—";
-
-  const speed = elevator.speedMps ? `${elevator.speedMps} m/s` : "—";
+  const capacity =
+    [
+      elevator.capacityKg ? t("elevator.kg", { value: elevator.capacityKg }) : null,
+      elevator.capacityPassengers ? t("elevator.passengers", { value: elevator.capacityPassengers }) : null,
+    ]
+      .filter(Boolean)
+      .join(", ") || none;
   const warranty =
     elevator.warrantyStart || elevator.warrantyEnd
-      ? `${formatDate(elevator.warrantyStart ?? undefined)} → ${formatDate(elevator.warrantyEnd ?? undefined)}`
-      : "—";
+      ? t("ui.dateRange", { from: formatDate(elevator.warrantyStart, locale), to: formatDate(elevator.warrantyEnd, locale) })
+      : none;
 
   const edit = mayEdit ? (
-    <ActionDialog label="Edit profile" icon="settings" size="sm" description="Save the change; it is recorded in the audit log.">
-      <EditProfileForm action={updateElevatorAction.bind(null, id)} elevator={elevator} />
+    <ActionDialog container="drawer" label={t("elevator.edit")} title={t("elevator.editTitle", { reference: elevator.reference })} variant="secondary">
+      <EditProfileForm action={updateElevatorAction.bind(null, id)} elevator={elevator} currency="TND" />
     </ActionDialog>
   ) : null;
 
   return (
-    <Page title={elevator.reference} crumbs={[{ label: "Elevators", href: "/admin/elevators" }]} actions={edit}>
-      <HStack gap={3} vAlign="center" wrap="wrap" role="group" aria-label="Elevator status">
-        <Text weight="semibold">{elevator.reference}</Text>
-        <StatusBadge status={elevator.status} />
-        {elevator.serialNumber && <Text color="secondary">Serial {elevator.serialNumber}</Text>}
-        {elevator.projectReference ? (
-          <Text color="secondary">
-            {elevator.projectName} ({elevator.projectReference})
-          </Text>
-        ) : null}
-      </HStack>
-
+    <Page
+      title={elevator.reference}
+      crumbs={[{ label: t("pages.elevators.title"), href: "/admin/elevators" }]}
+      actions={edit}
+      meta={
+        <>
+          <StatusBadge status={elevator.status} />
+          <Text color="secondary">{[elevator.customerName, elevator.buildingName].filter(Boolean).join(" · ")}</Text>
+          {elevator.projectId ? (
+            <Link href={`/admin/projects/${elevator.projectId}`}>
+              {elevator.projectName} ({elevator.projectReference})
+            </Link>
+          ) : null}
+        </>
+      }>
       <PageTabs
-        label="Parts of the elevator"
+        label={t("elevator.tabs")}
         value={tab}
         tabs={[
-          { value: "overview", label: "Overview", href: base },
-          { value: "history", label: "Maintenance history", href: `${base}?tab=history` },
-          { value: "documents", label: "Documents", href: `${base}?tab=documents` },
-          ...(seesMaterials ? [{ value: "materials", label: "Materials", href: `${base}?tab=materials` }] : []),
+          { value: "overview", label: t("nav.overview"), href: base },
+          { value: "history", label: t("elevator.history"), href: `${base}?tab=history` },
+          { value: "documents", label: t("ui.documents"), href: `${base}?tab=documents` },
+          ...(seesMaterials ? [{ value: "materials", label: t("col.materials"), href: `${base}?tab=materials` }] : []),
         ]}
       />
 
       {tab === "overview" ? (
-        <Grid columns={{ minWidth: 260, max: 2, repeat: "fit" }} gap={4}>
-          <Panel title="Technical profile" isRegion regionLabel="Technical profile">
+        <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={5} align="start">
+          <Panel title={t("elevator.profile")} isRegion>
             <MetadataList>
-              <MetadataListItem label="Type">{elevator.elevatorType ?? "—"}</MetadataListItem>
-              <MetadataListItem label="Manufacturer">{elevator.manufacturer ?? "—"}</MetadataListItem>
-              <MetadataListItem label="Model">{elevator.model ?? "—"}</MetadataListItem>
-              <MetadataListItem label="Serial number">{elevator.serialNumber ?? "—"}</MetadataListItem>
-              <MetadataListItem label="Capacity">{capacity}</MetadataListItem>
-              <MetadataListItem label="Floors served">{elevator.floorsServed ?? "—"}</MetadataListItem>
-              <MetadataListItem label="Speed">{speed}</MetadataListItem>
-              <MetadataListItem label="Installation date">{formatDate(elevator.installationDate) ?? "—"}</MetadataListItem>
-              <MetadataListItem label="Warranty">{warranty}</MetadataListItem>
-              <MetadataListItem label="Specifications">
-                {elevator.specifications.length === 0 ? "—" : null}
-                {elevator.specifications.map((spec: { name: string; value: string }) => (
-                  <Text key={spec.name} type="supporting" color="secondary">
-                    {spec.name}: {spec.value}
-                  </Text>
-                ))}
+              <MetadataListItem label={t("elevator.type")}>{elevatorTypeLabel(elevator.elevatorType, locale) ?? none}</MetadataListItem>
+              <MetadataListItem label={t("elevator.manufacturer")}>{elevator.manufacturer ?? none}</MetadataListItem>
+              <MetadataListItem label={t("elevator.model")}>{elevator.model ?? none}</MetadataListItem>
+              <MetadataListItem label={t("elevator.serial")}>{elevator.serialNumber ?? none}</MetadataListItem>
+              {elevator.unitPrice !== null || mayEdit ? (
+                <MetadataListItem label={t("elevator.price", { currency: "TND" })}>
+                  {elevator.unitPrice !== null ? formatMoney(elevator.unitPrice, "TND") : t("elevator.priceNotSet")}
+                </MetadataListItem>
+              ) : null}
+              <MetadataListItem label={t("project.elevators.capacity")}>{capacity}</MetadataListItem>
+              <MetadataListItem label={t("elevator.floorsServed")}>{elevator.floorsServed ?? none}</MetadataListItem>
+              <MetadataListItem label={t("elevator.speed")}>{elevator.speedMps ? t("elevator.mps", { value: elevator.speedMps }) : none}</MetadataListItem>
+              <MetadataListItem label={t("elevator.installedOn")}>{elevator.installationDate ? formatDate(elevator.installationDate, locale) : none}</MetadataListItem>
+              <MetadataListItem label={t("handover.warranty")}>{warranty}</MetadataListItem>
+              <MetadataListItem label={t("elevator.specifications")}>
+                {elevator.specifications.length === 0 ? (
+                  none
+                ) : (
+                  <VStack gap={0}>
+                    {elevator.specifications.map((spec: { name: string; value: string }) => (
+                      <Text key={spec.name}>
+                        {spec.name}: {spec.value}
+                      </Text>
+                    ))}
+                  </VStack>
+                )}
               </MetadataListItem>
             </MetadataList>
           </Panel>
 
-          <Panel title="Where it is" isRegion regionLabel="Where it is">
+          <Panel title={t("elevator.where")} isRegion>
             <MetadataList>
-              <MetadataListItem label="Customer">{elevator.customerName}</MetadataListItem>
-              <MetadataListItem label="Building">{elevator.buildingName}{elevator.buildingAddress ? `, ${elevator.buildingAddress}` : ""}</MetadataListItem>
-              <MetadataListItem label="Project">
+              <MetadataListItem label={t("col.customer")}>{elevator.customerName}</MetadataListItem>
+              <MetadataListItem label={t("col.buildings")}>
+                {elevator.buildingName}
+                {elevator.buildingAddress ? `, ${elevator.buildingAddress}` : ""}
+              </MetadataListItem>
+              <MetadataListItem label={t("col.project")}>
                 {elevator.projectId ? (
                   <Link href={`/admin/projects/${elevator.projectId}`}>{elevator.projectName}</Link>
                 ) : (
-                  <Text color="secondary">Not tied to a project</Text>
+                  <Text color="secondary">{t("elevator.noProject")}</Text>
                 )}
               </MetadataListItem>
-              <MetadataListItem label="Status">{elevator.status}</MetadataListItem>
+              <MetadataListItem label={t("col.status")}>
+                <StatusBadge status={elevator.status} />
+              </MetadataListItem>
             </MetadataList>
           </Panel>
         </Grid>
       ) : null}
 
       {tab === "history" ? (
-        <Panel title="Maintenance history" isRegion regionLabel="Maintenance history">
+        <Panel title={t("elevator.history")} isRegion>
           {maintenance === null ? null : maintenance.length === 0 ? (
-            <EmptyState compact title="No maintenance yet" description="Requests and visits for this elevator appear here once they exist." />
+            <EmptyState compact title={t("elevator.historyEmptyTitle")} description={t("elevator.historyEmptyDesc")} />
           ) : (
             <RecordRows
-              label="Maintenance history"
-              rows={maintenance.flatMap((request) =>
-                request.visits.length === 0
+              label={t("elevator.history")}
+              rows={maintenance.flatMap((request) => {
+                const href = seesMaintenance ? `/admin/maintenance/${request.id}` : undefined;
+                const category = categoryLabel(request.category, locale);
+                return request.visits.length === 0
                   ? [
                       {
                         id: `request-${request.id}`,
-                        title: <Text weight="semibold">{request.reference}</Text>,
+                        href,
+                        title: (
+                          <HStack gap={2} vAlign="center" wrap="wrap">
+                            <Text weight="semibold" className="font-condensed tabular-nums">
+                              {request.reference}
+                            </Text>
+                            <Text color="secondary">{category}</Text>
+                          </HStack>
+                        ),
                         detail: (
-                          <VStack gap={0}>
-                            <Text type="supporting" color="secondary">{request.category}</Text>
-                            <Text>{request.status}</Text>
-                            <Text type="supporting" color="secondary">Requested {formatDate(request.createdAt)}</Text>
-                            {request.preferredDate && <Text type="supporting" color="secondary">Wished for {formatDate(request.preferredDate)}</Text>}
+                          <VStack gap={1}>
+                            <HStack gap={2} vAlign="center" wrap="wrap">
+                              <StatusBadge status={`request.${request.status}`} />
+                              <Text type="supporting" color="secondary">
+                                {t("elevator.requestedOn", { date: formatDate(request.createdAt, locale) })}
+                                {request.preferredDate ? ` · ${t("portal.askedFor", { date: formatDate(request.preferredDate, locale) })}` : ""}
+                              </Text>
+                            </HStack>
                           </VStack>
                         ),
                       },
                     ]
                   : request.visits.map((visit) => ({
                       id: visit.id,
+                      href,
                       title: (
-                        <VStack gap={0}>
-                          <Text weight="semibold">{visit.reference}</Text>
-                          <Text type="supporting" color="secondary">{request.reference}</Text>
-                        </VStack>
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <Text weight="semibold" className="font-condensed tabular-nums">
+                            {visit.reference}
+                          </Text>
+                          <Text color="secondary">
+                            {request.reference} · {category}
+                          </Text>
+                        </HStack>
                       ),
                       detail: (
-                        <VStack gap={0}>
-                          <Text type="supporting" color="secondary">{visit.status}</Text>
-                          {visit.scheduledDate && <Text>Scheduled {formatDate(visit.scheduledDate)}</Text>}
-                          {visit.completedOn && <Text>Completed {formatDate(visit.completedOn)}</Text>}
-                          {visit.assigneeName && <Text>By {visit.assigneeName}</Text>}
-                          {visit.workPerformed && <Text>{visit.workPerformed}</Text>}
-                          {visit.recommendations && <Text type="supporting" color="secondary">{visit.recommendations}</Text>}
+                        <VStack gap={1}>
+                          <HStack gap={2} vAlign="center" wrap="wrap">
+                            <StatusBadge status={`visit.${visit.status}`} />
+                            <Text type="supporting" color="secondary">
+                              {[
+                                visit.completedOn
+                                  ? t("elevator.completedOn", { date: formatDate(visit.completedOn, locale) })
+                                  : visit.scheduledDate
+                                    ? t("elevator.scheduledOn", { date: formatDate(visit.scheduledDate, locale) })
+                                    : null,
+                                visit.assigneeName,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </Text>
+                          </HStack>
+                          {visit.workPerformed ? <Text>{visit.workPerformed}</Text> : null}
+                          {visit.recommendations ? (
+                            <Text type="supporting" color="secondary">
+                              {visit.recommendations}
+                            </Text>
+                          ) : null}
                         </VStack>
                       ),
-                    }))
-              )}
+                    }));
+              })}
             />
           )}
         </Panel>
@@ -182,3 +235,4 @@ export default async function ElevatorPage({ params, searchParams }: PageProps<"
     </Page>
   );
 }
+

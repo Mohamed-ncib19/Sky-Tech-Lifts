@@ -2,10 +2,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Area } from "@/domain/areas";
 import { getTranslator } from "@/i18n/server";
-import { getEmailPreference, setEmailNotifications } from "@/modules/identity";
+import { getEmailPreference, getWhatsappPreference, setEmailNotifications, setWhatsappNotifications } from "@/modules/identity";
 import { requireArea } from "@/modules/identity/session";
-import { emailDeliveryOn, listNotifications, markAllNotificationsRead, markNotificationRead } from "@/modules/notifications";
-import { EmailPreferenceForm } from "./email-preference-form";
+import { emailDeliveryOn, listNotifications, markAllNotificationsRead, markNotificationRead, whatsappDeliveryOn } from "@/modules/notifications";
+import { EmailPreferenceForm, WhatsappPreferenceForm } from "./email-preference-form";
 import type { FormState } from "./form-state";
 import { DataTable, TableRegion } from "./data-table";
 import { Button, Text, VStack } from "./ds";
@@ -21,6 +21,8 @@ export async function NotificationsView({ area }: { area: Area }) {
   const unread = notifications.filter((n) => !n.readAt).length;
   // Offered only when the server can send email.
   const emailPreference = emailDeliveryOn() ? await getEmailPreference(session.ctx) : null;
+  // Offered only when the server can send WhatsApp messages.
+  const whatsappPreference = whatsappDeliveryOn() ? await getWhatsappPreference(session.ctx) : null;
 
   async function open(id: string) {
     "use server";
@@ -34,7 +36,15 @@ export async function NotificationsView({ area }: { area: Area }) {
     const current = await requireArea(area);
     await setEmailNotifications(current.ctx, formData.get("email") === "on");
     revalidatePath(`/${area}/notifications`);
-    return { ok: locale === "fr" ? "Enregistré." : "Saved." };
+    return { ok: (await getTranslator()).t("ui.saved") };
+  }
+
+  async function saveWhatsapp(_previous: FormState, formData: FormData): Promise<FormState> {
+    "use server";
+    const current = await requireArea(area);
+    await setWhatsappNotifications(current.ctx, formData.get("whatsapp") === "on");
+    revalidatePath(`/${area}/notifications`);
+    return { ok: (await getTranslator()).t("ui.saved") };
   }
 
   async function markAll() {
@@ -73,7 +83,7 @@ export async function NotificationsView({ area }: { area: Area }) {
                   <VStack gap={0}>
                     <Text weight={n.readAt ? "normal" : "semibold"}>{n.title}</Text>
                     {n.body ? (
-                      <Text type="supporting" color="secondary">
+                      <Text type="supporting" color="secondary" className="whitespace-pre-line">
                         {n.body}
                       </Text>
                     ) : null}
@@ -96,6 +106,11 @@ export async function NotificationsView({ area }: { area: Area }) {
       {emailPreference ? (
         <Panel title={t("pages.notifications.email")} isRegion>
           <EmailPreferenceForm action={saveEmail} on={emailPreference.on} address={emailPreference.email} />
+        </Panel>
+      ) : null}
+      {whatsappPreference ? (
+        <Panel title={t("notif.whatsappTitle")} isRegion>
+          <WhatsappPreferenceForm action={saveWhatsapp} on={whatsappPreference.on} phone={whatsappPreference.phone} />
         </Panel>
       ) : null}
     </Page>

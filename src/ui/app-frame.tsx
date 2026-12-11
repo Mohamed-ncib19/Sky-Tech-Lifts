@@ -162,6 +162,7 @@ export function AppFrame({
 
   return (
     <AppShell
+      variant="wash"
       contentPadding={0}
       mobileNav={hasBottomBar ? false : { breakpoint: "md" }}
       topNav={
@@ -186,8 +187,8 @@ export function AppFrame({
             ) : undefined
           }
           endContent={
-            <div style={{ marginRight: 24 }}>
-              <HStack gap={10} hAlign="end" vAlign="center">
+            <HStack gap={2} hAlign="end" vAlign="center">
+              <LiveUpdates />
               {search && isPhone ? (
                 <CommandSearch search={search} pages={nav.map((item) => ({ href: item.href, label: item.label }))} create={create} isCompact />
               ) : null}
@@ -197,9 +198,8 @@ export function AppFrame({
                 initialItems={initialNotifications}
                 notificationsHref={notificationsHref}
               />
-              {hasBottomBar ? accountMenu : null}
+              {accountMenu}
             </HStack>
-            </div>
           }
         />
       }
@@ -234,12 +234,6 @@ export function AppFrame({
                     items={create.map((item) => ({ id: item.href, label: item.label, onClick: () => router.push(item.href) }))}
                   />
                 ) : undefined
-              }
-              footer={
-                <DropdownMenu
-                  button={{ label: userName, variant: "ghost", icon: <Avatar name={userName} size="sm" tooltip={false} /> }}
-                  items={accountItems}
-                />
               }>
               {sections.map((section) => (
                 <SideNavSection key={section.key} title={section.title} isHeaderHidden={!showTitles}>
@@ -253,7 +247,7 @@ export function AppFrame({
       <Layout
         padding={isPhone ? 4 : 6}
         contentWidth={1440}
-        content={<LayoutContent label="Page">{children}</LayoutContent>}
+        content={<LayoutContent label={t("ui.page")}>{children}</LayoutContent>}
         footer={
           hasBottomBar ? (
             <LayoutFooter label={areaLabel} role="navigation" hasDivider padding={0}>

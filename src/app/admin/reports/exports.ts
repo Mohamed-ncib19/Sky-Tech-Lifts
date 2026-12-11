@@ -1,3 +1,4 @@
+import { elevatorTypeLabel } from "@/i18n/dictionaries";
 import { listExpenses, listInvoices } from "@/modules/finance";
 import { listStock } from "@/modules/inventory";
 import { listElevators, listProjects } from "@/modules/projects";
@@ -50,7 +51,8 @@ export const EXPORTS: Record<string, Export> = {
     rows: async (ctx) =>
       (await listElevators(ctx)).map((elevator) => ({
         Reference: elevator.reference,
-        Type: elevator.elevatorType ?? "",
+        Type: elevatorTypeLabel(elevator.elevatorType, "en") ?? "",
+        "Serial number": elevator.serialNumber ?? "",
         Customer: elevator.customerName,
         Building: elevator.buildingName,
         Project: elevator.projectName ?? "",

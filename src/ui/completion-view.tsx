@@ -3,10 +3,12 @@ import type { ReactNode } from "react";
 import { approveCompletionAction, returnCompletionAction, submitCompletionAction } from "@/app/completion-actions";
 import type { Area } from "@/domain/areas";
 import type { getProjectCompletion } from "@/modules/completions";
+import { getTranslator } from "@/i18n/server";
+import type { TranslationKey } from "@/i18n/dictionaries";
 import { CompletionForm, EvidencePhoto, ReturnCompletionForm } from "./completion-forms";
 import { Banner, Grid, HStack, Link, MetadataList, MetadataListItem, Text, VStack } from "./ds";
 import { ButtonForm } from "./fields";
-import { formatDate } from "./format";
+import { formatDate, formatDateTime } from "./format";
 import { Panel } from "./kpi";
 import { Page } from "./shell";
 import { StatusBadge } from "./status-badge";
@@ -14,52 +16,46 @@ import { StatusBadge } from "./status-badge";
 type View = Awaited<ReturnType<typeof getProjectCompletion>>;
 type Submission = View["submissions"][number];
 
-const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const decision = (value: string) => `cv.decision.${value}` as TranslationKey;
 
-const DECISION_LABEL: Record<string, string> = {
-  approved: "Approved",
-  rejected: "Rejected",
-  more_photos_requested: "More photos requested",
-  corrections_requested: "Corrections requested",
-};
-
-function SubmissionPanel({ submission }: { submission: Submission }) {
+async function SubmissionPanel({ submission }: { submission: Submission }) {
+  const { locale, t } = await getTranslator();
   const { review } = submission;
   return (
-    <Panel title={`Submission no. ${submission.submissionNo}`} isRegion>
+    <Panel title={t("cv.submissionNo", { n: submission.submissionNo })} isRegion>
       <HStack gap={2} vAlign="center" wrap="wrap">
         <StatusBadge status={`completion.${submission.status}`} />
         {review ? (
           <Text color="secondary">
-            {DECISION_LABEL[review.decision]} by {review.reviewerName} on {dateTime.format(review.at)}
+            {t("cv.decidedBy", { decision: t(decision(review.decision)), name: review.reviewerName, date: formatDateTime(review.at, locale) })}
           </Text>
         ) : null}
       </HStack>
       {review?.reason ? (
         <Banner
           status={review.decision === "approved" ? "info" : "warning"}
-          title={review.decision === "approved" ? "Reviewer's comment" : "Reason given by the reviewer"}
+          title={review.decision === "approved" ? t("cv.reviewerComment") : t("cv.reviewerReason")}
           description={review.reason}
         />
       ) : null}
 
       <MetadataList columns={2}>
-        <MetadataListItem label="Submitted by">{submission.submittedByName}</MetadataListItem>
-        <MetadataListItem label="Submitted on">{dateTime.format(submission.submittedAt)}</MetadataListItem>
-        <MetadataListItem label="Completion date">{formatDate(submission.completionDate)}</MetadataListItem>
-        <MetadataListItem label="Required photos">{submission.requiredCategories.join(", ") || "None"}</MetadataListItem>
+        <MetadataListItem label={t("cv.submittedBy")}>{submission.submittedByName}</MetadataListItem>
+        <MetadataListItem label={t("cv.submittedOn")}>{formatDateTime(submission.submittedAt, locale)}</MetadataListItem>
+        <MetadataListItem label={t("cmp.date")}>{formatDate(submission.completionDate, locale)}</MetadataListItem>
+        <MetadataListItem label={t("cv.requiredPhotos")}>{submission.requiredCategories.join(", ") || t("common.none")}</MetadataListItem>
       </MetadataList>
       <VStack gap={1}>
-        <Text weight="semibold">Completion description</Text>
+        <Text weight="semibold">{t("cmp.description")}</Text>
         <Text textWrap="pretty">{submission.description}</Text>
       </VStack>
       <VStack gap={1}>
-        <Text weight="semibold">Technical observations</Text>
+        <Text weight="semibold">{t("cmp.observations")}</Text>
         <Text textWrap="pretty">{submission.technicalObservations}</Text>
       </VStack>
 
       <VStack gap={2}>
-        <Text weight="semibold">Photos ({submission.photos.length})</Text>
+        <Text weight="semibold">{t("cv.photosCount", { count: submission.photos.length })}</Text>
         <Grid columns={{ minWidth: 140, repeat: "fill" }} gap={4} align="start">
           {submission.photos.map((photo) => (
             <EvidencePhoto
@@ -73,7 +69,7 @@ function SubmissionPanel({ submission }: { submission: Submission }) {
       </VStack>
       {submission.documents.length > 0 ? (
         <VStack gap={1}>
-          <Text weight="semibold">Supporting documents</Text>
+          <Text weight="semibold">{t("cmp.documents")}</Text>
           {submission.documents.map((document) => (
             <Link key={document.fileId} href={`/api/files/${document.fileId}`} isExternalLink>
               {document.title}
@@ -88,7 +84,8 @@ function SubmissionPanel({ submission }: { submission: Submission }) {
 // The final completion of one project, the same in the administration and the
 // field area. What the viewer may do (submit, review) is decided by the
 // completions module, not by the area.
-export function CompletionView({ view, area, children }: { view: View; area: Area; children?: ReactNode }) {
+export async function CompletionView({ view, area, children }: { view: View; area: Area; children?: ReactNode }) {
+  const { t } = await getTranslator();
   const { project, submissions } = view;
   const [latest] = submissions;
   const pending = submissions.find((submission) => submission.status === "pending_review");
@@ -99,18 +96,22 @@ export function CompletionView({ view, area, children }: { view: View; area: Are
 
   return (
     <Page
-      title="Final completion"
+      title={t("cv.title")}
       crumbs={[
-        { label: "Projects", href: `/${area}/projects` },
+        { label: t("nav.projects"), href: `/${area}/projects` },
         { label: project.name, href: `/${area}/projects/${project.id}` },
-      ]}>
-      <HStack gap={3} vAlign="center" wrap="wrap" role="group" aria-label="Project status">
-        <Text weight="semibold">{project.reference}</Text>
-        <StatusBadge status={project.status} />
-      </HStack>
+      ]}
+      meta={
+        <>
+          <StatusBadge status={project.status} />
+          <Text color="secondary" className="font-condensed tabular-nums">
+            {project.reference}
+          </Text>
+        </>
+      }>
 
       {view.canSubmit && open && view.blockers.length > 0 ? (
-        <Panel title="Before you can submit">
+        <Panel title={t("cv.beforeSubmit")}>
           <Text>{view.blockers[0]}</Text>
           {view.openRequiredTasks.map((task) => (
             <Link key={task.id} href={`/${area}/tasks/${task.id}`}>
@@ -121,11 +122,11 @@ export function CompletionView({ view, area, children }: { view: View; area: Are
       ) : null}
 
       {canFill ? (
-        <Panel title={previous ? `Submit again (submission no. ${previous.submissionNo + 1})` : "Submit final completion"}>
+        <Panel title={previous ? t("cv.submitAgain", { n: previous.submissionNo + 1 }) : t("cmp.submit")}>
           {previous?.review?.reason ? (
             <Banner
               status="warning"
-              title={`Submission no. ${previous.submissionNo} was returned: ${DECISION_LABEL[previous.review.decision]}`}
+              title={t("cv.returned", { n: previous.submissionNo, decision: t(decision(previous.review.decision)) })}
               description={previous.review.reason}
             />
           ) : null}
@@ -147,21 +148,18 @@ export function CompletionView({ view, area, children }: { view: View; area: Are
       ) : null}
 
       {pending?.canReview ? (
-        <Panel title="Your decision">
-          <Text color="secondary">
-            Approving completes the project and puts the elevators being installed into service. Any other decision returns
-            the project to the chief with your reason.
-          </Text>
+        <Panel title={t("cv.yourDecision")}>
+          <Text color="secondary">{t("cv.decisionNote")}</Text>
           <ButtonForm
             action={approveCompletionAction.bind(null, project.id, pending.id)}
-            label="Approve completion"
+            label={t("cv.approve")}
             variant="primary"
             size="lg"
           />
           <HStack>
             <ActionDialog
-              label="Return to the chief"
-              description="Say what is missing or wrong. The project goes back to active and the chief submits again.">
+              label={t("cmp.returnButton")}
+              description={t("cv.returnDesc")}>
               <ReturnCompletionForm action={returnCompletionAction.bind(null, project.id, pending.id)} />
             </ActionDialog>
           </HStack>
@@ -169,13 +167,10 @@ export function CompletionView({ view, area, children }: { view: View; area: Are
       ) : null}
 
       {submissions.length === 0 && !view.canSubmit ? (
-        <Text color="secondary">
-          No final completion has been submitted yet. The chief of the project submits it with photos when the installation
-          is finished.
-        </Text>
+        <Text color="secondary">{t("cv.none")}</Text>
       ) : null}
       {pending && !pending.canReview ? (
-        <Banner status="info" title="Waiting for an administrator's decision" description="You are notified as soon as it is reviewed." />
+        <Banner status="info" title={t("cv.waiting")} description={t("cv.waitingDesc")} />
       ) : null}
 
       {submissions.map((submission) => (

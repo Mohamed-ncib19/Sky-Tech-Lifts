@@ -1,23 +1,24 @@
-import type { Metadata } from "next";
+import { elevatorTypeLabel } from "@/i18n/dictionaries";
 import { notFound } from "next/navigation";
 import { getProjectCompletion } from "@/modules/completions";
 import { requireArea } from "@/modules/identity/session";
 import { getProject } from "@/modules/projects";
 import { listProjectTasks } from "@/modules/tasks";
 import { AppError } from "@/server/errors";
-import { Banner, Button, HStack, MetadataList, MetadataListItem, Text } from "@/ui/ds";
+import { Banner, Button, MetadataList, MetadataListItem, Text } from "@/ui/ds";
 import { formatDate } from "@/ui/format";
 import { Panel } from "@/ui/kpi";
 import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { TaskProgress } from "@/ui/task-progress";
 import { DueToken, RecordRows, TaskRows } from "@/ui/work-lists";
+import { getTranslator, pageTitle } from "@/i18n/server";
 
-export const metadata: Metadata = { title: "Project" };
+export const generateMetadata = pageTitle("meta.project");
 
 // A project as its team sees it: what it needs next, the work to do, the site. No money.
 export default async function FieldProjectPage({ params }: PageProps<"/field/projects/[id]">) {
-  const session = await requireArea("field");
+  const [session, { locale, t }] = await Promise.all([requireArea("field"), getTranslator()]);
   const { id } = await params;
   const [project, tasks, completion] = await Promise.all([
     getProject(session.ctx, id),
@@ -37,40 +38,46 @@ export default async function FieldProjectPage({ params }: PageProps<"/field/pro
   const wasReturned = project.status === "active" && lastReview && lastReview.decision !== "approved";
 
   return (
-    <Page title={project.name} crumbs={[{ label: "Projects", href: "/field/projects" }]}>
-      <HStack gap={3} vAlign="center" wrap="wrap" role="group" aria-label="Project status">
-        <Text weight="semibold">{project.reference}</Text>
-        <StatusBadge status={project.status} />
-        {project.status === "completed" ? null : <DueToken date={project.expectedEndDate} overdue={project.delayed} />}
-      </HStack>
-      <TaskProgress label="Tasks completed" completed={completed.length} total={tasks.length} />
+    <Page
+      title={project.name}
+      crumbs={[{ label: t("nav.projects"), href: "/field/projects" }]}
+      meta={
+        <>
+          <StatusBadge status={project.status} />
+          {project.status === "completed" ? null : <DueToken date={project.expectedEndDate} overdue={project.delayed} />}
+          <Text color="secondary" className="font-condensed tabular-nums">
+            {project.reference}
+          </Text>
+        </>
+      }>
+      <TaskProgress label={t("project.tasksDone")} completed={completed.length} total={tasks.length} />
 
       {project.status === "completed" ? (
         <Banner
           status="success"
-          title="The completion was approved"
-          description="The report and the photos stay available."
-          endContent={<Button label="Open final completion" href={completionHref} variant="secondary" size="sm" />}
+          title={t("fp.approvedTitle")}
+          description={t("fp.approvedDesc")}
+          endContent={<Button label={t("fp.open")} href={completionHref} variant="secondary" size="sm" />}
         />
       ) : project.status === "pending_final_approval" ? (
         <Banner
           status="info"
-          title="The completion report is with an administrator"
-          description="You are told as soon as a decision is taken."
-          endContent={<Button label="Open final completion" href={completionHref} variant="secondary" size="sm" />}
+          title={t("fp.pendingTitle")}
+          description={t("fp.pendingDesc")}
+          endContent={<Button label={t("fp.open")} href={completionHref} variant="secondary" size="sm" />}
         />
       ) : mayStartCompletion ? (
         <Banner
           status={wasReturned ? "warning" : "info"}
-          title={wasReturned ? "The final completion was returned to you" : readyToSubmit ? "Ready for final completion" : "Final completion"}
+          title={wasReturned ? t("fp.returned") : readyToSubmit ? t("fp.ready") : t("cv.title")}
           description={
             wasReturned
               ? (lastReview?.reason ?? undefined)
-              : (completion.blockers[0] ?? "When the installation is finished, send the completion report with photos.")
+              : (completion.blockers[0] ?? t("fp.whenFinished"))
           }
           endContent={
             <Button
-              label={readyToSubmit || wasReturned ? "Submit final completion" : "Open final completion"}
+              label={readyToSubmit || wasReturned ? t("cmp.submit") : t("fp.open")}
               href={completionHref}
               variant={readyToSubmit ? "primary" : "secondary"}
               size="sm"
@@ -79,44 +86,56 @@ export default async function FieldProjectPage({ params }: PageProps<"/field/pro
         />
       ) : null}
 
-      <Panel title={`Tasks to do (${open.length})`} isRegion regionLabel="Tasks">
-        {open.length === 0 ? (
-          <Text color="secondary">{tasks.length === 0 ? "No tasks on this project yet." : "Every task of this project is completed."}</Text>
-        ) : (
-          <TaskRows label="Tasks of this project" tasks={open} area="field" showProject={false} showAssignee />
-        )}
-      </Panel>
-
-      {completed.length > 0 ? (
-        <Panel title={`Completed (${completed.length})`} isRegion regionLabel="Completed tasks">
-          <TaskRows label="Completed tasks of this project" tasks={completed} area="field" showProject={false} showAssignee />
-        </Panel>
-      ) : null}
-
-      <Panel title="Site">
-        <MetadataList>
-          <MetadataListItem label="Customer">{project.customer.name}</MetadataListItem>
-          <MetadataListItem label="Building">{site ? `${project.building.name}, ${site}` : project.building.name}</MetadataListItem>
-          <MetadataListItem label="Stage">{project.stage.label}</MetadataListItem>
-          <MetadataListItem label="Expected completion">{formatDate(project.expectedEndDate)}</MetadataListItem>
-        </MetadataList>
-      </Panel>
-
-      <Panel title="Elevators" isRegion>
+      {/* What is installed comes before the work: each elevator's type decides how. */}
+      <Panel title={t("fp.toInstall")} subtitle={t("fp.toInstallHint")} isRegion regionLabel={t("nav.elevators")}>
         {project.elevators.length === 0 ? (
-          <Text color="secondary">No elevators recorded yet.</Text>
+          <Text color="secondary">{t("fp.noElevators")}</Text>
         ) : (
           <RecordRows
-            label="Elevators of this project"
+            label={t("fp.elevatorsLabel")}
             rows={project.elevators.map((elevator) => ({
               id: elevator.id,
-              title: elevator.reference,
-              detail: [elevator.elevatorType, elevator.manufacturer, elevator.model].filter(Boolean).join(", ") || undefined,
+              title: elevatorTypeLabel(elevator.elevatorType, locale) ?? t("elevator.typeNotSet"),
+              detail: (
+                <Text type="supporting" color="secondary">
+                  {[
+                    elevator.reference,
+                    elevator.serialNumber ? t("fp.serial", { serial: elevator.serialNumber }) : t("fp.serialMissing"),
+                    [elevator.manufacturer, elevator.model].filter(Boolean).join(" "),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              ),
               end: <StatusBadge status={elevator.status} />,
             }))}
           />
         )}
       </Panel>
+
+      <Panel title={t("fp.toDo", { count: open.length })} isRegion regionLabel={t("nav.tasks")}>
+        {open.length === 0 ? (
+          <Text color="secondary">{tasks.length === 0 ? t("fp.noTasks") : t("fp.allDone")}</Text>
+        ) : (
+          <TaskRows label={t("fp.tasksLabel")} tasks={open} area="field" showProject={false} showAssignee />
+        )}
+      </Panel>
+
+      {completed.length > 0 ? (
+        <Panel title={t("fp.completed", { count: completed.length })} isRegion regionLabel={t("fp.completedLabel")}>
+          <TaskRows label={t("fp.completedLabel")} tasks={completed} area="field" showProject={false} showAssignee />
+        </Panel>
+      ) : null}
+
+      <Panel title={t("fp.site")} isRegion>
+        <MetadataList>
+          <MetadataListItem label={t("col.customer")}>{project.customer.name}</MetadataListItem>
+          <MetadataListItem label={t("rec.building")}>{site ? `${project.building.name}, ${site}` : project.building.name}</MetadataListItem>
+          <MetadataListItem label={t("stage.stage")}>{project.stage.label}</MetadataListItem>
+          <MetadataListItem label={t("rec.expectedEnd")}>{formatDate(project.expectedEndDate, locale)}</MetadataListItem>
+        </MetadataList>
+      </Panel>
+
     </Page>
   );
 }

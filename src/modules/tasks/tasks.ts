@@ -12,6 +12,7 @@ import { registerFileAccessRule, storeFile } from "@/modules/files";
 import { findAssignableUser, listActiveUserIdsWithPermission } from "@/modules/identity";
 import { notify } from "@/modules/notifications";
 import {
+  advanceProjectStageIn,
   findProjectElevator,
   findVisibleProject,
   listProjectManagerIds,
@@ -24,6 +25,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors"
 import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
+import { ensureStepTaskIn } from "./steps";
 
 // Project tasks (docs/ARCHITECTURE.md §5.3). The rules of the workflow live in
 // the pure state machine (src/domain/task-state.ts); this file loads the task,
@@ -203,6 +205,11 @@ async function transition(ctx: AccessContext, taskIdValue: string, action: TaskA
       include: { project: { select: { id: true, name: true, reference: true } } },
     });
     if (!task) throw new NotFoundError();
+    // A step task is approved by those who move projects (the owner and the
+    // administrators): its approval moves the project to the next step.
+    if (action === "approve" && task.stageId && !can(ctx, "project.create")) {
+      throw new ForbiddenError("Only the owner can approve a project step.");
+    }
 
     const actor: TaskActor = { isAssignee: task.assigneeId === ctx.userId, ...(await rightsOn(tx, ctx, task.projectId)) };
     const result = nextTaskState(
@@ -270,7 +277,18 @@ async function transition(ctx: AccessContext, taskIdValue: string, action: TaskA
       projectId: task.projectId,
       changes: { reference: task.reference, from: task.status, to: result.status, ...(action === "assign" ? { assigneeId: input.assigneeId } : {}) },
     });
-    return updated;
+
+    // An approved step: the project goes to the next step, and that step's
+    // task goes to the project chief, in the same transaction.
+    let movedTo: { id: string; key: string; label: string; toChief: boolean } | null = null;
+    if (action === "approve" && task.stageId) {
+      const next = await advanceProjectStageIn(tx, ctx.userId, task.projectId, task.stageId, `Step approved: ${task.reference}`);
+      if (next) {
+        const stepTask = await ensureStepTaskIn(tx, ctx.userId, task.projectId);
+        movedTo = { ...next, toChief: Boolean(stepTask?.assigneeId) };
+      }
+    }
+    return { ...updated, movedTo };
   });
 }
 
@@ -411,6 +429,8 @@ function toRow(task: Prisma.TaskGetPayload<{ include: typeof listRow }>) {
     projectId: task.project.id,
     projectName: task.project.name,
     assigneeName: fullName(task.assignee),
+    // The project step the task carries, if any.
+    stageId: task.stageId,
   };
 }
 

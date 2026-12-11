@@ -2,6 +2,259 @@
 
 Newest first. Only verified changes are listed, unless an entry says "not verified".
 
+## 2026-12-11 — Services, project chief at creation, hand-over to maintenance, visit calendar
+
+- Each person works in a service: montage, maintenance or repair (`src/domain/services.ts`). A montage person may also have a trade: electrical or mechanical.
+  - Migration `20261211160000_employee_services` adds `employee_profiles.service` and `employee_profiles.specialty`, with CHECK constraints (a trade only in montage). Existing chiefs get the service of their chief role. It also gives the maintenance chief role `task.execute`, which is now in its defaults too.
+  - Rules, in the identity module: a chief role sets the service; a different service is refused, and so is a second chief role of another service.
+  - The forms "Add a person" and "Roles and service" ask for the service of a chief or technician, and the trade of a project chief. The module keeps both optional, so existing callers and tests are unchanged.
+  - The people list and the person's page show the service and trade.
+- New project: the form requires the project chief, listed with their trade. `createProject` takes an optional `chiefId`, accepts only an active project chief, and names them chief in the same transaction (notification and audit). The task of the first step then goes to them.
+- End of the montage: when a project reaches its last step ("maintenance"), by approval or by a manual move, the maintenance chief takes over (`ensureStepTaskIn` and `handOverProjectIn`). That is the default maintenance chief, or the only one there is.
+  - The montage chief's assignment ends, with the reason recorded.
+  - The maintenance chief becomes chief of the project and gets the step's task.
+  - With no maintenance chief, the montage chief keeps the project.
+  - The tasks module now depends on maintenance (registry).
+- `/admin/calendar` ("Calendar", Service group, for people who follow maintenance) shows every maintenance and repair visit of a month on its booked day.
+  - Colour and words show the kind of work.
+  - Navigation: previous and next month, this month, and a kind filter.
+  - Each visit links to its request.
+  - On phones it is a list of days.
+  - `listVisitCalendar`: the administration sees every visit; a chief or technician sees only their own.
+
+Checked: type check; lint (0 errors, the same 8 warnings); unit tests (167, six of them new for the service rules). On a scratch copy of the demo database (dropped afterwards):
+- the migration and its backfill;
+- refusals of wrong service, trade and chief;
+- creation with a chief, and the first step's task given to them;
+- approval of step 7 handing the project and the step-8 task to the maintenance chief, who could start it;
+- the hand-over not repeating;
+- the calendar and its scopes.
+
+The migration is applied to the demo database. Screenshots: the calendar at 1440 px (light) and 390 px (dark), and the people, person, add-person and new-project pages.
+Not checked: submitting the forms in the browser on the demo database (nothing changed there); French on screen.
+
+Fix, same day: after a dev-server restart, pages failed with "module factory is not available". The technician app's service worker (`public/sw.js`) is registered from `/field` and controls the whole site. It served `/_next/static` files from its cache first, so it mixed files from an older build with the running one.
+- It now fetches them from the network first and uses the stored copy only when offline. Version v2 deletes the v1 caches.
+- It is registered only in production builds. In development, opening `/field` removes any registered worker and its caches.
+
+Checked in a browser: with the old worker registered by hand, signing in as the technician removed it and its caches, and the field page reloaded without errors. Type check and lint pass. Offline behaviour of a production build: not checked.
+
+## 2026-12-11 — Public website
+
+- `/` shows the public website from the Figma file "sky-tech" (Desktop - 2) to visitors who are not signed in. Signed-in users still go to their own area, as before.
+- Sections: header (logo, anchors, "Client sign-in" → /login, "Request a quote"), hero with three figures, three service cards, safety, lift models with Passenger / Panoramic / Freight tabs, and the quote request with contact details. English and French (`src/i18n/messages/site.ts`).
+- Look:
+  - its own stylesheet and palette (`src/app/_site/site.module.css`) and fonts (Afacad Flux, Instrument Sans, Source Code Pro, for this page only);
+  - images and icons downloaded from Figma into `public/site/`;
+  - the design's icon-font symbols drawn with lucide icons;
+  - stacks to one column on tablets and phones; the three hero figures stay side by side on phones.
+- Motion (all of it off under "reduce motion"):
+  - on load, a pair of brushed stainless landing doors (centre seam, kick plate) part over the hero photo as real lift doors do — short pause, slow start, soft stop — while the view settles and the headline rises into place;
+  - service cards, section headings and the quote form rise in as they come into view (GSAP ScrollTrigger, `src/app/_site/motion.tsx`);
+  - model cards settle in when a filter tab is picked;
+  - the form's reply message fades in.
+- The quote form works. The new `website` module (no tables, depends on notifications) checks the request, then notifies everyone who may manage customers (owner, administrators) in the application, and by email for those who chose it. The action is public: five requests per address per 15 minutes, plus a hidden field that robots fill. It is listed in `tests/unit/entry-points.test.ts`.
+
+Checked: type check; lint (0 errors); unit tests (161). In a browser as a visitor: the page at 1440 px against the Figma render, and at 390 px; the model tabs; the form round trip (thank-you message, through the robot path, nothing stored). On a scratch copy of the demo database (dropped afterwards), the request notifies the owner and administrator only, and refuses invalid input.
+Not checked: sending a real request on the demo database; email delivery; French on screen.
+To confirm: the figures (99.94 %, < 45 min, 1,420+), the model data, and the contact details (Brussels address, +32 phone, projects@skytechlift.com) are the design's text, not company data.
+
+
+- Each project step is carried by a step task. Migration `20261211140000_step_tasks` adds `tasks.stage_id`.
+- The step task goes to the project chief. It waits unassigned when the project has no chief, and goes to the chief named later.
+- The chief completes it, and the owner approves it. Only those who may move projects can approve a step: the owner and the administrators. A project manager cannot, and neither can the chief.
+- The approval moves the project to the next step in the same transaction:
+  - a line in the stage history ("Step approved: TSK-…") and an audit entry;
+  - the next step's task, given to the chief, who is notified;
+  - reaching "Début de l'entretien mensuel" opens the maintenance contract, as a move by hand does;
+  - the last step's approval moves nothing.
+- A step task is also opened when a project is created, when it is moved by hand, and when a chief is added.
+- The project's stage table shows each step's task (reference, holder, status).
+- `scripts/open-step-tasks.ts` opens the step task of open projects that have none. It was run on the demo database: TSK-2026-0012 to 0014.
+
+Checked: type check; lint (0 errors); unit tests (161). On a scratch copy of the demo database (dropped afterwards), with the real module functions, 13 checks passed:
+- the chief gets the task;
+- the chief cannot approve it;
+- the owner's approval moves the project to step 2 and gives step 2 to the chief, who is notified;
+- a project without a chief keeps the task until a chief is named;
+- the last step stays put;
+- a completed project gets no step task.
+
+In a browser (viewing only): the project page, and the chief's field home on a phone.
+Not checked: integration and e2e tests (they reset the demo database); approving through the browser screen.
+
+
+- Projects now go through the company's eight steps, each with a description:
+  1. Signature du contrat
+  2. Relevé de gaine
+  3. Livraison de l'ascenseur
+  4. Montage mécanique
+  5. Calfeutrement des portes
+  6. Montage électrique
+  7. Réception provisoire
+  8. Début de l'entretien mensuel
+- Migration `20261211120000_project_steps`:
+  - adds `project_stages.description`;
+  - turns four stages into steps under their keys (`contract_signed`, `delivery`, `installation`, `testing_commissioning`, `maintenance`), so "maintenance" still opens the maintenance contract;
+  - adds `shaft_survey`, `door_sealing` and `electrical_installation`;
+  - switches the six other stages off. Nothing is deleted, and the history still names them.
+- Each project in a switched-off stage moves to the matching step, with a stage-history line saying so:
+  - initial request and quotation → step 1;
+  - technical study → step 2;
+  - procurement and manufacturing → step 3;
+  - final handover → step 7.
+- Migration `20261211121000_project_steps_order` puts the switched-off stages after the eight steps in Settings.
+- The project Overview shows a "Project stages" table (No., Step with its status, Description, Date). The date is the last time the project entered the step; "… / … / …" means no date.
+- Integration tests keep their own fixed list of the eleven old stages, which they reset before each file (`tests/helpers/db.ts`).
+
+Checked: type check; lint (0 errors); unit tests (161); a dry run of the migration inside a rolled-back transaction, then applied to the demo database. In a browser (viewing only): two project pages (light and dark), Settings → Project stages, /admin and /admin/projects.
+Not checked: integration and e2e tests (they reset the demo database); several e2e tests type in the old English stage names; moving a project between steps by hand.
+Known, older: the stage settings buttons read "Edit {name}".
+
+
+- Projects, Elevators, Maintenance, Finance and Inventory have a subtitle under their title. The active quick filter is a filled blue pill.
+- Tables show a coloured tile beside each record:
+  - projects: red when late, plus a new Progress column (tasks done, %);
+  - elevators: by status;
+  - maintenance requests: by urgency;
+  - stock items: red when low.
+- Finance: the four totals use the round-icon cards, and Collected shows its change on last month. The Invoices tab opens with a "Revenue overview" line (money collected per month, last 12 months) beside "Recent invoices" (latest 5).
+- The project Overview tab is laid out in two columns:
+  - left: "Project overview" (elevators, start, due date, contract value, task progress ring) and the stages as a checklist (done / in progress / pending), with stage history and "Move to another stage" kept;
+  - right: Team (rows, with Remove kept), the latest 4 documents with "View all", and Details.
+  - Other tabs keep the stage stepper.
+- No data or rule changed. Documents are now also read on the Overview tab, through the documents module.
+
+Checked: type check; lint (0 errors); unit tests (161); in a browser on the demo database (viewing only), at 1440 px: the six pages in light, and the project page, Finance and Projects in dark. Projects was also checked at 1920 px.
+Not checked: the French texts on screen; phone widths for these pages.
+Not done (nothing to show): building photos, the "…" row menus of the mockup.
+
+
+Checked: type check; lint (0 errors); unit tests (161); in a browser on the demo database (viewing only): /admin in light and dark at 1440 px, /admin/projects and /admin/finance, the field home on a 390 px phone.
+Not checked: every other page under the new card look; the French texts on screen.
+
+### Changed
+- Theme (every page): a blue-grey page ground; cards without hairline, with a soft shadow and 14 px corners; the navy rail as a gradient; the current page in the rail as a filled blue pill; the top bar on the page ground. `src/themes/elev/elevTheme.ts`, rebuilt with `pnpm theme:build`.
+- The account menu (avatar and name) is in the top bar on every screen; it left the bottom of the rail.
+- Overview laid out like the mockup on one screen: four headline cards (active projects, total elevators, completed projects, pending payments; others for roles that cannot see these); project progress | ongoing projects | upcoming tasks; financial overview (collected over 6 months) | needs your attention | recent activity. The maintenance pipeline, receivables by lateness, team workload, fleet health and projects by stage left the Overview; they are in the Projects, Maintenance, Finance and Fleet tabs. Stock below minimum still shows on the Overview when there is some.
+- Headline cards: the icon on a solid colour disc, the figure above its label, the change as a chip in the corner, a smooth sparkline in the card's colour.
+- Ongoing projects: a coloured tile, the progress bar with its percentage, where the project stands as a pill. Upcoming tasks as a timeline. Recent activity says how long ago. Greeting: "Welcome back, {name}!".
+- Measured charts scale to their box before the browser measures them (no clipped first paint).
+- The Overview fits one screen without scrolling (checked at 1440 × 900 and 1920 × 1080): the views (Overview, Projects, Maintenance, Finance, Fleet and team) sit beside the title; shorter headline cards (the note and the sparkline on one line); the donut's legend beside it; compact rows (ongoing projects: name, place and due date, bar; tasks: one line under the title); three items in "Needs your attention" and in recent activity, each line cut with "…" (the full text is on the page it opens); the financial chart 130 px high with its two figures beside it.
+- Month charts with an even number of months no longer print the last two labels on top of each other.
+
+### Not done (from the mockup)
+- Building photos on project rows: projects have no cover photo; a coloured tile stands in.
+- The "Innovation in Vertical Mobility" picture card, the logo artwork and the picture in the rail: marketing images, no such content or asset in the product.
+
+## 2026-12-10 — Statistics dashboard with drill-down
+
+Checked: type check; lint (0 errors); unit tests (161); in a browser, on the demo database, viewing only: each of the five tabs for 2026, the Projects tab for 2025 (empty year), no console errors; the lists opened from the charts: maintenance by kind and year, maintenance by month, elevators by type, late projects, open projects at a stage.
+Not checked: the French texts on screen; dark mode and phone widths of the new tabs; clicking every single chart mark (the links were checked by opening their addresses); the integration and end-to-end tests (not run: they use the demo database).
+
+### Added
+- `/admin` has tabs: Overview (the former board), Projects, Maintenance, Finance, Fleet and team. Each tab is offered only to someone allowed to read it; Projects, Maintenance and Finance show a chosen year (this year and the four before).
+- Projects: started and completed per month, projects by state, open projects by stage, elevators sold by type and by maker, the late projects and those without a chief.
+- Maintenance: faults and planned visits per month (each month opens its requests), requests by kind, new requests per week over 12 weeks, the pipeline and urgency, the elevators with the most faults.
+- Finance: invoiced, collected, expenses and net per month; receivables by lateness; top customers; who owes most; expenses by category; quotes by outcome; customer counts.
+- Fleet and team: elevators by state, type and customer, availability, every state from order to service, team workload, team members, stock below minimum.
+- Lists accept the dashboard's filters and say so in a banner with "Show all": maintenance by kind (`category`), elevators by type (`type`), projects by stage (`stage`), open only (`open=1`), late only (`late=1`).
+
+### Changed
+- Fleet figures are counted in the database (`getFleetFigures`) instead of from a list capped at 200 elevators.
+
+## 2026-12-08 — Maintenance and repair chiefs, monthly maintenance
+
+Checked: type check; lint (0 errors); unit tests (161, with new ones for the monthly visit day and the chief roles); the migration applied to `elev_dev` and `elev_test`, the new roles synced to both; in a browser, on a copy of the demo database (dropped afterwards, the demo data was not changed): choosing the default chiefs in Settings; moving a project to "Maintenance" (contract opened, given to the maintenance chief, December's visits created, the chief told the date, client, place and elevator with type and serial number); the chief setting the date and the technician in one step; the technician's report; the chief approving it (request closed); approving a pending request with the default chief preselected; giving an approved door repair to the repair chief, seen by that chief on a phone; another chief and a technician getting "not found" on a chief's request. The hourly job, run on the copy: it opened the contract of the project already in "Maintenance", created nothing more when run again, and created one visit per elevator for January, once.
+Not checked: the French texts on screen; returning a report or planning a follow-up as a chief (same code as the administration's); the integration and end-to-end tests (not run: they use the demo database).
+
+### Added
+- Two roles, Maintenance Chief and Repair Chief, with the new permission `maintenance.lead`: lead the work given to oneself. A chief sets the date, assigns the technician, moves the appointment and approves, returns or questions the report, from the field ("My maintenance work"). The administration keeps every right to step in; deciding on requests stays with it.
+- Settings › Maintenance: the default maintenance chief and repair chief, who receive new work.
+- Approving a request asks for its chief: a maintenance chief for planned maintenance and inspections, a repair chief for everything else; the default is preselected, "no chief" keeps the old behaviour. An approved request can be given to another chief of the same kind; both chiefs are told.
+- When a project is moved to its "Maintenance" stage, a maintenance contract is opened for its elevators from that day and given to the default maintenance chief. Every month after, each elevator of a contract that has a chief or came from a project gets an approved preventive maintenance visit (on the day of the month the contract started), sent to the chief with the date, client, place, site contact and the elevator's type, serial number, maker and model. A contract made by hand without a chief is still planned by hand. The contract page shows its chief, lets the administration change it, and links to the project.
+- Reports sent on a chief's work go to that chief to approve, not to the administration.
+
+### Changed
+- The request page of the administration and the chief's request page are one screen (`src/app/_maintenance/request-screen.tsx`); it now also shows the building's address, the site contact, the elevator's maker and serial number, and the month of a monthly visit.
+- The project stage move: installation stages work as before; only the move to "Maintenance" opens the contract. Should that fail, the move stands and the hourly job opens it.
+
+### Database
+- `maintenance_requests.lead_id`, `maintenance_requests.period` (one visit per contract, elevator and month), `maintenance_contracts.lead_id`, `maintenance_contracts.project_id` (one contract per project).
+
+### Note
+- On the next hourly run in production, projects already in the "Maintenance" stage (in the demo data: PRJ-2026-0004) get their contract and this month's visits. Choose the default maintenance chief first, or those visits wait for the administration in its "to plan" list.
+
+## 2026-12-08 — Elevator prices and invoices started from the project
+
+Checked: type check; lint (0 errors); unit tests (151); the migration applied to `elev_dev` and `elev_test`; in a browser (demo data): the project's Elevators tab with the price column and "Make an invoice", the new invoice opened from a project (customer, project and one line per elevator filled in), and prices typed into it: the total showed 62 832.000 TND for two lines of 26 400 at 19 %, as expected. Nothing was saved.
+Not checked: saving an invoice made this way, entering a price through the forms; the integration test added for prices (not run: the integration tests use the demo database).
+
+### Added
+- A price before tax for each elevator (`elevators.unit_price`, never negative), entered on the new-project form, in "Add an elevator" and on the elevator's page. Shown only to people who see money (the same rule as the contract value); never to chiefs, technicians or clients.
+- "Make an invoice" on the project (Elevators tab, and the invoices list of its Finance tab): a new invoice with the customer and the project chosen and one line per elevator, its type, reference, maker, model and serial number, at its price, VAT 19 % (`STANDARD_VAT_RATE`). The lines are written in the language set for customer documents. Choosing a project on a new invoice does the same. Every line can be changed, removed or added before saving; it is saved as a draft as before.
+
+### Fixed
+- The invoice and quote line editor did not recognise any price (its number patterns had lost their backslashes when it was moved into its own component on 2026-12-08), so the totals preview stayed at 0. The server's own checks were not affected.
+
+### Limits
+- An invoice has at most 30 lines: a project with more elevators fills 30 or more lines and the server refuses the invoice until lines are merged.
+
+### Database
+- `20261208170000_elevator_unit_price`.
+
+## 2026-12-08 — Elevator types and serial numbers from the project's creation
+
+Checked: type check; lint (0 errors); unit tests (151, including a new one that keeps the code's list, the database check and the dictionaries in step); the migration applied to `elev_dev` and `elev_test`; the database check tried in a rolled-back transaction (a known type accepted, "Passenger" refused); in a browser: the new-project form (1440 px), the admin project page, the chief's project page (390 px).
+Not checked: creating a project through the form, and the assignment message (nothing was created in the demo data); the integration and end-to-end tests, updated but not run, because they use `elev_test`, the database of the demo data, and empty it.
+
+### Added
+- The kinds of elevator installed in Tunisia, as a fixed list (`src/domain/elevator-types.ts`): electric traction with or without machine room, hydraulic, goods lift (monte-charge), bed lift (monte-malade), dumbwaiter (monte-plats), panoramic, home lift, PMR platform, car lift, escalator, moving walkway, other. Labels in English and French.
+- New project: one line per elevator with its type (required), serial number, manufacturer and model, all saved with the project. "Add an elevator" copies the type, maker and model of the line above.
+- The person put on a project is told which elevators to install, with each one's type and serial number (in the app, and by email or WhatsApp when those are on).
+- The chief's project page starts with "Elevators to install": type, reference, serial number, maker and model.
+- A serial number column on the admin project page and in the elevators export.
+
+### Changed
+- The type of an elevator is chosen from the list everywhere it is entered (new project, "Add an elevator", the elevator's profile) and shown in the reader's language everywhere it is shown, including the annual report.
+- "Add an elevator" on the project page now requires the type.
+- The new-project form no longer asks for a number of elevators: it lists them. The module still accepts a number (used by the tests' fixtures).
+
+### Database
+- `20261208150000_elevator_type_list`: check constraint `elevators_type_known`. No elevator had a type when it was applied.
+
+## 2026-12-08 — Quotes, PDF documents, annual report, payment reminders, WhatsApp, client signature, offline field app, dashboard look
+
+Checked: type check; lint (0 errors; 5 warnings of unused imports in `src/ui/app-frame.tsx`, not touched here); unit tests (149, including module boundaries and entry points); migration applied to `elev_dev` and `elev_test`; in a browser (Edge, demo data): the dashboard at 1440 px light and dark and at 390 px, the new-quote form, the quotes tab, company settings, the invoice page with its reminders panel, a field visit page; the invoice, customer statement and annual report PDFs downloaded as the owner (200) and refused to a technician and to a visitor signed out (404).
+Not checked: creating, sending, accepting and invoicing a quote, and the quote PDF (no quote in the demo data, none created); the signature pad (shown once a visit is started; no visit was started); offline mode and the service worker; sending of reminders and WhatsApp messages (no provider configured); a production build.
+
+### Added
+- Quotes (devis), `DEV-YYYY-NNNN`: draft, sent, accepted, declined, cancelled; "expired" when sent and past its validity date. An accepted quote makes a draft invoice with the same lines, once. Finance → Quotes, and a PDF with a "Bon pour accord" box.
+- PDFs built on the server (pdf-lib): quote, invoice (with the RIB), customer statement (relevé de compte), and the annual report (Reports): income month by month, elevators sold by type and maker, elevators with faults during the year, requests by kind, customers by amount invoiced. Each part only for someone allowed to read it.
+- Company profile (Settings → Company): name, tax ID, RC, address, bank and RIB, language of customer messages, quote terms. Printed on every document.
+- Payment reminders: by email and WhatsApp, 3 days before the due date, then 1, 15 and 30 days after; once each (unique in the database); and "Send a reminder" on the invoice page. Listed on the invoice.
+- WhatsApp notifications: queued in `whatsapp_outbox` with the notification, sent every minute; each person turns them on in Notifications. Setup in `.env.example`.
+- Client signature on the visit report (drawn on the phone, frozen once the report is sent), shown on the report.
+- Field app: installable on the home screen (manifest, icons), pages of `/field` readable offline, report drafts kept on the phone, actions retried when the connection returns (`experimental.useOffline`). Copies are cleared at sign-in.
+- Customer tax ID.
+
+### Changed
+- `/admin` in a dashboard look: figures on coloured icon circles with the move against the previous period; a row with project progress (donut), projects under way with their progress bars, and the agenda of tasks due next; activity with the person's initials. Every block that was there is still there. The promotional picture of the reference mock-up was not added: there is no such content in the product.
+- Invoices take up to 30 lines (was 5).
+- `/admin` invoice page: the label "Paid" is capitalised.
+
+### Database
+- `20261208090000_quotes_reminders_whatsapp_signatures`. It also recreates three guard indexes that `20261206212309_add_email_config` dropped by mistake (one open report per visit, one approved report per visit, one open visit per request); no existing row broke them.
+
+### Known limits
+- Meta only delivers messages a business starts with an approved template.
+- The stamp duty (timbre fiscal) is not added to invoice totals.
+- A draft quote cannot be edited: cancel it and make another.
+- `public/offline.html` uses inline CSS (it must work with no other file); the signature pad is a raw `<canvas>`.
+- An action retried after a lost connection could, rarely, run twice.
+- The demo file `ground-floor-doors.png` is 16 bytes, not an image: its thumbnail answers 500.
+- "Most sold type" needs the elevator type filled in; the demo elevators have none.
+
 ## 2026-12-06 — Email notices, photo thumbnails, S3 storage, backups (not verified in a browser)
 
 Checked: type check, lint, unit tests (149), a production build, the stock-level trigger in a rolled-back transaction, one backup and restore of the development database. Not checked: a real mail server, a real bucket, the screens in a browser.

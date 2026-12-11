@@ -18,6 +18,7 @@ import { can, type AccessContext } from "@/server/policy/can";
 import { nextReference } from "@/server/references";
 import { isUuid, parseInput } from "@/server/validation";
 import { earlierVisitsOn } from "./history";
+import { leads } from "./leads";
 import { myReportOf } from "./reports";
 import { clientRecipientsOf } from "./recipients";
 import { mine, nameOf, person, startOfToday, timeOf, timeValue, whenText } from "./shared";
@@ -41,9 +42,15 @@ const id = (message: string) => z.string().refine(isUuid, message);
 const optionalText = z.string().trim().max(5000).optional();
 const timeField = z.string().optional().refine(validTime, "The time must look like 09:30.");
 
-function assert(ctx: AccessContext, permission: "maintenance.schedule" | "maintenance.assign", message: string) {
-  if (ctx.userType !== "internal" || !can(ctx, permission)) throw new ForbiddenError(message);
+// The administration holds the permission; a chief may do the same on the
+// work given to them (leads.ts).
+function assertOn(ctx: AccessContext, permission: "maintenance.schedule" | "maintenance.assign", leadId: string | null, message: string) {
+  if (ctx.userType !== "internal" || !(can(ctx, permission) || leads(ctx, leadId))) throw new ForbiddenError(message);
 }
+
+const internalOnly = (ctx: AccessContext, message: string) => {
+  if (ctx.userType !== "internal") throw new ForbiddenError(message);
+};
 
 const refused = (check: { code: string; message: string }) => new ValidationError(check.code, check.message);
 
@@ -61,9 +68,8 @@ const confirmSchema = z.object({
 });
 
 export async function confirmAppointment(ctx: AccessContext, rawInput: z.input<typeof confirmSchema>) {
-  assert(ctx, "maintenance.schedule", "You may not set maintenance appointments.");
+  internalOnly(ctx, "You may not set maintenance appointments.");
   const input = parseInput(confirmSchema, rawInput);
-  if (input.assigneeId) assert(ctx, "maintenance.assign", "You may not assign maintenance visits.");
   const time = parsePreferredTime(input.time);
 
   return prisma.$transaction(async (tx) => {
@@ -74,10 +80,13 @@ export async function confirmAppointment(ctx: AccessContext, rawInput: z.input<t
         reference: true,
         status: true,
         submittedById: true,
+        leadId: true,
         interventions: { where: { status: { in: [...OPEN_INTERVENTION_STATUSES] } }, select: { id: true } },
       },
     });
     if (!request) throw new NotFoundError();
+    assertOn(ctx, "maintenance.schedule", request.leadId, "You may not set maintenance appointments.");
+    if (input.assigneeId) assertOn(ctx, "maintenance.assign", request.leadId, "You may not assign maintenance visits.");
     const check = checkAppointment({
       requestStatus: request.status,
       hasOpenVisit: request.interventions.length > 0,
@@ -178,7 +187,7 @@ const assignSchema = z.object({
 
 // Gives the visit to a person, or to another person (MRQ-09, MRQ-13).
 export async function assignIntervention(ctx: AccessContext, rawInput: z.input<typeof assignSchema>) {
-  assert(ctx, "maintenance.assign", "You may not assign maintenance visits.");
+  internalOnly(ctx, "You may not assign maintenance visits.");
   const input = parseInput(assignSchema, rawInput);
   await prisma.$transaction((tx) => assignIn(tx, ctx, input.interventionId, input.assigneeId, input.internalNotes));
 }
@@ -192,11 +201,12 @@ async function assignIn(tx: Tx, ctx: AccessContext, interventionId: string, assi
       status: true,
       scheduledDate: true,
       scheduledTime: true,
-      request: { select: { id: true, customer: { select: { name: true } }, building: { select: { name: true } } } },
+      request: { select: { id: true, leadId: true, customer: { select: { name: true } }, building: { select: { name: true } } } },
       assignments: { where: { endedAt: null }, select: { id: true, assigneeId: true } },
     },
   });
   if (!visit) throw new NotFoundError();
+  assertOn(ctx, "maintenance.assign", visit.request.leadId, "You may not assign maintenance visits.");
   const check = checkAssignment(visit.status);
   if (!check.ok) throw refused(check);
   if (!(await listActiveUserIdsWithPermission(tx, "maintenance.execute")).includes(assigneeId)) {
@@ -264,7 +274,7 @@ const rescheduleSchema = z.object({
 });
 
 export async function rescheduleIntervention(ctx: AccessContext, rawInput: z.input<typeof rescheduleSchema>) {
-  assert(ctx, "maintenance.schedule", "You may not change maintenance appointments.");
+  internalOnly(ctx, "You may not change maintenance appointments.");
   const input = parseInput(rescheduleSchema, rawInput);
   const time = parsePreferredTime(input.time);
 
@@ -277,11 +287,12 @@ export async function rescheduleIntervention(ctx: AccessContext, rawInput: z.inp
         status: true,
         scheduledDate: true,
         scheduledTime: true,
-        request: { select: { id: true, reference: true, submittedById: true } },
+        request: { select: { id: true, reference: true, submittedById: true, leadId: true } },
         assignments: { where: { endedAt: null }, select: { assigneeId: true } },
       },
     });
     if (!visit) throw new NotFoundError();
+    assertOn(ctx, "maintenance.schedule", visit.request.leadId, "You may not change maintenance appointments.");
     const previousTime = timeOf(visit.scheduledTime);
     const check = checkReschedule({
       status: visit.status,
@@ -354,7 +365,9 @@ export async function rescheduleIntervention(ctx: AccessContext, rawInput: z.inp
 
 // The people a visit can be given to: active employees who carry out maintenance.
 export async function listMaintenanceAssignees(ctx: AccessContext) {
-  assert(ctx, "maintenance.assign", "You may not assign maintenance visits.");
+  if (ctx.userType !== "internal" || !(can(ctx, "maintenance.assign") || can(ctx, "maintenance.lead"))) {
+    throw new ForbiddenError("You may not assign maintenance visits.");
+  }
   const [allowed, people] = await Promise.all([listActiveUserIdsWithPermission(prisma, "maintenance.execute"), listAssignableUsers()]);
   return people.filter((entry) => allowed.includes(entry.id)).map(({ id: userId, fullName, jobTitle }) => ({ id: userId, fullName, jobTitle }));
 }

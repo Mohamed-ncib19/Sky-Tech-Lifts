@@ -1,5 +1,6 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireArea } from "@/modules/identity/session";
@@ -17,7 +18,7 @@ export async function submitRequestAction(_previous: FormState, formData: FormDa
   try {
     const day = text(formData, "preferredDate");
     const preferredDate = new Date(`${day}T00:00:00Z`);
-    if (!day || Number.isNaN(preferredDate.getTime())) return { error: "Choose a preferred date." };
+    if (!day || Number.isNaN(preferredDate.getTime())) return { error: await say("toast.err.preferredDate") };
     const files = formData.getAll("attachments").filter((entry): entry is File => entry instanceof File && entry.size > 0);
     request = await submitMaintenanceRequest(session.ctx, {
       elevatorId: text(formData, "elevatorId"),
@@ -29,7 +30,7 @@ export async function submitRequestAction(_previous: FormState, formData: FormDa
       attachments: await Promise.all(files.map(async (file) => ({ name: file.name, bytes: Buffer.from(await file.arrayBuffer()) }))),
     });
   } catch (error) {
-    if (error instanceof NotFoundError) return { error: "Choose one of your elevators." };
+    if (error instanceof NotFoundError) return { error: await say("toast.err.ownElevator") };
     if (error instanceof AppError) return { error: error.message };
     throw error;
   }

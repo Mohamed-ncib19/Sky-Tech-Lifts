@@ -17,6 +17,9 @@ export const fromMillis = (millis: bigint): string => {
 
 const roundDiv = (value: bigint, divisor: bigint) => (value + divisor / 2n) / divisor;
 
+// The most lines an invoice or a quote holds (the finance module refuses more).
+export const LINE_ITEMS_MAX = 30;
+
 export type InvoiceLineInput = { quantity: string; unitPrice: string; taxRate: string };
 
 // Each line: quantity x unit price, rounded to the thousandth; its tax is the
@@ -58,3 +61,38 @@ export const EXPENSE_CATEGORIES = {
   taxes: "Taxes and fees",
   other: "Other",
 } as const;
+
+export type QuoteState = "draft" | "sent" | "expired" | "accepted" | "declined" | "cancelled";
+
+// What a quote is today. "Expired" is derived: sent, not answered, and past
+// the date it was valid until.
+export function quoteState(quote: { status: string; validUntil: Date | null }, today: Date): QuoteState {
+  if (quote.status === "sent" && quote.validUntil && quote.validUntil < today) return "expired";
+  return quote.status as QuoteState;
+}
+
+// The automatic payment reminders of an issued invoice that is not paid, by
+// days from its due date (negative: before it). One of each, ever.
+export const REMINDER_STEPS = [
+  { kind: "due_soon", day: -3 },
+  { kind: "overdue", day: 1 },
+  { kind: "overdue_15", day: 15 },
+  { kind: "overdue_30", day: 30 },
+] as const;
+export type ReminderKind = (typeof REMINDER_STEPS)[number]["kind"] | "manual";
+
+// The reminder an invoice is due today: the latest step reached and not yet
+// sent. Older steps that were missed (the server was down) are not sent late.
+export function reminderDue(dueDate: Date, today: Date, sent: string[]): ReminderKind | null {
+  const days = Math.round((today.getTime() - dueDate.getTime()) / 86_400_000);
+  const reached = REMINDER_STEPS.filter((step) => days >= step.day);
+  const latest = reached.at(-1);
+  if (!latest || sent.includes(latest.kind)) return null;
+  // Before the due date only "due_soon" applies; after it, only the overdue steps.
+  if (latest.kind === "due_soon" && days >= 0) return null;
+  return latest.kind;
+}
+
+// The standard VAT rate in Tunisia, in percent: what a new line for an
+// elevator starts with. The person writing the invoice can change it.
+export const STANDARD_VAT_RATE = "19";

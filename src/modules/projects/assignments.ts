@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { findAssignableUser } from "@/modules/identity";
+import { elevatorTypeLabel } from "@/i18n/dictionaries";
+import { findAssignableUser, listActiveUserIdsWithRole } from "@/modules/identity";
 import { notify } from "@/modules/notifications";
 import { writeAudit } from "@/server/audit";
 import { prisma, type Tx } from "@/server/db";
@@ -46,9 +47,26 @@ async function projectForAssigning(tx: Tx, ctx: AccessContext, projectId: string
   return project;
 }
 
+// The elevators of the project, one line each: the installation depends on
+// the type, and the serial number identifies the equipment delivered.
+const LISTED = 10;
+async function elevatorsToInstall(tx: Tx, projectId: string) {
+  const elevators = await tx.elevator.findMany({
+    where: { projectId },
+    orderBy: { reference: "asc" },
+    select: { reference: true, elevatorType: true, serialNumber: true },
+  });
+  if (elevators.length === 0) return null;
+  const lines = elevators
+    .slice(0, LISTED)
+    .map((e) => `- ${e.reference}: ${elevatorTypeLabel(e.elevatorType, "en") ?? "type not given"}, serial number ${e.serialNumber ?? "not given yet"}`);
+  if (elevators.length > LISTED) lines.push(`- and ${elevators.length - LISTED} more on the project page`);
+  return [`Elevators to install (${elevators.length}):`, ...lines].join("\n");
+}
+
 async function addAssignment(
   tx: Tx,
-  ctx: AccessContext,
+  ctx: Pick<AccessContext, "userId">,
   project: { id: string; name: string; reference: string },
   userId: string,
   role: AssignmentRole,
@@ -69,7 +87,7 @@ async function addAssignment(
     recipientIds: [userId],
     type: "project.assigned",
     title: `You are assigned to ${project.name}`,
-    body: `Project ${project.reference}, as ${role}.`,
+    body: [`Project ${project.reference}, as ${role}.`, await elevatorsToInstall(tx, project.id)].filter(Boolean).join("\n"),
     linkPath: `/field/projects/${project.id}`,
     entityType: "project",
     entityId: project.id,
@@ -102,6 +120,57 @@ async function endAssignment(tx: Tx, ctx: AccessContext, assignmentId: string, e
     changes: { userId: assignment.userId, role: assignment.assignmentRole, reason: endReason ?? null },
   });
   return { assignment, project };
+}
+
+// The montage chief chosen when the project is created: an active project
+// chief, made chief of the project in the creation's transaction.
+export async function appointChiefIn(
+  tx: Tx,
+  ctx: AccessContext,
+  project: { id: string; name: string; reference: string },
+  userId: string,
+) {
+  if (!(await listActiveUserIdsWithRole(tx, "project_chief")).includes(userId)) {
+    throw new ValidationError("chief_not_allowed", "Choose an active project chief.");
+  }
+  return addAssignment(tx, ctx, project, userId, "chief");
+}
+
+// The end of the montage: the maintenance chief becomes the chief of the
+// project and the chiefs before them leave it, with the reason in their
+// assignment. Nothing changes when they already lead it alone. In the
+// caller's transaction; the caller has checked that the actor may move the
+// project. True when the team changed.
+export async function handOverProjectIn(
+  tx: Tx,
+  actorId: string,
+  project: { id: string; name: string; reference: string },
+  toUserId: string,
+  endReason: string,
+) {
+  const chiefs = await tx.projectAssignment.findMany({
+    where: { projectId: project.id, assignmentRole: "chief", endedAt: null },
+    select: { id: true, userId: true },
+  });
+  const leaving = chiefs.filter((chief) => chief.userId !== toUserId);
+  const staying = chiefs.length > leaving.length;
+  if (staying && leaving.length === 0) return false;
+  for (const chief of leaving) {
+    await tx.projectAssignment.update({
+      where: { id: chief.id },
+      data: { endedAt: new Date(), endedById: actorId, endReason },
+    });
+    await writeAudit(tx, {
+      actorId,
+      action: "project.assignment_ended",
+      entityType: "project",
+      entityId: project.id,
+      projectId: project.id,
+      changes: { userId: chief.userId, role: "chief", reason: endReason },
+    });
+  }
+  if (!staying) await addAssignment(tx, { userId: actorId }, project, toUserId, "chief");
+  return true;
 }
 
 export async function assignToProject(ctx: AccessContext, input: AssignInput) {

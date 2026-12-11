@@ -22,7 +22,7 @@ function AppLink(props: ComponentProps<typeof Link>) {
 
 export function Providers({
   initialLocale = "en",
-  initialTheme = "light",
+  initialTheme = "system",
   children,
 }: {
   initialLocale?: Locale;

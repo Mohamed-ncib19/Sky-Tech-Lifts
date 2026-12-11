@@ -17,25 +17,28 @@ datasource db {
 // ───────────── Identity and access ─────────────
 
 model User {
-  documentsUploaded  Document[]       @relation("DocumentUploadedBy")
-  stockMovements     StockMovement[]  @relation("StockMovementActor")
-  afterSalesNotes    AfterSalesNote[] @relation("AfterSalesNoteAuthor")
-  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email              String           @unique
-  username           String?          @unique
-  passwordHash       String?          @map("password_hash")
-  userType           String           @map("user_type")
-  status             String
-  mustChangePassword Boolean          @default(false) @map("must_change_password")
-  emailNotifications Boolean          @default(true) @map("email_notifications")
-  failedLoginCount   Int              @default(0) @map("failed_login_count")
-  lockedUntil        DateTime?        @map("locked_until") @db.Timestamptz
-  lastLoginAt        DateTime?        @map("last_login_at") @db.Timestamptz
-  createdById        String?          @map("created_by") @db.Uuid
-  deactivatedAt      DateTime?        @map("deactivated_at") @db.Timestamptz
-  deactivatedById    String?          @map("deactivated_by") @db.Uuid
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  documentsUploaded     Document[]       @relation("DocumentUploadedBy")
+  stockMovements        StockMovement[]  @relation("StockMovementActor")
+  afterSalesNotes       AfterSalesNote[] @relation("AfterSalesNoteAuthor")
+  id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                 String           @unique
+  username              String?          @unique
+  passwordHash          String?          @map("password_hash")
+  userType              String           @map("user_type")
+  status                String
+  mustChangePassword    Boolean          @default(false) @map("must_change_password")
+  emailNotifications    Boolean          @default(true) @map("email_notifications")
+  // The same notices by WhatsApp, to the phone of the person's profile. Off
+  // until the person switches it on.
+  whatsappNotifications Boolean          @default(false) @map("whatsapp_notifications")
+  failedLoginCount      Int              @default(0) @map("failed_login_count")
+  lockedUntil           DateTime?        @map("locked_until") @db.Timestamptz
+  lastLoginAt           DateTime?        @map("last_login_at") @db.Timestamptz
+  createdById           String?          @map("created_by") @db.Uuid
+  deactivatedAt         DateTime?        @map("deactivated_at") @db.Timestamptz
+  deactivatedById       String?          @map("deactivated_by") @db.Uuid
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
   createdBy        User?  @relation("UserCreatedBy", fields: [createdById], references: [id])
   deactivatedBy    User?  @relation("UserDeactivatedBy", fields: [deactivatedById], references: [id])
@@ -66,6 +69,8 @@ model User {
   auditEntries           AuditLog[]
   uploadedFiles          File[]
   settingsUpdated        SystemSetting[]
+  quotesCreated          Quote[]
+  invoiceRemindersSent   InvoiceReminder[]
 
   projectStageMoves       ProjectStageHistory[]
   projectAssignments      ProjectAssignment[]           @relation("ProjectAssignmentUser")
@@ -82,6 +87,8 @@ model User {
   taskHistoryTo           TaskStatusHistory[]           @relation("TaskHistoryToAssignee")
 
   maintenanceContractsCreated MaintenanceContract[] @relation("MaintenanceContractCreatedBy")
+  maintenanceContractsLed     MaintenanceContract[] @relation("MaintenanceContractLead")
+  maintenanceRequestsLed      MaintenanceRequest[]  @relation("MaintenanceRequestLead")
   maintenanceContractsEnded   MaintenanceContract[] @relation("MaintenanceContractEndedBy")
 
   // The lists of employees and of people who can be given work.
@@ -183,6 +190,10 @@ model EmployeeProfile {
   hireDate       DateTime? @map("hire_date") @db.Date
   qualifications String?
   notes          String?
+  /// montage | maintenance | repair (CHECK in migration employee_services)
+  service        String?
+  /// electrical | mechanical, only for montage (CHECK in migration employee_services)
+  specialty      String?
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -244,12 +255,13 @@ model File {
   uploadedById String     @map("uploaded_by") @db.Uuid
   uploadedAt   DateTime   @default(now()) @map("uploaded_at") @db.Timestamptz
 
-  uploadedBy             User                           @relation(fields: [uploadedById], references: [id])
+  uploadedBy             User                            @relation(fields: [uploadedById], references: [id])
   taskAttachments        TaskAttachment[]
   completionPhotos       ProjectCompletionPhoto[]
   completionDocuments    ProjectCompletionDocument[]
   maintenanceAttachments MaintenanceRequestAttachment[]
   interventionPhotos     MaintenanceInterventionPhoto[]
+  reportSignatures       MaintenanceInterventionReport[]
 
   @@map("files")
 }
@@ -326,6 +338,9 @@ model SystemSetting {
 
 model Customer {
   invoices     Invoice[]
+  quotes       Quote[]
+  // The matricule fiscal, printed on quotes, invoices and statements.
+  taxId        String?   @map("tax_id")
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name         String
   customerType String?   @map("customer_type")
@@ -399,13 +414,16 @@ model Building {
 }
 
 model ProjectStage {
-  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  key       String  @unique
-  label     String
-  sortOrder Int     @map("sort_order")
-  isActive  Boolean @default(true) @map("is_active")
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key         String  @unique
+  label       String
+  // What the step covers, shown beside it on the project page.
+  description String?
+  sortOrder   Int     @map("sort_order")
+  isActive    Boolean @default(true) @map("is_active")
 
   projects  Project[]
+  tasks     Task[]
   movesFrom ProjectStageHistory[] @relation("ProjectStageHistoryFrom")
   movesTo   ProjectStageHistory[] @relation("ProjectStageHistoryTo")
 
@@ -437,6 +455,7 @@ model Project {
   documents       Document[]
   stockMovements  StockMovement[]
   invoices        Invoice[]
+  quotes          Quote[]
   expenses        Expense[]
   handover        ProjectHandover?
   afterSalesNotes AfterSalesNote[]
@@ -462,6 +481,7 @@ model Project {
   building              Building                      @relation(fields: [buildingId, customerId], references: [id, customerId])
   stage                 ProjectStage                  @relation(fields: [stageId], references: [id])
   elevators             Elevator[]
+  maintenanceContract   MaintenanceContract?
   auditEntries          AuditLog[]
   stageHistory          ProjectStageHistory[]
   assignments           ProjectAssignment[]
@@ -481,6 +501,9 @@ model Elevator {
   id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   reference          String          @unique
   serialNumber       String?         @map("serial_number")
+  // Sale price of this elevator, before tax, in the project's currency: the
+  // line an invoice of the project starts from. Seen only by those who see money.
+  unitPrice          Decimal?        @map("unit_price") @db.Decimal(14, 3)
   buildingId         String          @map("building_id") @db.Uuid
   projectId          String?         @map("project_id") @db.Uuid
   elevatorType       String?         @map("elevator_type")
@@ -560,10 +583,14 @@ model Task {
   completionPct         Int       @default(0) @map("completion_pct") @db.SmallInt
   requiresApproval      Boolean   @default(true) @map("requires_approval")
   requiredForCompletion Boolean   @default(false) @map("required_for_completion")
+  // The project step this task carries: given to the project chief; its
+  // approval moves the project to the next step.
+  stageId               String?   @map("stage_id") @db.Uuid
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   project     Project             @relation(fields: [projectId], references: [id])
+  stage       ProjectStage?       @relation(fields: [stageId], references: [id], onDelete: Restrict)
   elevator    Elevator?           @relation(fields: [elevatorId], references: [id])
   assignee    User?               @relation("TaskAssignee", fields: [assigneeId], references: [id])
   createdBy   User                @relation("TaskCreatedBy", fields: [createdById], references: [id])
@@ -574,6 +601,7 @@ model Task {
   @@index([projectId, status])
   @@index([assigneeId, status])
   @@index([dueDate])
+  @@index([projectId, stageId])
   @@map("tasks")
 }
 
@@ -755,10 +783,16 @@ model MaintenanceRequest {
   rejectionReason String?   @map("rejection_reason")
   // Set when the company planned the visit itself under a contract (source "contract").
   contractId      String?   @map("contract_id") @db.Uuid
+  // The chief who leads the work: sets the date, assigns, approves the report.
+  // None: the administration does it, as before.
+  leadId          String?   @map("lead_id") @db.Uuid
+  // The month ("2026-12") of a visit created by the monthly maintenance.
+  period          String?
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   contract    MaintenanceContract? @relation(fields: [contractId], references: [id])
+  lead        User?                @relation("MaintenanceRequestLead", fields: [leadId], references: [id], onDelete: Restrict)
   customer    Customer             @relation(fields: [customerId], references: [id])
   building    Building             @relation(fields: [buildingId, customerId], references: [id, customerId])
   elevator    Elevator             @relation(fields: [elevatorId, buildingId], references: [id, buildingId])
@@ -770,6 +804,8 @@ model MaintenanceRequest {
   interventions   MaintenanceIntervention[]
   scheduleChanges MaintenanceScheduleChange[]
 
+  // One monthly visit per elevator of a contract and month.
+  @@unique([contractId, elevatorId, period])
   @@index([customerId, status])
   @@index([elevatorId, createdAt])
   @@index([status, createdAt])
@@ -777,6 +813,8 @@ model MaintenanceRequest {
   @@index([buildingId])
   // The inspections planned under a contract.
   @@index([contractId])
+  // The work of a chief.
+  @@index([leadId, status])
   // The central list: the newest requests first, read from the top.
   @@index([createdAt(sort: Desc), reference(sort: Desc)])
   @@map("maintenance_requests")
@@ -866,6 +904,8 @@ model MaintenanceIntervention {
   photos          MaintenanceInterventionPhoto[]
   followUpOf      MaintenanceReportReview[]
 
+  // A request has at most one visit that is not finished.
+  @@unique([requestId], where: raw("status IN ('scheduled', 'assigned', 'in_progress', 'pending_admin_validation', 'correction_requested')"), map: "maintenance_interventions_one_open_per_request")
   @@index([requestId])
   @@index([status, scheduledDate])
   @@map("maintenance_interventions")
@@ -930,18 +970,27 @@ model MaintenanceInterventionReport {
   technicalFindings String?   @map("technical_findings")
   recommendations   String?
   completionStatus  String?   @map("completion_status")
+  // The client's signature at the end of the visit (optional): who signed, the
+  // drawn signature as an image, and when. Frozen with the report once sent.
+  signerName        String?   @map("signer_name")
+  signatureFileId   String?   @map("signature_file_id") @db.Uuid
+  signedAt          DateTime? @map("signed_at") @db.Timestamptz
   submittedById     String?   @map("submitted_by") @db.Uuid
   submittedAt       DateTime? @map("submitted_at") @db.Timestamptz
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  intervention MaintenanceIntervention        @relation(fields: [interventionId], references: [id])
-  submittedBy  User?                          @relation(fields: [submittedById], references: [id])
-  review       MaintenanceReportReview?
-  parts        MaintenancePartUsed[]
-  photos       MaintenanceInterventionPhoto[]
+  intervention  MaintenanceIntervention        @relation(fields: [interventionId], references: [id])
+  submittedBy   User?                          @relation(fields: [submittedById], references: [id])
+  signatureFile File?                          @relation(fields: [signatureFileId], references: [id])
+  review        MaintenanceReportReview?
+  parts         MaintenancePartUsed[]
+  photos        MaintenanceInterventionPhoto[]
 
   @@unique([interventionId, versionNo])
+  // A visit has at most one report being written or waiting, and one approved.
+  @@unique([interventionId], where: raw("status IN ('draft', 'pending_validation')"), map: "maintenance_intervention_reports_one_open")
+  @@unique([interventionId], where: raw("status = 'approved'"), map: "maintenance_intervention_reports_one_approved")
   @@index([submittedById])
   @@map("maintenance_intervention_reports")
 }
@@ -1021,11 +1070,17 @@ model MaintenanceContract {
   endedAt     DateTime? @map("ended_at") @db.Timestamptz
   endedById   String?   @map("ended_by") @db.Uuid
   endReason   String?   @map("end_reason")
+  // The maintenance chief who receives the monthly visits.
+  leadId      String?   @map("lead_id") @db.Uuid
+  // The installation project the contract follows, when it came from one.
+  projectId   String?   @unique @map("project_id") @db.Uuid
   createdById String    @map("created_by") @db.Uuid
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   customer  Customer                      @relation(fields: [customerId], references: [id])
+  lead      User?                         @relation("MaintenanceContractLead", fields: [leadId], references: [id], onDelete: Restrict)
+  project   Project?                      @relation(fields: [projectId], references: [id], onDelete: Restrict)
   createdBy User                          @relation("MaintenanceContractCreatedBy", fields: [createdById], references: [id])
   endedBy   User?                         @relation("MaintenanceContractEndedBy", fields: [endedById], references: [id])
   elevators MaintenanceContractElevator[]
@@ -1134,10 +1189,10 @@ model StockLevel {
 
 model StockLocation {
   levels    StockLevel[]
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String   @unique
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String       @unique
+  isActive  Boolean      @default(true) @map("is_active")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
 
   movements StockMovement[]
 
@@ -1146,17 +1201,17 @@ model StockLocation {
 
 model InventoryItem {
   levels      StockLevel[]
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sku         String    @unique
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sku         String       @unique
   name        String
-  unit        String    @default("piece")
+  unit        String       @default("piece")
   category    String?
   // Below this quantity (all locations together) the item shows as low.
-  minQuantity Decimal   @default(0) @map("min_quantity") @db.Decimal(14, 3)
-  supplierId  String?   @map("supplier_id") @db.Uuid
-  archivedAt  DateTime? @map("archived_at") @db.Timestamptz
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  minQuantity Decimal      @default(0) @map("min_quantity") @db.Decimal(14, 3)
+  supplierId  String?      @map("supplier_id") @db.Uuid
+  archivedAt  DateTime?    @map("archived_at") @db.Timestamptz
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
   supplier  Supplier?       @relation(fields: [supplierId], references: [id])
   movements StockMovement[]
@@ -1237,10 +1292,12 @@ model Invoice {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  customer Customer      @relation(fields: [customerId], references: [id])
-  project  Project?      @relation(fields: [projectId], references: [id])
-  lines    InvoiceLine[]
-  payments Payment[]
+  customer  Customer          @relation(fields: [customerId], references: [id])
+  project   Project?          @relation(fields: [projectId], references: [id])
+  lines     InvoiceLine[]
+  payments  Payment[]
+  quote     Quote?
+  reminders InvoiceReminder[]
 
   @@index([customerId])
   @@index([projectId])
@@ -1279,6 +1336,79 @@ model Payment {
 
   @@index([invoiceId])
   @@map("payments")
+}
+
+// What the customer is reminded of an invoice it has not paid, by email and
+// WhatsApp. Automatic reminders are sent once per invoice and kind; a reminder
+// sent by hand ("manual") can be sent again.
+model InvoiceReminder {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId String   @map("invoice_id") @db.Uuid
+  // due_soon, overdue, overdue_15, overdue_30, manual
+  kind      String
+  toEmail   String?  @map("to_email")
+  toPhone   String?  @map("to_phone")
+  sentById  String?  @map("sent_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+  sentBy  User?   @relation(fields: [sentById], references: [id])
+
+  @@unique([invoiceId, kind], where: raw("kind <> 'manual'"), map: "invoice_reminders_once_per_kind")
+  @@index([invoiceId, createdAt])
+  @@map("invoice_reminders")
+}
+
+// A quote (devis) to a customer. Written as a draft, sent, then accepted or
+// declined by the customer; an accepted quote can become a draft invoice with
+// the same lines, once.
+model Quote {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference    String    @unique
+  customerId   String    @map("customer_id") @db.Uuid
+  projectId    String?   @map("project_id") @db.Uuid
+  issueDate    DateTime  @map("issue_date") @db.Date
+  validUntil   DateTime? @map("valid_until") @db.Date
+  currency     String    @default("TND")
+  // draft, sent, accepted, declined, cancelled. "Expired" is derived.
+  status       String    @default("draft")
+  subtotal     Decimal   @db.Decimal(14, 3)
+  taxTotal     Decimal   @map("tax_total") @db.Decimal(14, 3)
+  total        Decimal   @db.Decimal(14, 3)
+  notes        String?
+  decisionNote String?   @map("decision_note")
+  sentAt       DateTime? @map("sent_at") @db.Timestamptz
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz
+  invoiceId    String?   @unique @map("invoice_id") @db.Uuid
+  createdById  String    @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer  Customer    @relation(fields: [customerId], references: [id])
+  project   Project?    @relation(fields: [projectId], references: [id])
+  invoice   Invoice?    @relation(fields: [invoiceId], references: [id])
+  createdBy User        @relation(fields: [createdById], references: [id])
+  lines     QuoteLine[]
+
+  @@index([customerId])
+  @@index([status, issueDate(sort: Desc)])
+  @@map("quotes")
+}
+
+model QuoteLine {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quoteId     String  @map("quote_id") @db.Uuid
+  position    Int
+  description String
+  quantity    Decimal @db.Decimal(12, 3)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(14, 3)
+  taxRate     Decimal @map("tax_rate") @db.Decimal(5, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(14, 3)
+
+  quote Quote @relation(fields: [quoteId], references: [id])
+
+  @@index([quoteId, position])
+  @@map("quote_lines")
 }
 
 // A supplier invoice (with a supplier) or another expense. With a project it
@@ -1359,6 +1489,23 @@ model EmailOutbox {
   @@index([sentAt, nextAttemptAt])
   @@map("email_outbox")
 }
+
+// WhatsApp messages waiting to be sent: notices to people who chose WhatsApp,
+// and payment reminders to customers. Same queue rules as the email outbox.
+model WhatsappOutbox {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  toPhone       String    @map("to_phone")
+  body          String
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([sentAt, nextAttemptAt])
+  @@map("whatsapp_outbox")
+}
+
 model EmailConfig {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   smtpHost  String   @map("smtp_host")
@@ -1368,5 +1515,6 @@ model EmailConfig {
   mailFrom  String   @map("mail_from")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
   @@map("email_config")
 }

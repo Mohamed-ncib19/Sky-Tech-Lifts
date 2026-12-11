@@ -1,7 +1,6 @@
-import type { Metadata } from "next";
 import { groupMyTasks } from "@/domain/task-order";
 import { categoryLabel } from "@/i18n/dictionaries";
-import { getTranslator } from "@/i18n/server";
+import { getTranslator, pageTitle } from "@/i18n/server";
 import { requireArea } from "@/modules/identity/session";
 import { listMyInterventions } from "@/modules/maintenance";
 import { listProjects } from "@/modules/projects";
@@ -14,7 +13,7 @@ import { Page } from "@/ui/shell";
 import { StatusBadge } from "@/ui/status-badge";
 import { DueToken, RecordRows, TaskRows } from "@/ui/work-lists";
 
-export const metadata: Metadata = { title: "Today" };
+export const generateMetadata = pageTitle("nav.today");
 
 // The personal field dashboard: greeting, quick stats, priority next task,
 // scheduled maintenance visits, and remaining tasks in clear order.

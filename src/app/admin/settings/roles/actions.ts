@@ -1,5 +1,6 @@
 "use server";
 
+import { say } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { setRolePermissions } from "@/modules/identity";
 import { requireArea } from "@/modules/identity/session";
@@ -18,5 +19,5 @@ export async function setRolePermissionsAction(roleKey: string, _previous: FormS
     return failure(error);
   }
   revalidatePath("/admin/settings/roles");
-  return { ok: "Permissions saved. They apply from each person's next page." };
+  return { ok: await say("roles.saved") };
 }
