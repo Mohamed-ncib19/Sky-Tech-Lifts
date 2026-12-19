@@ -225,6 +225,69 @@
   padding: 10px 24px;
 }
 
+/* The menu of phones and tablets (menu.tsx); wide screens show the links. */
+.menu {
+  display: none;
+}
+
+.menuButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--site-line);
+  border-radius: 8px;
+  background: var(--site-white);
+  color: var(--site-navy);
+  cursor: pointer;
+}
+
+.menuPanel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(100%, 360px);
+  padding: 8px;
+  border: 1px solid var(--site-line);
+  border-radius: 12px;
+  background: var(--site-white);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
+
+.menuPanel nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.menuPanel nav a:not(.menuCta) {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--site-ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.menuPanel nav a:not(.menuCta):active {
+  background: var(--site-tabs-bg);
+}
+
+.menuPanel nav + nav {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--site-line);
+}
+
+.menuCta {
+  composes: button primary;
+  min-height: 48px;
+  margin-top: 4px;
+  font-size: 16px;
+}
+
 .heroBody {
   display: grid;
   grid-template-columns: minmax(0, 463px) minmax(0, 629px);
@@ -982,9 +1045,68 @@
 
 /* ── Smaller screens ───────────────────────────────────────── */
 
+/* Phones and tablets: the links move into a menu. Every touch screen gets
+   targets of at least 44px, and form text of 16px so phones do not zoom into
+   the fields. */
+@media (max-width: 1100px) {
+  .nav,
+  .headerActions .signIn {
+    display: none;
+  }
+  .header {
+    position: relative;
+    z-index: 5;
+    gap: 12px;
+  }
+  .headerActions {
+    margin-left: auto;
+  }
+  .menu {
+    display: block;
+  }
+}
+
+@media (max-width: 1100px), (pointer: coarse) {
+  .nav a,
+  .signIn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .headerCta {
+    min-height: 44px;
+  }
+  .cardFoot {
+    padding-top: 4px;
+  }
+  .cardLink,
+  .contactRow dd a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .contactRow dd a {
+    overflow-wrap: anywhere;
+  }
+  .contactRow dd:has(a) {
+    margin-top: 0;
+  }
+  .tab {
+    min-height: 44px;
+  }
+  .control,
+  .select,
+  .textarea {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 1200px) {
   .inner {
     padding: 0 40px;
+  }
+  .heroWrap {
+    padding: 32px 24px 56px;
   }
   .hero {
     padding: 28px 32px 36px;
@@ -994,15 +1116,18 @@
   }
   .heroBody,
   .quoteGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heroBody {
+    margin-top: 32px;
   }
   .serviceGrid,
   .modelGrid {
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 24px;
   }
   .safety {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
   .safetyArt {
@@ -1014,6 +1139,7 @@
     left: 50%;
     transform: translateX(-50%);
     width: 347px;
+    max-width: 100%;
     height: 520px;
   }
   .glow {
@@ -1023,59 +1149,141 @@
     padding: 40px 40px 64px;
     max-width: none;
   }
+  .safetyTitle,
+  .quoteTitle {
+    max-width: none;
+  }
   .contactCard {
     margin-left: 0;
+    max-width: none;
   }
 }
 
-@media (max-width: 760px) {
+/* Two cards a row; the third takes the whole row instead of leaving a hole. */
+@media (max-width: 920px) {
+  .serviceGrid,
+  .modelGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .serviceGrid > li:last-child:nth-child(odd),
+  .modelGrid > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .modelGrid > li:last-child:nth-child(odd) .modelPhoto {
+    aspect-ratio: 2 / 1;
+  }
+}
+
+@media (max-width: 640px) {
   .heroWrap {
-    padding: 16px 12px 40px;
+    padding: 12px 12px 40px;
   }
   .hero {
-    padding: 20px;
+    padding: 16px 20px 20px;
+    border-radius: 20px;
   }
-  .header {
-    flex-wrap: wrap;
-    gap: 16px;
+  .logo {
+    width: 84px;
+    height: 63px;
   }
-  .nav {
-    order: 3;
-    flex-basis: 100%;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    gap: 12px 20px;
-  }
-  .headerActions {
-    margin-left: auto;
+  .heroBody {
+    gap: 28px;
+    margin-top: 20px;
   }
   .heroTitle {
-    font-size: 44px;
-    line-height: 44px;
+    font-size: clamp(34px, 11.2vw, 48px);
+    line-height: 1;
+  }
+  .heroActions {
+    gap: 12px;
+  }
+  .heroActions > a {
+    flex: 1 1 200px;
+    min-height: 48px;
   }
   .inner {
     padding: 0 20px;
   }
+  .services {
+    padding: 40px 0 48px;
+  }
+  .serviceGrid {
+    margin-top: 28px;
+  }
+  .serviceGrid,
+  .modelGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .modelGrid > li:last-child:nth-child(odd) .modelPhoto {
+    aspect-ratio: 4 / 3;
+  }
+  .card {
+    padding: 20px;
+  }
   .sectionTitle,
   .safetyTitle,
   .quoteTitle {
-    font-size: 36px;
-    line-height: 38px;
+    font-size: clamp(31px, 9.2vw, 36px);
+    line-height: 1.06;
   }
   .servicesTitle {
-    font-size: 32px;
-    line-height: 36px;
+    font-size: clamp(28px, 8.2vw, 32px);
+    line-height: 1.12;
   }
   .lead,
   .points li {
     font-size: 17px;
   }
+  .safetyArt {
+    height: 440px;
+  }
+  .safetyPhoto,
+  .glow {
+    width: 294px;
+    height: 440px;
+  }
+  .safetyText {
+    padding: 32px 20px 48px;
+  }
   .safetyLead {
     font-size: 20px;
-    margin-top: 24px;
+    margin-top: 20px;
+  }
+  .points {
+    gap: 20px;
+    margin-top: 28px;
+  }
+  .safetyCta {
+    width: 100%;
+    min-width: 0;
+    margin-top: 32px;
+    justify-content: center;
+    font-size: 18px;
+  }
+  .models {
+    padding: 48px 0 56px;
+  }
+  .modelFoot {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  /* The four filters share the width: one row, or two by two (below). */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .quote {
+    padding: 48px 0 56px;
+  }
+  .quoteGrid {
+    gap: 32px;
+  }
+  .quoteLead {
+    margin-top: 16px;
   }
   .row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   /* The three figures are short: they stay side by side on a phone. */
   .metrics {
@@ -1084,14 +1292,29 @@
   .metricValue {
     font-size: 21px;
   }
-  .safetyText {
-    padding: 32px 20px 48px;
-  }
-  .safetyCta {
-    min-width: 0;
-    font-size: 18px;
-  }
   .formCard {
     padding: 20px;
+  }
+  .formFoot {
+    align-items: stretch;
+  }
+  .formFoot button {
+    min-height: 48px;
+  }
+}
+
+/* The header keeps the logo and the menu; the same button is just below. */
+@media (max-width: 480px) {
+  .tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .headerCta {
+    display: none;
+  }
+  .menu {
+    margin-left: auto;
+  }
+  .headerActions {
+    margin-left: 0;
   }
 }

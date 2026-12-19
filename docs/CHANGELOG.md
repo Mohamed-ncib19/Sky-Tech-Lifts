@@ -2,6 +2,15 @@
 
 Newest first. Only verified changes are listed, unless an entry says "not verified".
 
+## 2026-12-19 — Public website on phones and tablets
+
+- Up to 1100 px the header shows the logo and a menu button (`src/app/_site/menu.tsx`) with the links, the client sign-in and the quote request. It closes on a choice, Escape or a touch elsewhere. Before, the links wrapped on phones and ran out of the page on tablets.
+- Phones: full-width buttons, filters two by two, smaller titles and tighter spacing. Tablets: two cards a row, the third across the whole row.
+- On touch screens, buttons, links and fields are at least 44 px high, and form text is 16 px so iPhones do not zoom in.
+
+Checked on a production build in Edge with touch emulation, in French and English, at 320, 360, 390, 430, 600, 768, 820, 1024, 1101, 1200 and 1440 px and on a phone on its side (844 x 390): no sideways scroll, no cut content, no small target. The menu was tested by touch at 320, 390 and 768 px on the development server.
+Not checked: a real phone, Safari.
+
 ## 2026-12-11 — Services, project chief at creation, hand-over to maintenance, visit calendar
 
 - Each person works in a service: montage, maintenance or repair (`src/domain/services.ts`). A montage person may also have a trade: electrical or mechanical.

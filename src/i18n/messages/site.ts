@@ -87,6 +87,8 @@ const en = {
   "site.form.sending": "Sending…",
   "site.form.sent": "Thank you. Your request has reached our engineers; they will answer within one business day.",
   "site.form.tooMany": "Too many requests from this connection. Please try again in a few minutes, or call us.",
+  "site.nav.openMenu": "Open the menu",
+  "site.nav.closeMenu": "Close the menu",
 };
 
 const fr: Record<keyof typeof en, string> = {
@@ -177,6 +179,8 @@ const fr: Record<keyof typeof en, string> = {
   "site.form.sending": "Envoi…",
   "site.form.sent": "Merci. Votre demande est arrivée chez nos ingénieurs ; ils vous répondent sous un jour ouvré.",
   "site.form.tooMany": "Trop de demandes depuis cette connexion. Réessayez dans quelques minutes ou appelez-nous.",
+  "site.nav.openMenu": "Ouvrir le menu",
+  "site.nav.closeMenu": "Fermer le menu",
 };
 
 const site = { en, fr };

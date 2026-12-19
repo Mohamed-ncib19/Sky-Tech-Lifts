@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getTranslator } from "@/i18n/server";
 import { sendQuoteRequestAction } from "./actions";
+import { SiteMenu } from "./menu";
 import { ModelCards, type LiftModel } from "./models";
 import { SiteMotion } from "./motion";
 import { QuoteForm } from "./quote-form";
@@ -90,6 +91,20 @@ export async function Website() {
                 {t("site.cta.quote")}
               </a>
             </nav>
+            <SiteMenu open={t("site.nav.openMenu")} close={t("site.nav.closeMenu")}>
+              <nav aria-label={t("site.nav.label")}>
+                <a href="#services">{t("site.nav.services")}</a>
+                <a href="#models">{t("site.nav.models")}</a>
+                <a href="#safety">{t("site.nav.safety")}</a>
+                <a href="#contact">{t("site.nav.contact")}</a>
+              </nav>
+              <nav aria-label={t("site.nav.signIn")}>
+                <Link href="/login">{t("site.nav.signIn")}</Link>
+                <a href="#contact" className={css.menuCta}>
+                  {t("site.cta.quote")}
+                </a>
+              </nav>
+            </SiteMenu>
           </header>
 
           <article className={css.heroBody}>
